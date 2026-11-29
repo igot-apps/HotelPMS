@@ -159,7 +159,7 @@ describe('D and E: owed after checkout list', () => {
     expect(await getOwedAfterCheckout(3)).toEqual({ totalCount: 0, total: 0, recentCount: 0, recentTotal: 0, bookings: [], page: 1, limit: 20, totalPages: 1 });
     expect(db.reservation.findMany).not.toHaveBeenCalled();
   });
-  test('only checkouts from the last two days appear in the dashboard warning', async () => {
+  test('only checkouts from the last three days appear in the dashboard warning', async () => {
     const recent = booking('RECENT', 400, 150);
     recent.reservationRooms[0].actualCheckOut = new Date(Date.now() - 24 * 60 * 60 * 1000);
     db.$queryRaw.mockResolvedValueOnce([{ totalCount: 2, total: 450, recentCount: 1, recentTotal: 250 }]).mockResolvedValueOnce([{ reservationId: 'RECENT' }, { reservationId: 'OLD' }]);

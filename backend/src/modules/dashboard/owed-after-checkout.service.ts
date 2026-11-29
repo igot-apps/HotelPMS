@@ -2,7 +2,7 @@ import { prisma } from '../../shared/utils/prisma';
 
 const money = (value: unknown) => Math.round(Number(value || 0) * 100) / 100;
 const CREDIT_ACTIONS = ['CreditCheckoutApproved', 'Correction:credit-checkout'];
-const RECENT_CHECKOUT_MS = 2 * 24 * 60 * 60 * 1000;
+const RECENT_CHECKOUT_MS = 3 * 24 * 60 * 60 * 1000;
 
 type OwedSummary = { totalCount: number; total: number; recentCount: number; recentTotal: number };
 
