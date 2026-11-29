@@ -39,7 +39,7 @@ export default function ManagerDashboard() {
   const prevDaily = useQuery({ queryKey: ['dailyOverview', prev.from, prev.to], queryFn: get('/reports/daily', { date: prev.from, to: prev.to }) });
   const report = useQuery({ queryKey: ['dashboardReport', from, to], queryFn: get('/reports', { startDate: from, endDate: to }), refetchInterval: refresh });
   const cashData = useQuery({ queryKey: ['cashRecon', from, to], queryFn: get('/dashboard/cash', single ? { date: from } : { from, to }), refetchInterval: refresh });
-  const owedAfter = useQuery({ queryKey: ['owedAfterCheckout'], queryFn: get('/dashboard/owed-after-checkout'), refetchInterval: 60000 });
+  const owedAfter = useQuery({ queryKey: ['owedAfterCheckout', 1], queryFn: get('/dashboard/owed-after-checkout', { page: 1, limit: 20 }), refetchInterval: 60000 });
 
   const [refundsFor, setRefundsFor] = useState(null);
   const [countingCash, setCountingCash] = useState(false);
@@ -62,7 +62,7 @@ export default function ManagerDashboard() {
 
   const owedInHouse = glance.data?.money?.inHouseOutstanding || 0;
   const owedAfterTotal = owedAfter.data?.recentTotal || 0;
-  const owedAfterCount = owedAfter.data?.recentBookings?.length || 0;
+  const owedAfterCount = owedAfter.data?.recentCount || 0;
   const refundsWaiting = glance.data?.money?.refundsPending || 0;
   const toClean = glance.data?.rooms?.needsCleaning?.length || 0;
   const todo = [
@@ -158,7 +158,7 @@ export default function ManagerDashboard() {
       )}
 
       {countingCash && <CountCashDialog from={from} to={to} today={today} onClose={() => setCountingCash(false)} />}
-      {owedOpen && <OwedAfterCheckoutDrawer query={owedAfter} onClose={() => setOwedOpen(false)} />}
+      {owedOpen && <OwedAfterCheckoutDrawer onClose={() => setOwedOpen(false)} />}
       {cashHistory && <CountHistoryDialog from={from} to={to} today={today} onClose={() => setCashHistory(false)} />}
       {refundsFor && (
         <Drawer title={`Refunds · ${refundsFor.name} · ${label}`} onClose={() => setRefundsFor(null)}>
@@ -291,17 +291,19 @@ function CountCashDialog({ from, to, today, onClose }) {
 
 // Guests who checked out still owing money: the same list (and total) as the dashboard figure.
 // View only; payments and corrections stay on the reservation.
-function OwedAfterCheckoutDrawer({ query, onClose }) {
-  const rows = query.data?.bookings || [];
+function OwedAfterCheckoutDrawer({ onClose }) {
+  const [page, setPage] = useState(1);
+  const pageQuery = useQuery({ queryKey: ['owedAfterCheckout', page], queryFn: get('/dashboard/owed-after-checkout', { page, limit: 20 }), refetchInterval: 60000 });
+  const rows = pageQuery.data?.bookings || [];
   return (
     <Drawer title="Owed by guests who left" onClose={onClose}>
-      {query.isLoading && <p role="status" className="flex items-center gap-2 text-sm text-text-muted"><Loader2 size={16} className="animate-spin" /> Loading…</p>}
-      {query.isError && <p role="alert" className="text-sm text-danger-700">Could not load this list. Please try again.</p>}
-      {query.data && <>
+      {pageQuery.isLoading && <p role="status" className="flex items-center gap-2 text-sm text-text-muted"><Loader2 size={16} className="animate-spin" /> Loading…</p>}
+      {pageQuery.isError && <p role="alert" className="text-sm text-danger-700">Could not load this list. Please try again.</p>}
+      {pageQuery.data && <>
         <div className="rounded-lg border border-border bg-background p-3">
           <p className="text-sm text-text-muted">All outstanding unpaid checkouts</p>
-          <p className={`text-2xl font-bold ${rows.length ? 'text-danger-700' : 'text-text'}`}>{cash(query.data.total)}</p>
-          <p className="text-xs text-text-muted">{rows.length} {rows.length === 1 ? 'booking' : 'bookings'}</p>
+          <p className={`text-2xl font-bold ${pageQuery.data.totalCount ? 'text-danger-700' : 'text-text'}`}>{cash(pageQuery.data.total)}</p>
+          <p className="text-xs text-text-muted">{pageQuery.data.totalCount} {pageQuery.data.totalCount === 1 ? 'booking' : 'bookings'}</p>
         </div>
         {!rows.length ? <p className="rounded-lg border border-dashed border-border p-3 text-sm text-text-muted">No guest has left owing money.</p> : (
           <ul className="space-y-2">
@@ -317,6 +319,7 @@ function OwedAfterCheckoutDrawer({ query, onClose }) {
             ))}
           </ul>
         )}
+        {pageQuery.data.totalPages > 1 && <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-text-muted"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="min-h-10 rounded-lg border border-border px-3 font-semibold text-text disabled:opacity-40">Previous</button><span>Page {page} of {pageQuery.data.totalPages}</span><button type="button" disabled={page >= pageQuery.data.totalPages} onClick={() => setPage((value) => value + 1)} className="min-h-10 rounded-lg border border-border px-3 font-semibold text-text disabled:opacity-40">Next</button></div>}
       </>}
     </Drawer>
   );

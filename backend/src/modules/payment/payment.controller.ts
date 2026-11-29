@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as paymentService from './payment.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
+import { safePagination } from '../../shared/utils/pagination';
 
 // 🌟 Helper for Payment ID (which is still an Int)
 const getPaymentId = (req: Request): number => {
@@ -30,8 +31,7 @@ export const recordPayment = async (req: AuthRequest, res: Response) => {
 
 export const getPayments = async (req: AuthRequest, res: Response) => {
 try {
-const page = parseInt(req.query.page as string) || 1;
-const limit = parseInt(req.query.limit as string) || 10;
+const { page, limit } = safePagination(req.query.page, req.query.limit);
 
 // 🌟 Try multiple sources for propertyId
 const propertyId = 

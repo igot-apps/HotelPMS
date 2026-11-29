@@ -35,7 +35,10 @@ import { idempotency } from '../../shared/middleware/idempotency';
        const user = req.user as any;
        const account = await prisma.user.findFirst({ where: { userId: user.userId, ...atProperty(user.propertyId), isActive: true }, include: { role: true } });
        if (!account || !['Manager', 'Receptionist'].includes(account.role.roleName)) return res.status(403).json({ success: false, message: 'Front desk staff required.' });
-       return res.json({ success: true, data: await getOwedAfterCheckout(user.propertyId) });
+       const page = Number(req.query.page || 1);
+       const limit = Number(req.query.limit || 20);
+       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) return res.status(400).json({ success: false, message: 'Invalid pagination.' });
+       return res.json({ success: true, data: await getOwedAfterCheckout(user.propertyId, page, limit) });
      } catch {
        return res.status(400).json({ success: false, message: 'Could not load guests who still owe money.' });
      }

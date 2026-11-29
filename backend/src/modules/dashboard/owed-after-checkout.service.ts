@@ -4,15 +4,42 @@ const money = (value: unknown) => Math.round(Number(value || 0) * 100) / 100;
 const CREDIT_ACTIONS = ['CreditCheckoutApproved', 'Correction:credit-checkout'];
 const RECENT_CHECKOUT_MS = 2 * 24 * 60 * 60 * 1000;
 
+type OwedSummary = { totalCount: number; total: number; recentCount: number; recentTotal: number };
+
 // Guests who have checked out but still owe money. The debt is read straight from the booking
 // (total minus paid), so a payment recorded later removes the booking from this list on its own.
-export async function getOwedAfterCheckout(propertyId: number) {
-  const owing = await prisma.$queryRaw<{ reservationId: string }[]>`
-    SELECT "reservationId" FROM reservations
-    WHERE "propertyId" = ${propertyId} AND status = 'Completed'
-      AND COALESCE("totalAmount", 0) - COALESCE("amountPaid", 0) > 0.009`;
+export async function getOwedAfterCheckout(propertyId: number, page = 1, limit = 20) {
+  const recentCutoff = new Date(Date.now() - RECENT_CHECKOUT_MS);
+  const offset = (page - 1) * limit;
+  const [summaryRows, owing] = await Promise.all([
+    prisma.$queryRaw<OwedSummary[]>`
+      SELECT COUNT(*)::int AS "totalCount",
+        COALESCE(SUM("balanceDue"), 0)::float8 AS total,
+        COUNT(*) FILTER (WHERE "checkedOutAt" >= ${recentCutoff})::int AS "recentCount",
+        COALESCE(SUM("balanceDue") FILTER (WHERE "checkedOutAt" >= ${recentCutoff}), 0)::float8 AS "recentTotal"
+      FROM (
+        SELECT r."reservationId",
+          COALESCE(r."totalAmount", 0) - COALESCE(r."amountPaid", 0) AS "balanceDue",
+          MAX(rr."actualCheckOut") AS "checkedOutAt"
+        FROM reservations r
+        LEFT JOIN reservation_rooms rr ON rr."reservationId" = r."reservationId"
+        WHERE r."propertyId" = ${propertyId} AND r.status = 'Completed'
+          AND COALESCE(r."totalAmount", 0) - COALESCE(r."amountPaid", 0) > 0.009
+        GROUP BY r."reservationId"
+      ) owing`,
+    prisma.$queryRaw<{ reservationId: string }[]>`
+      SELECT r."reservationId"
+      FROM reservations r
+      LEFT JOIN reservation_rooms rr ON rr."reservationId" = r."reservationId"
+      WHERE r."propertyId" = ${propertyId} AND r.status = 'Completed'
+        AND COALESCE(r."totalAmount", 0) - COALESCE(r."amountPaid", 0) > 0.009
+      GROUP BY r."reservationId"
+      ORDER BY MAX(rr."actualCheckOut") DESC NULLS LAST, r."reservationId"
+      LIMIT ${limit} OFFSET ${offset}`,
+  ]);
+  const summary = summaryRows[0] || { totalCount: 0, total: 0, recentCount: 0, recentTotal: 0 };
   const ids = owing.map(row => row.reservationId);
-  if (!ids.length) return { total: 0, bookings: [], recentTotal: 0, recentBookings: [] };
+  if (!ids.length) return { ...summary, bookings: [], page, limit, totalPages: Math.max(1, Math.ceil(summary.totalCount / limit)) };
 
   const [reservations, approvals] = await Promise.all([
     prisma.reservation.findMany({
@@ -37,6 +64,7 @@ export async function getOwedAfterCheckout(propertyId: number) {
     if (data?.reservationId && !approvalFor.has(data.reservationId)) approvalFor.set(data.reservationId, { reason: data.reason || null, approvedBy: entry.user?.fullName || null, approvedAt: entry.createdAt });
   }
 
+  const order = new Map(ids.map((id, index) => [id, index]));
   const bookings = reservations.map(res => {
     const departures = res.reservationRooms.map(r => r.actualCheckOut).filter(Boolean) as Date[];
     const approval = approvalFor.get(res.reservationId);
@@ -53,17 +81,16 @@ export async function getOwedAfterCheckout(propertyId: number) {
       reason: approval?.reason || null,
       approvedBy: approval?.approvedBy || null,
     };
-  }).filter(b => b.balanceDue > 0).sort((a, b) => (b.checkedOutAt?.getTime() || 0) - (a.checkedOutAt?.getTime() || 0));
-
-  // The dashboard warning is deliberately short-lived. Older unpaid checkouts stay in the
-  // complete list for later follow-up, but do not keep the dashboard in a permanent alert state.
-  const recentCutoff = Date.now() - RECENT_CHECKOUT_MS;
-  const recentBookings = bookings.filter(b => (b.checkedOutAt?.getTime() || 0) >= recentCutoff);
+  }).filter(b => b.balanceDue > 0).sort((a, b) => (order.get(a.reservationId) ?? 0) - (order.get(b.reservationId) ?? 0));
 
   return {
-    total: money(bookings.reduce((sum, b) => sum + b.balanceDue, 0)),
+    total: money(summary.total),
+    totalCount: Number(summary.totalCount),
+    recentTotal: money(summary.recentTotal),
+    recentCount: Number(summary.recentCount),
     bookings,
-    recentTotal: money(recentBookings.reduce((sum, b) => sum + b.balanceDue, 0)),
-    recentBookings,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(Number(summary.totalCount) / limit)),
   };
 }

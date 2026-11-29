@@ -438,8 +438,8 @@ router.get('/:propertyCode/room-types', async (req: any, res: Response) => {
     const { propertyCode } = req.params;
     const { checkIn, checkOut, page = '1', limit = '6' } = req.query;
     const property = await checkOnlineBookingEnabled(propertyCode);
-    const pageNum = parseInt(page as string);
-    const limitNum = parseInt(limit as string);
+    const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
+    const limitNum = Math.min(20, Math.max(1, parseInt(limit as string, 10) || 6));
 
     const roomTypes = await prisma.roomType.findMany({
       where: { propertyId: property.propertyId, isActive: true },

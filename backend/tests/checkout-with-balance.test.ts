@@ -140,7 +140,7 @@ describe('D and E: owed after checkout list', () => {
     platformGuest: null, propertyGuest: null, reservationRooms: [{ roomNumberSnapshot: '204', actualCheckOut: new Date('2026-11-13T10:00:00Z'), room: { roomNumber: '204' } }],
   });
   test('lists checked-out bookings with a balance, with reason and approver', async () => {
-    db.$queryRaw.mockResolvedValue([{ reservationId: 'R1' }]);
+    db.$queryRaw.mockResolvedValueOnce([{ totalCount: 1, total: 250, recentCount: 0, recentTotal: 0 }]).mockResolvedValueOnce([{ reservationId: 'R1' }]);
     db.reservation.findMany.mockResolvedValue([booking('R1', 400, 150)]);
     db.auditLog.findMany.mockResolvedValue([{ newData: { reservationId: 'R1', reason: 'Guest promised to pay later.' }, createdAt: new Date(), user: { fullName: 'Ama Front Desk' } }]);
     const result = await getOwedAfterCheckout(3);
@@ -149,26 +149,35 @@ describe('D and E: owed after checkout list', () => {
     expect(db.reservation.findMany.mock.calls[0][0].where).toMatchObject({ propertyId: 3 });
   });
   test('a booking paid off after checkout drops out of the list', async () => {
-    db.$queryRaw.mockResolvedValue([{ reservationId: 'R1' }]);
+    db.$queryRaw.mockResolvedValueOnce([{ totalCount: 1, total: 250, recentCount: 0, recentTotal: 0 }]).mockResolvedValueOnce([{ reservationId: 'R1' }]);
     db.reservation.findMany.mockResolvedValue([booking('R1', 400, 400)]);
     db.auditLog.findMany.mockResolvedValue([]);
     expect((await getOwedAfterCheckout(3)).bookings).toEqual([]);
   });
   test('no owing bookings means no further lookups', async () => {
-    db.$queryRaw.mockResolvedValue([]);
-    expect(await getOwedAfterCheckout(3)).toEqual({ total: 0, bookings: [], recentTotal: 0, recentBookings: [] });
+    db.$queryRaw.mockResolvedValueOnce([{ totalCount: 0, total: 0, recentCount: 0, recentTotal: 0 }]).mockResolvedValueOnce([]);
+    expect(await getOwedAfterCheckout(3)).toEqual({ totalCount: 0, total: 0, recentCount: 0, recentTotal: 0, bookings: [], page: 1, limit: 20, totalPages: 1 });
     expect(db.reservation.findMany).not.toHaveBeenCalled();
   });
   test('only checkouts from the last two days appear in the dashboard warning', async () => {
     const recent = booking('RECENT', 400, 150);
     recent.reservationRooms[0].actualCheckOut = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    db.$queryRaw.mockResolvedValue([{ reservationId: 'RECENT' }, { reservationId: 'OLD' }]);
+    db.$queryRaw.mockResolvedValueOnce([{ totalCount: 2, total: 450, recentCount: 1, recentTotal: 250 }]).mockResolvedValueOnce([{ reservationId: 'RECENT' }, { reservationId: 'OLD' }]);
     db.reservation.findMany.mockResolvedValue([recent, booking('OLD', 300, 100)]);
     db.auditLog.findMany.mockResolvedValue([]);
     const result = await getOwedAfterCheckout(3);
     expect(result.total).toBe(450);
     expect(result.bookings).toHaveLength(2);
     expect(result.recentTotal).toBe(250);
-    expect(result.recentBookings.map(row => row.reservationId)).toEqual(['RECENT']);
+    expect(result.recentCount).toBe(1);
+    expect(result.bookings.map(row => row.reservationId)).toEqual(['RECENT', 'OLD']);
+  });
+  test('returns one bounded page while preserving totals for the full list', async () => {
+    db.$queryRaw.mockResolvedValueOnce([{ totalCount: 61, total: 7000, recentCount: 2, recentTotal: 300 }]).mockResolvedValueOnce([{ reservationId: 'R1' }]);
+    db.reservation.findMany.mockResolvedValue([booking('R1', 400, 150)]);
+    db.auditLog.findMany.mockResolvedValue([]);
+    const result = await getOwedAfterCheckout(3, 3, 20);
+    expect(result).toMatchObject({ totalCount: 61, total: 7000, recentCount: 2, recentTotal: 300, page: 3, limit: 20, totalPages: 4 });
+    expect(result.bookings).toHaveLength(1);
   });
 });

@@ -30,8 +30,8 @@ export default function TodayAtAGlance() {
   });
   const alerts = useCheckoutAlerts();
   const owedAfter = useQuery({
-    queryKey: ['owedAfterCheckout'],
-    queryFn: async () => (await api.get('/dashboard/owed-after-checkout', { skipErrorToast: true })).data.data,
+    queryKey: ['owedAfterCheckout', 1],
+    queryFn: async () => (await api.get('/dashboard/owed-after-checkout', { params: { page: 1, limit: 20 }, skipErrorToast: true })).data.data,
     refetchInterval: 60000,
   });
   const [searchParams, setSearchParams] = useSearchParams();
@@ -73,7 +73,7 @@ export default function TodayAtAGlance() {
     // Hotel-wide takings (desk + online) are for the manager; receptionists see their own in "You today".
     data.money.collectedToday !== null && { key: 'collected', icon: Coins, tone: 'success', label: 'Collected today', value: cash(data.money.collectedToday), hint: `${cash(data.money.collectedAtDesk)} at the desk · ${cash(data.money.collectedOnline)} online · ${data.money.payments.length} payment${data.money.payments.length === 1 ? '' : 's'}` },
     { key: 'unpaid', icon: Wallet, tone: data.money.unpaidInHouse.length ? 'danger' : 'neutral', label: 'Owed by guests in house', value: cash(data.money.inHouseOutstanding), valueDanger: data.money.inHouseOutstanding > 0, hint: `${data.money.unpaidInHouse.length} booking${data.money.unpaidInHouse.length === 1 ? '' : 's'}${data.money.refundsPending ? ` · ${data.money.refundsPending} refund${data.money.refundsPending === 1 ? '' : 's'} pending` : ''}` },
-    { key: 'owedAfter', icon: Receipt, tone: owedAfter.data?.recentBookings?.length ? 'danger' : 'neutral', label: 'Owed after checkout', value: owedAfter.isError ? '—' : cash(owedAfter.data?.recentTotal), valueDanger: Number(owedAfter.data?.recentTotal || 0) > 0, hint: owedAfter.isError ? 'Could not load' : `${owedAfter.data?.recentBookings?.length || 0} guest${owedAfter.data?.recentBookings?.length === 1 ? '' : 's'} in the last 2 days` },
+    { key: 'owedAfter', icon: Receipt, tone: owedAfter.data?.recentCount ? 'danger' : 'neutral', label: 'Owed after checkout', value: owedAfter.isError ? '—' : cash(owedAfter.data?.recentTotal), valueDanger: Number(owedAfter.data?.recentTotal || 0) > 0, hint: owedAfter.isError ? 'Could not load' : `${owedAfter.data?.recentCount || 0} guest${owedAfter.data?.recentCount === 1 ? '' : 's'} in the last 2 days` },
     { key: 'attention', icon: Sparkles, tone: attention ? 'warning' : 'neutral', label: 'Needs attention', value: attention, hint: `${data.rooms.needsCleaning.length} to clean · ${data.rooms.maintenance.length} maintenance${data.approvalsPending ? ` · ${data.approvalsPending} approvals` : ''}` },
   ].filter(Boolean);
 
@@ -106,7 +106,7 @@ export default function TodayAtAGlance() {
           {open === 'free' && <FreeDetail rooms={data.rooms.freeTonight} />}
           {open === 'collected' && <CollectedDetail money={data.money} query={query} />}
           {open === 'unpaid' && <UnpaidDetail money={data.money} query={query} />}
-          {open === 'owedAfter' && <OwedAfterCheckoutDetail owed={owedAfter} query={query} />}
+          {open === 'owedAfter' && <OwedAfterCheckoutDetail />}
           {open === 'attention' && <AttentionDetail data={data} />}
         </Drawer>
         </PanelContext.Provider>
@@ -224,7 +224,7 @@ function Row({ to, title, code, lines = [], badge, badgeTone = 'neutral', action
 // Sorting for the lists in a pop-up (chosen in the pop-up header).
 const SORTABLE = ['arrivals', 'departures', 'inHouse', 'unpaid'];
 // Pop-ups with a search box (booking code, guest, phone or room), with the name read out to screen readers.
-const SEARCHABLE = { arrivals: 'expected arrivals', departures: "today's departures", inHouse: 'guests in house', collected: 'payments received today', unpaid: 'guests owing money', owedAfter: 'guests who left owing' };
+const SEARCHABLE = { arrivals: 'expected arrivals', departures: "today's departures", inHouse: 'guests in house', collected: 'payments received today', unpaid: 'guests owing money' };
 const NO_MATCH = 'No matches for this search.';
 // The room occupant's phone when recorded, otherwise the booker's.
 const phoneOf = (row) => row.occupantPhone || row.phone || row.guestPhone || null;
@@ -569,14 +569,20 @@ function UnpaidDetail({ money, query = '' }) {
 
 // Guests who left still owing money. The amount is the booking's own balance, so a payment
 // recorded on the booking removes it from this list.
-function OwedAfterCheckoutDetail({ owed, query = '' }) {
+function OwedAfterCheckoutDetail() {
   // Collecting a debt is a single payment on the booking, so it can be taken right here.
   const [paying, setPaying] = useState(null);
-  if (owed.isLoading) return <SkeletonLines lines={4} label="Loading…" />;
-  if (owed.isError) return <p className="text-sm text-danger-700">Could not load this list. Please try again.</p>;
-  const rows = (owed.data?.bookings || []).filter((row) => matchesQuery(row, query));
+  const [page, setPage] = useState(1);
+  const pageQuery = useQuery({
+    queryKey: ['owedAfterCheckout', page],
+    queryFn: async () => (await api.get('/dashboard/owed-after-checkout', { params: { page, limit: 20 }, skipErrorToast: true })).data.data,
+    refetchInterval: 60000,
+  });
+  if (pageQuery.isLoading) return <SkeletonLines lines={4} label="Loading…" />;
+  if (pageQuery.isError) return <p className="text-sm text-danger-700">Could not load this list. Please try again.</p>;
+  const rows = pageQuery.data?.bookings || [];
   return (
-    <Group title="All unpaid checkouts" count={rows.length} empty={query.trim() ? NO_MATCH : 'No guest has left owing money.'}>
+    <Group title={`All unpaid checkouts (${pageQuery.data?.totalCount || 0})`} count={rows.length} empty="No guest has left owing money.">
       {rows.map((row) => (
         <li key={row.reservationId} className="rounded-lg border border-border p-3">
           <Link to={`/reservations/${row.reservationId}`} className="block hover:text-primary-700">
@@ -598,6 +604,13 @@ function OwedAfterCheckoutDetail({ owed, query = '' }) {
           reservation={{ reservationId: paying.reservationId, confirmationCode: paying.confirmationCode, guestNameSnapshot: paying.guestName, totalAmount: paying.totalAmount, amountPaid: paying.amountPaid }}
           onClose={() => setPaying(null)}
         />
+      )}
+      {(pageQuery.data?.totalPages || 1) > 1 && (
+        <li className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-text-muted">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="min-h-10 rounded-lg border border-border px-3 font-semibold text-text disabled:opacity-40">Previous</button>
+          <span>Page {page} of {pageQuery.data.totalPages}</span>
+          <button type="button" disabled={page >= pageQuery.data.totalPages} onClick={() => setPage((value) => value + 1)} className="min-h-10 rounded-lg border border-border px-3 font-semibold text-text disabled:opacity-40">Next</button>
+        </li>
       )}
     </Group>
   );

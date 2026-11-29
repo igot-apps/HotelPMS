@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as roomService from './room.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
+import { safePagination } from '../../shared/utils/pagination';
 
 const getParamId = (req: Request): number => {
   const id = req.params.id;
@@ -30,8 +31,7 @@ export const createRoom = async (req: AuthRequest, res: Response) => {
 
 export const getRooms = async (req: AuthRequest, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
+    const { page, limit } = safePagination(req.query.page, req.query.limit);
     
     // 🚨 CRITICAL FIX: Force the propertyId from the logged-in user's token!
     // This ensures a manager ONLY sees their own hotel's rooms.

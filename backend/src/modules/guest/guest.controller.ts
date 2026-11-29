@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as guestService from './guest.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
+import { safePagination } from '../../shared/utils/pagination';
 
 const getParamId = (req: Request): number => {
   const id = req.params.id;
@@ -54,8 +55,7 @@ export const lookupGuestByPhone = async (req: AuthRequest, res: Response) => {
 
 export const getGuests = async (req: AuthRequest, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
+    const { page, limit } = safePagination(req.query.page, req.query.limit);
     const searchTerm = req.query.search as string | undefined;
     
     // Keep the directory scoped to the authenticated staff member's property.
@@ -198,8 +198,7 @@ export const deleteGuest = async (req: AuthRequest, res: Response) => {
 export const searchGuests = async (req: AuthRequest, res: Response) => {
   try {
     const { q } = req.query;
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
+    const { page, limit } = safePagination(req.query.page, req.query.limit);
     
     // Keep guest searches scoped to the authenticated staff member's property.
     const propertyId = req.user?.propertyId;

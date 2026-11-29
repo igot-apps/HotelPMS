@@ -6,6 +6,7 @@ import { moolreMode } from './moolre.client';
 import { authenticate, AuthRequest, requirePermission } from '../../shared/middleware/auth.middleware';
 import { idempotency } from '../../shared/middleware/idempotency';
 import { prisma } from '../../shared/utils/prisma';
+import { safePagination } from '../../shared/utils/pagination';
 
 const router = Router();
 
@@ -98,6 +99,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 router.get('/', async (req: any, res: Response) => {
   try {
     const { page, limit, ...filters } = req.query;
+    const pagination = safePagination(page, limit);
     
     // 🌟 CRITICAL: Get propertyId from query, user session, or fallback to 1
     const propertyId = req.user!.propertyId;
@@ -107,8 +109,8 @@ router.get('/', async (req: any, res: Response) => {
     const result = await paymentService.getPayments(
       propertyId,
       filters,
-      parseInt(page as string) || 1,
-      parseInt(limit as string) || 10
+      pagination.page,
+      pagination.limit
     );
 
     res.json({

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as roomTypeService from './room-type.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
+import { safePagination } from '../../shared/utils/pagination';
 
 const getParamId = (req: Request): number => {
   const id = req.params.id;
@@ -36,8 +37,7 @@ export const createRoomType = async (req: AuthRequest, res: Response) => {
 
 export const getRoomTypes = async (req: AuthRequest, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
+    const { page, limit } = safePagination(req.query.page, req.query.limit);
     
     // ✅ Use propertyId from user token
     const propertyId = req.query.propertyId 

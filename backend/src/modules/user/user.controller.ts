@@ -2,6 +2,7 @@ import { assertCapacity } from '../payment/subscription-access';
 import { Request, Response } from 'express';
 import * as userService from './user.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
+import { safePagination } from '../../shared/utils/pagination';
 
 const safeUser = (user: any) => {
   const { passwordHash, invitationTokenHash, passwordResetTokenHash, passwordResetExpiresAt, sessionVersion, ...safe } = user;
@@ -18,8 +19,7 @@ const getParamId = (req: Request): number => {
 
 export const getUsers = async (req: AuthRequest, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
+    const { page, limit } = safePagination(req.query.page, req.query.limit);
 
     // ✅ Use propertyId from user token (or query if overriding)
     const propertyId = req.user?.propertyId;
