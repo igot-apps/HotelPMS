@@ -108,7 +108,46 @@ export default function ManagerDashboard() {
         <h2 id="mgr-staff" className="mb-1 flex items-center gap-2 text-sm font-bold text-text"><Users size={17} className="text-primary-600" /> Staff accountability · {label}</h2>
         <p className="mb-3 text-xs text-text-muted">Refunds count on the day the money was returned. Refunds recorded in this period for earlier days are shown separately and not added again.</p>
         {daily.isLoading ? <Loading /> : !staffRows.length ? <p className="text-sm text-text-muted">No payments or refunds recorded by staff in this period.</p> : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {staffRows.map((row) => {
+              const c = row.userId ? cashFor(row.userId) : null;
+              const counted = single ? c?.latestCount : c?.countedDays;
+              const difference = single ? c?.differenceNow : c?.differenceOnCountedDays;
+              return (
+                <article key={row.key} className="min-w-0 rounded-xl border border-border bg-background p-3">
+                  <div className="flex min-w-0 items-start justify-between gap-3 border-b border-border pb-3">
+                    <h3 className="min-w-0 break-words font-bold text-text">{row.name}</h3>
+                    <div className="shrink-0 text-right"><p className="font-bold text-text">{cash(row.total)}</p><p className="text-xs text-text-muted">{row.count} payment{row.count === 1 ? '' : 's'}</p></div>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                    <div className="min-w-0"><dt className="text-xs font-semibold text-text-muted">Refunds</dt><dd className="mt-1">
+                      {row.refundCount || row.recordedLate.length ? <button type="button" onClick={() => setRefundsFor(row)} className="min-h-11 max-w-full rounded-lg border border-border px-2.5 text-left text-xs font-semibold text-primary-700">
+                        {row.refundCount} refund{row.refundCount === 1 ? '' : 's'} · {cash(row.refundTotal)}
+                        {row.recordedLate.length > 0 && <span className="block font-normal text-warning-700">+{row.recordedLate.length} recorded late</span>}
+                      </button> : <span className="text-text-muted">None</span>}
+                    </dd></div>
+                    <div className="min-w-0"><dt className="text-xs font-semibold text-text-muted">Policy exceptions</dt><dd className={`mt-1 ${row.exceptions ? 'font-semibold text-warning-700' : 'text-text-muted'}`}>{row.exceptions || 'None'}</dd></div>
+                    <div className="col-span-2 min-w-0 border-t border-border pt-3"><dt className="text-xs font-semibold text-text-muted">{single ? 'Cash difference' : 'Cash on counted days'}</dt><dd className="mt-1">
+                      {!c ? <span className="text-text-muted">No cash</span> : counted ? <span className={`font-semibold ${diffTone(difference)}`}>{Number(difference) === 0 ? 'Matches' : signed(difference)}</span> : <span className="text-text-muted">Not counted</span>}
+                      {!single && c && <span className="ml-1 text-xs text-text-muted">· {c.countedDays} of {c.days.length} days</span>}
+                    </dd></div>
+                  </dl>
+                </article>
+              );
+            })}
+            <div className="rounded-xl border border-primary-100 bg-primary-50/40 p-3 text-sm">
+              <div className="flex items-start justify-between gap-3"><span className="font-bold text-text">Total collected</span><strong className="text-text">{cash(totals.total)}</strong></div>
+              <p className="mt-1 text-text-muted">{totals.refunds} refund{totals.refunds === 1 ? '' : 's'} · {cash(totals.refundTotal)}{totals.late > 0 ? ` · ${totals.late} recorded late` : ''}</p>
+              <p className={totals.exceptions ? 'mt-1 font-semibold text-warning-700' : 'mt-1 text-text-muted'}>{totals.exceptions || 0} policy exception{totals.exceptions === 1 ? '' : 's'}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-primary-100 pt-3">
+                <button type="button" onClick={() => setCountingCash(true)} className="min-h-11 rounded-lg border border-primary-200 bg-background px-3 font-semibold text-primary-700">Count cash</button>
+                <button type="button" onClick={() => setCashHistory(true)} className="min-h-11 rounded-lg border border-primary-200 bg-background px-3 font-semibold text-primary-700">Count history</button>
+                {!single && <Link to={cashLink} className="col-span-2 flex min-h-11 items-center justify-center rounded-lg border border-primary-200 bg-background px-3 font-semibold text-primary-700">View each day</Link>}
+              </div>
+            </div>
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead><tr className="border-b border-border text-xs text-text-muted">{['Staff', 'Collected', 'Refunds', 'Policy exceptions', single ? 'Cash difference' : 'Cash (counted days)'].map((h) => <th key={h} className="p-2 font-semibold">{h}</th>)}</tr></thead>
               <tbody>
@@ -146,6 +185,7 @@ export default function ManagerDashboard() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
@@ -217,7 +257,7 @@ function CountCashDialog({ from, to, today, onClose }) {
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="count-cash-title">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-xl border border-border bg-surface shadow-xl">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl border border-border bg-surface shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
           <div>
             <h2 id="count-cash-title" className="flex items-center gap-2 text-lg font-bold text-text"><Banknote size={20} className="text-primary-600" /> Count cash</h2>
@@ -334,7 +374,7 @@ function CountHistoryDialog({ from, to, today, onClose }) {
   const issueHistory = dayCash.data?.issueHistory || [];
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="count-history-title">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-xl border border-border bg-surface shadow-xl">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl border border-border bg-surface shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
           <div>
             <h2 id="count-history-title" className="flex items-center gap-2 text-lg font-bold text-text"><Banknote size={20} className="text-primary-600" /> Count history</h2>
