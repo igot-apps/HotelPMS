@@ -61,8 +61,8 @@ export default function ManagerDashboard() {
     : { expected: cashData.data.totals.expectedCash, expectedForCounted: cashData.data.totals.expectedOnCountedDays, counted: cashData.data.totals.countedPersonDays ? cashData.data.totals.countedCash : null, difference: cashData.data.totals.countedPersonDays ? cashData.data.totals.differenceOnCountedDays : null, countedDays: cashData.data.totals.countedPersonDays, uncountedDays: cashData.data.totals.uncountedPersonDays };
 
   const owedInHouse = glance.data?.money?.inHouseOutstanding || 0;
-  const owedAfterTotal = owedAfter.data?.total || 0;
-  const owedAfterCount = owedAfter.data?.bookings?.length || 0;
+  const owedAfterTotal = owedAfter.data?.recentTotal || 0;
+  const owedAfterCount = owedAfter.data?.recentBookings?.length || 0;
   const refundsWaiting = glance.data?.money?.refundsPending || 0;
   const toClean = glance.data?.rooms?.needsCleaning?.length || 0;
   const todo = [
@@ -96,7 +96,7 @@ export default function ManagerDashboard() {
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">Right now</p>
           <div className="flex flex-wrap gap-2">
             <NowChip to="/reservations?status=InHouse" icon={Wallet} tone={owedInHouse > 0 ? 'danger' : 'neutral'} text={`Owed by guests still here: ${cash(owedInHouse)}`} />
-            <NowChip onClick={() => setOwedOpen(true)} icon={Receipt} tone={owedAfterTotal > 0 ? 'danger' : 'neutral'} text={`Owed by guests who left: ${cash(owedAfterTotal)} (${owedAfterCount})`} />
+            <NowChip onClick={() => setOwedOpen(true)} icon={Receipt} tone={owedAfterTotal > 0 ? 'danger' : 'neutral'} text={`Owed after checkout · last 2 days: ${cash(owedAfterTotal)} (${owedAfterCount})`} />
             <NowChip to="/rooms" icon={BedDouble} tone="neutral" text={glance.data ? `Rooms taken tonight: ${glance.data.rooms.occupiedTonight} of ${glance.data.rooms.total}` : 'Rooms taken tonight: —'} />
             {todo.map(({ to: link, icon, text }) => <NowChip key={text} to={link} icon={icon} tone="warning" text={text} />)}
           </div>
@@ -299,7 +299,7 @@ function OwedAfterCheckoutDrawer({ query, onClose }) {
       {query.isError && <p role="alert" className="text-sm text-danger-700">Could not load this list. Please try again.</p>}
       {query.data && <>
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-sm text-text-muted">Total owed</p>
+          <p className="text-sm text-text-muted">All outstanding unpaid checkouts</p>
           <p className={`text-2xl font-bold ${rows.length ? 'text-danger-700' : 'text-text'}`}>{cash(query.data.total)}</p>
           <p className="text-xs text-text-muted">{rows.length} {rows.length === 1 ? 'booking' : 'bookings'}</p>
         </div>

@@ -73,7 +73,7 @@ export default function TodayAtAGlance() {
     // Hotel-wide takings (desk + online) are for the manager; receptionists see their own in "You today".
     data.money.collectedToday !== null && { key: 'collected', icon: Coins, tone: 'success', label: 'Collected today', value: cash(data.money.collectedToday), hint: `${cash(data.money.collectedAtDesk)} at the desk · ${cash(data.money.collectedOnline)} online · ${data.money.payments.length} payment${data.money.payments.length === 1 ? '' : 's'}` },
     { key: 'unpaid', icon: Wallet, tone: data.money.unpaidInHouse.length ? 'danger' : 'neutral', label: 'Owed by guests in house', value: cash(data.money.inHouseOutstanding), valueDanger: data.money.inHouseOutstanding > 0, hint: `${data.money.unpaidInHouse.length} booking${data.money.unpaidInHouse.length === 1 ? '' : 's'}${data.money.refundsPending ? ` · ${data.money.refundsPending} refund${data.money.refundsPending === 1 ? '' : 's'} pending` : ''}` },
-    { key: 'owedAfter', icon: Receipt, tone: owedAfter.data?.bookings?.length ? 'danger' : 'neutral', label: 'Owed after checkout', value: owedAfter.isError ? '—' : cash(owedAfter.data?.total), valueDanger: Number(owedAfter.data?.total || 0) > 0, hint: owedAfter.isError ? 'Could not load' : `${owedAfter.data?.bookings?.length || 0} guest${owedAfter.data?.bookings?.length === 1 ? '' : 's'} left owing` },
+    { key: 'owedAfter', icon: Receipt, tone: owedAfter.data?.recentBookings?.length ? 'danger' : 'neutral', label: 'Owed after checkout', value: owedAfter.isError ? '—' : cash(owedAfter.data?.recentTotal), valueDanger: Number(owedAfter.data?.recentTotal || 0) > 0, hint: owedAfter.isError ? 'Could not load' : `${owedAfter.data?.recentBookings?.length || 0} guest${owedAfter.data?.recentBookings?.length === 1 ? '' : 's'} in the last 2 days` },
     { key: 'attention', icon: Sparkles, tone: attention ? 'warning' : 'neutral', label: 'Needs attention', value: attention, hint: `${data.rooms.needsCleaning.length} to clean · ${data.rooms.maintenance.length} maintenance${data.approvalsPending ? ` · ${data.approvalsPending} approvals` : ''}` },
   ].filter(Boolean);
 
@@ -576,7 +576,7 @@ function OwedAfterCheckoutDetail({ owed, query = '' }) {
   if (owed.isError) return <p className="text-sm text-danger-700">Could not load this list. Please try again.</p>;
   const rows = (owed.data?.bookings || []).filter((row) => matchesQuery(row, query));
   return (
-    <Group title="Checked out with money owed" count={rows.length} empty={query.trim() ? NO_MATCH : 'No guest has left owing money.'}>
+    <Group title="All unpaid checkouts" count={rows.length} empty={query.trim() ? NO_MATCH : 'No guest has left owing money.'}>
       {rows.map((row) => (
         <li key={row.reservationId} className="rounded-lg border border-border p-3">
           <Link to={`/reservations/${row.reservationId}`} className="block hover:text-primary-700">

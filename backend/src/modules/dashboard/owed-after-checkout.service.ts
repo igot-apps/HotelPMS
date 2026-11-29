@@ -2,6 +2,7 @@ import { prisma } from '../../shared/utils/prisma';
 
 const money = (value: unknown) => Math.round(Number(value || 0) * 100) / 100;
 const CREDIT_ACTIONS = ['CreditCheckoutApproved', 'Correction:credit-checkout'];
+const RECENT_CHECKOUT_MS = 2 * 24 * 60 * 60 * 1000;
 
 // Guests who have checked out but still owe money. The debt is read straight from the booking
 // (total minus paid), so a payment recorded later removes the booking from this list on its own.
@@ -11,7 +12,7 @@ export async function getOwedAfterCheckout(propertyId: number) {
     WHERE "propertyId" = ${propertyId} AND status = 'Completed'
       AND COALESCE("totalAmount", 0) - COALESCE("amountPaid", 0) > 0.009`;
   const ids = owing.map(row => row.reservationId);
-  if (!ids.length) return { total: 0, bookings: [] };
+  if (!ids.length) return { total: 0, bookings: [], recentTotal: 0, recentBookings: [] };
 
   const [reservations, approvals] = await Promise.all([
     prisma.reservation.findMany({
@@ -54,5 +55,15 @@ export async function getOwedAfterCheckout(propertyId: number) {
     };
   }).filter(b => b.balanceDue > 0).sort((a, b) => (b.checkedOutAt?.getTime() || 0) - (a.checkedOutAt?.getTime() || 0));
 
-  return { total: money(bookings.reduce((sum, b) => sum + b.balanceDue, 0)), bookings };
+  // The dashboard warning is deliberately short-lived. Older unpaid checkouts stay in the
+  // complete list for later follow-up, but do not keep the dashboard in a permanent alert state.
+  const recentCutoff = Date.now() - RECENT_CHECKOUT_MS;
+  const recentBookings = bookings.filter(b => (b.checkedOutAt?.getTime() || 0) >= recentCutoff);
+
+  return {
+    total: money(bookings.reduce((sum, b) => sum + b.balanceDue, 0)),
+    bookings,
+    recentTotal: money(recentBookings.reduce((sum, b) => sum + b.balanceDue, 0)),
+    recentBookings,
+  };
 }
