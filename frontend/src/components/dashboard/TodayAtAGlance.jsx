@@ -281,7 +281,7 @@ function ArrivalsDetail({ data, query = '' }) {
             <p className="flex items-start justify-between gap-2"><span className="font-semibold text-text">{res.guestName}</span><span className="shrink-0 rounded-md bg-primary-50 px-2 py-0.5 text-xs font-bold text-primary-700">{res.rooms.length} room{res.rooms.length === 1 ? '' : 's'}</span></p>
             <PhoneLine phone={res.phone} />
             <p className="mt-0.5 text-sm text-text-muted">{shortDate(res.checkInDate)} → {shortDate(res.checkOutDate)} · {res.nightsBooked} night{res.nightsBooked === 1 ? '' : 's'}</p>
-            <p className={`text-sm ${res.balanceDue > 0 ? 'font-semibold text-danger-700' : 'text-text-muted'}`}>{res.balanceDue > 0 ? `Owes: ${cash(res.balanceDue)}` : 'Paid in full'}</p>
+            <p className={`text-sm font-semibold ${res.balanceDue > 0 ? 'text-danger-700' : 'inline-flex rounded-md bg-success-50 px-2 py-0.5 text-success-700'}`}>{res.balanceDue > 0 ? `Owes: ${cash(res.balanceDue)}` : 'Paid in full'}</p>
             <ul className="mt-2 space-y-1">
               {res.rooms.map((r) => (
                 <li key={r.reservationRoomId} className="text-sm text-text-muted">Room {r.roomNumber || 'unassigned'} · {r.checkInStatus === 'checked-in' ? 'Checked in' : 'Awaiting check-in'}{r.phone && r.phone !== res.phone ? ` · ${r.phone}` : ''}</li>
@@ -300,7 +300,7 @@ function ArrivalsDetail({ data, query = '' }) {
             <p className="flex items-start justify-between gap-2"><span className="font-semibold text-text">{res.guestName}</span><span className="shrink-0 rounded-md bg-primary-50 px-2 py-0.5 text-xs font-bold text-primary-700">{res.rooms.length} room{res.rooms.length === 1 ? '' : 's'}</span></p>
             <PhoneLine phone={res.phone} />
             <p className="mt-0.5 text-sm text-text-muted">Arrives {shortDate(res.checkInDate)} · {shortDate(res.checkOutDate)}</p>
-            <p className={`text-sm ${res.balanceDue > 0 ? 'font-semibold text-danger-700' : 'text-text-muted'}`}>{res.balanceDue > 0 ? `Owes: ${cash(res.balanceDue)}` : 'Paid in full'}</p>
+            <p className={`text-sm font-semibold ${res.balanceDue > 0 ? 'text-danger-700' : 'inline-flex rounded-md bg-success-50 px-2 py-0.5 text-success-700'}`}>{res.balanceDue > 0 ? `Owes: ${cash(res.balanceDue)}` : 'Paid in full'}</p>
             <ul className="mt-2 space-y-1">
               {res.rooms.map((r) => (
                 <li key={r.reservationRoomId} className="text-sm text-text-muted">Room {r.roomNumber || 'unassigned'}{r.phone && r.phone !== res.phone ? ` · ${r.phone}` : ''}</li>
