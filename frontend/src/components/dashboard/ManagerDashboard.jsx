@@ -72,7 +72,7 @@ export default function ManagerDashboard() {
   const totals = staffRows.reduce((t, r) => ({ count: t.count + r.count, total: t.total + r.total, refunds: t.refunds + r.refundCount, refundTotal: t.refundTotal + r.refundTotal, late: t.late + r.recordedLate.length, exceptions: t.exceptions + r.exceptions }), { count: 0, total: 0, refunds: 0, refundTotal: 0, late: 0, exceptions: 0 });
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5">
       <PeriodPicker preset={preset} from={from} to={to} today={today} onChoose={choose} />
 
       {/* Business overview — the selected period */}
@@ -419,7 +419,7 @@ function PeriodPicker({ preset, from, to, today, onChoose }) {
   const [draft, setDraft] = useState({ from, to });
   const invalid = !draft.from || !draft.to || draft.to < draft.from || draft.to > today || daysBetween(draft.from, draft.to) > MAX_PERIOD_DAYS;
   return (
-    <div className="space-y-2 rounded-xl border border-border bg-surface p-3 shadow-sm">
+    <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-border bg-surface p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <CalendarRange size={18} className="text-primary-600" />
         {PRESETS.map(([key, text]) => (
@@ -528,9 +528,9 @@ function Stat({ to, onClick, icon: Icon, label, value, hint, loading, tone = 'ne
 
 function NowChip({ to, onClick, icon: Icon, text, tone }) {
   const tones = { warning: 'border-warning-200 bg-warning-50/60 text-warning-700', danger: 'border-danger-100 bg-danger-50 text-danger-700', neutral: 'border-border bg-surface text-text' };
-  const className = `inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:opacity-90 ${tones[tone]}`;
-  if (onClick) return <button type="button" onClick={onClick} className={className}><Icon size={15} className="shrink-0" /> {text}</button>;
-  return <Link to={to} className={className}><Icon size={15} className="shrink-0" /> {text}</Link>;
+  const className = `inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 whitespace-normal rounded-lg border px-3 text-left text-sm font-semibold hover:opacity-90 ${tones[tone]}`;
+  if (onClick) return <button type="button" onClick={onClick} className={className}><Icon size={15} className="shrink-0" /> <span className="min-w-0 break-words">{text}</span></button>;
+  return <Link to={to} className={className}><Icon size={15} className="shrink-0" /> <span className="min-w-0 break-words">{text}</span></Link>;
 }
 
 function DailyBars({ days }) {

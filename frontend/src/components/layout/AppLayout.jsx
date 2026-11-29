@@ -88,7 +88,7 @@ export default function AppLayout() {
         <Topbar onMenuClick={toggleSidebar} isMenuOpen={isSidebarOpen} />
         <ConnectionBanner />
         <UpdatePrompt />
-        <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:p-4 md:p-8" inert={isSidebarOpen ? true : undefined}>
+        <main id="main-content" className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:p-4 md:p-8" inert={isSidebarOpen ? true : undefined}>
           {/* Mobile back button on every page except the home page (and pages that have their own). */}
           {showBack && <div className="mb-3 md:hidden"><BackButton mobileOnly fallback={home} label="Back" /></div>}
           <TestClockBar />

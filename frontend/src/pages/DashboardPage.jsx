@@ -130,7 +130,7 @@ export default function DashboardPage() {
     (isManager && (subscription.expired || expiresSoon)) ||
     (user?.role === 'Receptionist' && subscription.expired)
   );
-  return <div className="space-y-6">
+  return <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0"><p className="mb-1 text-sm font-semibold text-primary-700">{propertyName || 'Hotel dashboard'}</p><h1 className="text-2xl font-bold text-text">{greeting}, {user?.fullName?.split(' ')[0] || 'Team'}</h1><p className="mt-2 text-sm text-text-muted">{today} · {timeZone} · {managerView ? 'How the business is doing' : 'Your front desk at a glance'}</p></div>
       <div className="flex flex-wrap gap-2">
