@@ -214,6 +214,7 @@ router.post('/:id/reset-data', async (req: AuthRequest, res: Response) => {
       propertyId,
       typeof req.body?.confirmationCode === 'string' ? req.body.confirmationCode : '',
       req.user!.userId,
+      typeof req.body?.password === 'string' ? req.body.password : '',
     );
     return res.json({ success: true, message: 'Hotel data reset. Staff accounts and hotel setup were retained.' });
   } catch (error: any) {

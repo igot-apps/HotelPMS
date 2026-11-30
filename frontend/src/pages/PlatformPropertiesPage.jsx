@@ -34,6 +34,7 @@ export default function PlatformPropertiesPage() {
   const [deletingProperty, setDeletingProperty] = useState(null);
   const [resettingProperty, setResettingProperty] = useState(null);
   const [confirmationCode, setConfirmationCode] = useState('');
+  const [administratorPassword, setAdministratorPassword] = useState('');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['platformProperties', page, search, stateFilter, sort],
@@ -95,6 +96,7 @@ export default function PlatformPropertiesPage() {
       queryClient.invalidateQueries({ queryKey: ['platformProperties'] });
       setResettingProperty(null);
       setConfirmationCode('');
+      setAdministratorPassword('');
       toast.success(response.data?.message || 'Hotel data reset.');
     },
     onError: (error) => toast.error(error.response?.data?.message || 'Could not reset hotel data.'),
@@ -239,7 +241,7 @@ export default function PlatformPropertiesPage() {
                             <button onClick={() => setFreeAccessProperty(property)} title="Grant free access" aria-label={`Grant free access to ${property.propertyName}`} className="rounded-lg p-2 text-success-600 transition hover:bg-success-50"><Gift size={16} /></button>
                           )}
                           <button onClick={() => openEdit(property)} title="Edit property" className="rounded-lg p-2 text-primary-600 transition hover:bg-primary-50"><Edit2 size={16} /></button>
-                          <button onClick={() => { setResettingProperty(property); setConfirmationCode(''); }} disabled={resetMutation.isPending} title="Reset hotel test data" aria-label={`Reset data for ${property.propertyName}`} className="rounded-lg p-2 text-warning-700 transition hover:bg-warning-50 disabled:opacity-50"><RefreshCcw size={16} /></button>
+                          <button onClick={() => { setResettingProperty(property); setConfirmationCode(''); setAdministratorPassword(''); }} disabled={resetMutation.isPending} title="Reset hotel test data" aria-label={`Reset data for ${property.propertyName}`} className="rounded-lg p-2 text-warning-700 transition hover:bg-warning-50 disabled:opacity-50"><RefreshCcw size={16} /></button>
                           {!isActive && (
                             <button onClick={() => { if (window.confirm(`Reactivate ${property.propertyName}? Staff access returns and online booking resumes if the subscription is valid.`)) reactivateMutation.mutate(property.propertyId); }} disabled={reactivateMutation.isPending} title="Reactivate property" aria-label={`Reactivate ${property.propertyName}`} className="inline-flex items-center gap-1 rounded-lg border border-success-200 px-2.5 py-1.5 text-xs font-semibold text-success-700 transition hover:bg-success-50 disabled:opacity-50"><Power size={14} /> Reactivate</button>
                           )}
@@ -294,8 +296,8 @@ export default function PlatformPropertiesPage() {
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form role="dialog" aria-modal="true" aria-labelledby="reset-property-title" onSubmit={(event) => {
             event.preventDefault();
-            if (!resetMutation.isPending && confirmationCode === resettingProperty.propertyCode) {
-              resetMutation.mutate({ id: resettingProperty.propertyId, confirmationCode });
+            if (!resetMutation.isPending && confirmationCode === resettingProperty.propertyCode && administratorPassword) {
+              resetMutation.mutate({ id: resettingProperty.propertyId, confirmationCode, password: administratorPassword });
             }
           }} className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl bg-surface p-6 shadow-xl">
             <h2 id="reset-property-title" className="text-xl font-bold text-text">Reset data for {resettingProperty.propertyName}?</h2>
@@ -305,9 +307,13 @@ export default function PlatformPropertiesPage() {
               Type <strong className="font-mono">{resettingProperty.propertyCode}</strong> to confirm.
               <input autoFocus autoComplete="off" value={confirmationCode} onChange={(event) => setConfirmationCode(event.target.value)} disabled={resetMutation.isPending} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-text" />
             </label>
+            <label className="block text-sm text-text">
+              Your platform administrator password
+              <input type="password" autoComplete="current-password" value={administratorPassword} onChange={(event) => setAdministratorPassword(event.target.value)} disabled={resetMutation.isPending} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-text" />
+            </label>
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button type="button" disabled={resetMutation.isPending} onClick={() => { setResettingProperty(null); setConfirmationCode(''); }} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>
-              <button type="submit" disabled={resetMutation.isPending || confirmationCode !== resettingProperty.propertyCode} className="min-h-11 rounded-lg bg-danger-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{resetMutation.isPending ? 'Resetting…' : 'Reset hotel data'}</button>
+              <button type="button" disabled={resetMutation.isPending} onClick={() => { setResettingProperty(null); setConfirmationCode(''); setAdministratorPassword(''); }} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={resetMutation.isPending || confirmationCode !== resettingProperty.propertyCode || !administratorPassword} className="min-h-11 rounded-lg bg-danger-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{resetMutation.isPending ? 'Resetting…' : 'Reset hotel data'}</button>
             </div>
           </form>
         </div>

@@ -3,6 +3,7 @@ import { platformMoolreConfig } from '../payment/moolre.client';
 import { prisma } from '../../shared/utils/prisma';
 import { defaultHotelHostname } from './website-domain.service';
 import { parseOptionalCoordinates } from '../../shared/utils/ghana-coordinates';
+import { comparePassword } from '../../shared/utils/password';
 
 export const createProperty = async (data: any) => {
   // ✅ Removed tenantId check
@@ -158,8 +159,23 @@ export const deleteProperty = async (propertyId: number) => {
 export const permanentlyDeleteProperty = (propertyId: number, confirmationCode: string) =>
   propertyRepository.permanentlyDeleteProperty(propertyId, confirmationCode);
 
-export const resetPropertyData = (propertyId: number, confirmationCode: string, resetByUserId: number) =>
-  propertyRepository.resetPropertyData(propertyId, confirmationCode, resetByUserId);
+export const resetPropertyData = async (propertyId: number, confirmationCode: string, resetByUserId: number, password: string) => {
+  const administrator = await prisma.user.findUnique({
+    where: { userId: resetByUserId },
+    select: { passwordHash: true, isActive: true, isPlatformAdmin: true, propertyId: true, invitationPending: true },
+  });
+  const passwordMatches = Boolean(
+    administrator?.isActive
+    && administrator.isPlatformAdmin
+    && administrator.propertyId === null
+    && !administrator.invitationPending
+    && typeof password === 'string'
+    && password.length > 0
+    && await comparePassword(password, administrator.passwordHash),
+  );
+  if (!passwordMatches) throw new Error('Administrator password is incorrect. Hotel data was not reset.');
+  return propertyRepository.resetPropertyData(propertyId, confirmationCode, resetByUserId);
+};
 
 export const reactivateProperty = async (propertyId: number) => {
   const property = await propertyRepository.findPropertyById(propertyId);

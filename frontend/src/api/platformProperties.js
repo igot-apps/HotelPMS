@@ -14,8 +14,8 @@ export const grantFreeAccess = (id, data) => api.post(`/platform/properties/${id
 export const deactivatePlatformProperty = (id) => api.delete(`/platform/properties/${id}`);
 export const permanentlyDeletePlatformProperty = ({ id, confirmationCode }) =>
   api.delete(`/platform/properties/${id}/permanent`, { data: { confirmationCode } });
-export const resetPlatformPropertyData = ({ id, confirmationCode }) =>
-  api.post(`/platform/properties/${id}/reset-data`, { confirmationCode });
+export const resetPlatformPropertyData = ({ id, confirmationCode, password }) =>
+  api.post(`/platform/properties/${id}/reset-data`, { confirmationCode, password });
 export const reactivatePlatformProperty = (id) => api.post(`/platform/properties/${id}/reactivate`);
 export const getPropertySubscription = (id) => api.get(`/platform/properties/${id}/subscription`);
 export const setSubscriptionOverride = (id, data) => api.put(`/platform/properties/${id}/subscription-override`, data);
