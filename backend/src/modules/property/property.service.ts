@@ -158,6 +158,9 @@ export const deleteProperty = async (propertyId: number) => {
 export const permanentlyDeleteProperty = (propertyId: number, confirmationCode: string) =>
   propertyRepository.permanentlyDeleteProperty(propertyId, confirmationCode);
 
+export const resetPropertyData = (propertyId: number, confirmationCode: string, resetByUserId: number) =>
+  propertyRepository.resetPropertyData(propertyId, confirmationCode, resetByUserId);
+
 export const reactivateProperty = async (propertyId: number) => {
   const property = await propertyRepository.findPropertyById(propertyId);
   if (!property) throw new Error('Property not found');

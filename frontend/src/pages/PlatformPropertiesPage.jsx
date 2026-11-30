@@ -2,7 +2,7 @@ import { SkeletonRows } from '../components/ui/Skeleton';
 import ResponsiveTable from '../components/ui/ResponsiveTable';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Building2, CheckCircle2, CreditCard, Crown, Edit2, Gift, Globe2, MapPin, Plus, Power, PowerOff, Search, Settings2, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, CreditCard, Crown, Edit2, Gift, Globe2, MapPin, Plus, Power, PowerOff, RefreshCcw, Search, Settings2, ShieldCheck, Trash2, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PropertyModal from '../components/catalog/PropertyModal';
 import WebsiteDomainsDialog from '../components/catalog/WebsiteDomainsDialog';
@@ -14,6 +14,7 @@ import {
   deactivatePlatformProperty,
   reactivatePlatformProperty,
   permanentlyDeletePlatformProperty,
+  resetPlatformPropertyData,
   getPlatformProperties,
   updatePlatformProperty,
 } from '../api/platformProperties';
@@ -31,6 +32,7 @@ export default function PlatformPropertiesPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deletingProperty, setDeletingProperty] = useState(null);
+  const [resettingProperty, setResettingProperty] = useState(null);
   const [confirmationCode, setConfirmationCode] = useState('');
 
   const { data, isLoading, isError } = useQuery({
@@ -85,6 +87,17 @@ export default function PlatformPropertiesPage() {
       toast.success('Property permanently deleted.');
     },
     onError: (error) => toast.error(error.response?.data?.message || 'Could not delete property.'),
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: resetPlatformPropertyData,
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['platformProperties'] });
+      setResettingProperty(null);
+      setConfirmationCode('');
+      toast.success(response.data?.message || 'Hotel data reset.');
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Could not reset hotel data.'),
   });
 
   const closeModal = () => {
@@ -226,6 +239,7 @@ export default function PlatformPropertiesPage() {
                             <button onClick={() => setFreeAccessProperty(property)} title="Grant free access" aria-label={`Grant free access to ${property.propertyName}`} className="rounded-lg p-2 text-success-600 transition hover:bg-success-50"><Gift size={16} /></button>
                           )}
                           <button onClick={() => openEdit(property)} title="Edit property" className="rounded-lg p-2 text-primary-600 transition hover:bg-primary-50"><Edit2 size={16} /></button>
+                          <button onClick={() => { setResettingProperty(property); setConfirmationCode(''); }} disabled={resetMutation.isPending} title="Reset hotel test data" aria-label={`Reset data for ${property.propertyName}`} className="rounded-lg p-2 text-warning-700 transition hover:bg-warning-50 disabled:opacity-50"><RefreshCcw size={16} /></button>
                           {!isActive && (
                             <button onClick={() => { if (window.confirm(`Reactivate ${property.propertyName}? Staff access returns and online booking resumes if the subscription is valid.`)) reactivateMutation.mutate(property.propertyId); }} disabled={reactivateMutation.isPending} title="Reactivate property" aria-label={`Reactivate ${property.propertyName}`} className="inline-flex items-center gap-1 rounded-lg border border-success-200 px-2.5 py-1.5 text-xs font-semibold text-success-700 transition hover:bg-success-50 disabled:opacity-50"><Power size={14} /> Reactivate</button>
                           )}
@@ -271,6 +285,29 @@ export default function PlatformPropertiesPage() {
             <div className="flex justify-end gap-3">
               <button type="button" disabled={deleteMutation.isPending} onClick={() => setDeletingProperty(null)} className="rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>
               <button type="submit" disabled={deleteMutation.isPending || confirmationCode !== deletingProperty.propertyCode} className="rounded-lg bg-danger-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{deleteMutation.isPending ? 'Deleting…' : 'Permanently delete'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {resettingProperty && (
+        <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form role="dialog" aria-modal="true" aria-labelledby="reset-property-title" onSubmit={(event) => {
+            event.preventDefault();
+            if (!resetMutation.isPending && confirmationCode === resettingProperty.propertyCode) {
+              resetMutation.mutate({ id: resettingProperty.propertyId, confirmationCode });
+            }
+          }} className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl bg-surface p-6 shadow-xl">
+            <h2 id="reset-property-title" className="text-xl font-bold text-text">Reset data for {resettingProperty.propertyName}?</h2>
+            <p className="text-sm text-text-muted">This permanently removes reservations, payments, refunds, hotel guest records, cash counts, room issues, messages, and operational history. Rooms return to available and clean.</p>
+            <p className="rounded-lg bg-primary-50 p-3 text-sm font-semibold text-primary-800">Staff accounts, rooms, room types, rates, subscription, and website settings will be kept.</p>
+            <label className="block text-sm text-text">
+              Type <strong className="font-mono">{resettingProperty.propertyCode}</strong> to confirm.
+              <input autoFocus autoComplete="off" value={confirmationCode} onChange={(event) => setConfirmationCode(event.target.value)} disabled={resetMutation.isPending} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-text" />
+            </label>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button type="button" disabled={resetMutation.isPending} onClick={() => { setResettingProperty(null); setConfirmationCode(''); }} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={resetMutation.isPending || confirmationCode !== resettingProperty.propertyCode} className="min-h-11 rounded-lg bg-danger-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{resetMutation.isPending ? 'Resetting…' : 'Reset hotel data'}</button>
             </div>
           </form>
         </div>

@@ -207,6 +207,20 @@ router.delete('/:id/permanent', async (req: AuthRequest, res: Response) => {
   }
 });
 
+router.post('/:id/reset-data', async (req: AuthRequest, res: Response) => {
+  try {
+    const propertyId = parsePropertyId(req.params.id);
+    await propertyService.resetPropertyData(
+      propertyId,
+      typeof req.body?.confirmationCode === 'string' ? req.body.confirmationCode : '',
+      req.user!.userId,
+    );
+    return res.json({ success: true, message: 'Hotel data reset. Staff accounts and hotel setup were retained.' });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.message || 'Could not reset hotel data.' });
+  }
+});
+
 router.post('/:id/reactivate', async (req: AuthRequest, res: Response) => {
   try {
     const propertyId = parsePropertyId(req.params.id);

@@ -181,6 +181,50 @@ export const permanentlyDeleteProperty = async (propertyId: number, confirmation
   });
 };
 
+export const resetPropertyData = async (propertyId: number, confirmationCode: string, resetByUserId: number) => {
+  return prisma.$transaction(async (tx) => {
+    const property = await tx.property.findUnique({ where: { propertyId }, select: { propertyCode: true } });
+    if (!property) throw new Error('Property not found.');
+    if (confirmationCode !== property.propertyCode) {
+      throw new Error('Enter the exact property code to confirm the reset.');
+    }
+
+    await tx.refund.deleteMany({ where: { propertyId } });
+    await tx.cashCountIssue.deleteMany({ where: { propertyId } });
+    await tx.cashCount.deleteMany({ where: { propertyId } });
+    await tx.payment.deleteMany({ where: { OR: [{ propertyId }, { reservation: { propertyId } }] } });
+    await tx.reservation.deleteMany({ where: { propertyId } });
+    await tx.propertyGuest.deleteMany({ where: { propertyId } });
+    await tx.hotelGuestAccount.deleteMany({ where: { propertyId } });
+    await tx.guestEmailChallenge.deleteMany({ where: { propertyId } });
+    await tx.simulatedSms.deleteMany({ where: { propertyId } });
+    await tx.roomIssue.deleteMany({ where: { propertyId } });
+    await tx.auditLog.deleteMany({ where: { OR: [{ propertyId }, { propertyId: null, user: { propertyId } }] } });
+    await tx.room.updateMany({
+      where: { propertyId },
+      data: {
+        operationalStatus: 'Available',
+        housekeepingStatus: 'Clean',
+        maintenanceReason: null,
+        cleaningStartedById: null,
+        cleaningStartedAt: null,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        propertyId,
+        userId: resetByUserId,
+        entityType: 'Property',
+        entityId: propertyId,
+        action: 'PropertyDataReset',
+        newData: { propertyId, staffAccountsRetained: true },
+      },
+    });
+
+    return property;
+  });
+};
+
 export const getPropertyStats = async (propertyId: number) => {
   const stats = await prisma.property.findUnique({
     where: { propertyId },
