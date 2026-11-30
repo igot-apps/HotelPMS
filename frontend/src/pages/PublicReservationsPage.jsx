@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { serverNow } from '../lib/serverClock';
-import { SHOW_DISCOVER } from '../lib/platformConfig';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../lib/axios';
@@ -120,7 +119,7 @@ export default function PublicReservationsPage() {
   useEffect(() => {
     const guestToken = localStorage.getItem('guestToken');
     if (!guestToken) {
-      navigate('/discover');
+      navigate('/');
     } else {
       setToken(guestToken);
     }
@@ -253,7 +252,7 @@ export default function PublicReservationsPage() {
       <PublicNavbar />
       <div className="w-full max-w-[900px] mx-auto px-4 py-12">
         <div className="flex flex-col items-start gap-3 mb-8 sm:flex-row sm:items-center">
-          {!hotelWebsite && <BackButton fallback="/discover" label="Back" />}
+          {!hotelWebsite && <BackButton fallback="/" label="Back" />}
           <div>
             <h1 className="text-2xl font-bold text-text">My Bookings</h1>
             <p className="text-sm text-text-muted">View and manage your upcoming and past stays.</p>
@@ -274,11 +273,9 @@ export default function PublicReservationsPage() {
               <Search size={32} className="text-text-muted" />
             </div>
             <h3 className="text-xl font-bold text-text mb-2">No bookings yet</h3>
-            {SHOW_DISCOVER && (
-              <Link to="/discover" className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white font-semibold rounded-lg hover:bg-primary-700 transition">
-                <Calendar size={18} /> Discover Hotels
-              </Link>
-            )}
+            <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-600 px-6 py-3 font-semibold text-white transition hover:bg-primary-700">
+              <Calendar size={18} /> Return to HideOut24
+            </Link>
           </div>
         )}
 

@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-export default function BackButton({ fallback = '/discover', label = 'Back', mobileOnly = false, confirmWhen = false, disabled = false, onBack, useHistory = true, className = '' }) {
+export default function BackButton({ fallback = '/', label = 'Back', mobileOnly = false, confirmWhen = false, disabled = false, onBack, useHistory = true, className = '' }) {
   const navigate = useNavigate();
   const goBack = () => {
     if (disabled) return;

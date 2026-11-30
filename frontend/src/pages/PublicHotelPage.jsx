@@ -1,6 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { addDays, defaultToday } from '../lib/period';
-import { SHOW_DISCOVER } from '../lib/platformConfig';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -142,11 +141,7 @@ const formatStayDate = value => isStayDate(value) ? new Date(`${value}T00:00:00Z
         </div>
         <h1 className="text-2xl font-bold text-text mb-2">Hotel Not Found</h1>
         <p className="text-text-muted max-w-md mb-6">This hotel may not exist, has been removed, or has temporarily disabled online bookings.</p>
-        {SHOW_DISCOVER && (
-          <button onClick={() => navigate('/discover')} className="px-6 py-2.5 bg-primary-600 text-text-inverted font-semibold rounded-lg hover:bg-primary-700 transition">
-            Discover Other Hotels
-          </button>
-        )}
+        <button onClick={() => navigate('/')} className="min-h-11 rounded-lg bg-primary-600 px-6 py-2.5 font-semibold text-text-inverted transition hover:bg-primary-700">Return to HideOut24</button>
       </div>
     );
   }
@@ -177,7 +172,7 @@ const formatStayDate = value => isStayDate(value) ? new Date(`${value}T00:00:00Z
       <PublicNavbar />
 
       {/* 1. Hero Section with Gradient Overlay */}
-      {!hotelWebsite && <div className="mx-auto max-w-7xl px-4 py-3 md:hidden"><BackButton fallback="/discover" label="Back to hotels" /></div>}
+      {!hotelWebsite && <div className="mx-auto max-w-7xl px-4 py-3 md:hidden"><BackButton fallback="/" label="Back" /></div>}
       <section className="bg-secondary-900 p-3 sm:p-5">
         <div className={`mx-auto grid max-w-7xl gap-2 overflow-hidden rounded-2xl ${propertyPhotos.length > 1 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1'}`}>
           <div className={`relative h-[300px] bg-gradient-to-br from-primary-700 to-secondary-900 sm:h-[420px] ${propertyPhotos.length > 1 ? 'md:col-span-2' : ''}`}>

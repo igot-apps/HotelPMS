@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Building2, Eye, EyeOff, LoaderCircle, LogOut, ShieldCheck, UserCog, Users } from 'lucide-react';
+import { AlertTriangle, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, ShieldCheck, UserCog, Users } from 'lucide-react';
 import BrandMark from '../components/ui/BrandMark';
 import toast from 'react-hot-toast';
 import { getPlatformPaymentStatus, platformLogin } from '../api/platformAdmins';
@@ -82,6 +82,7 @@ export default function SuperAdminPage() {
             </div>
             <div className="flex items-center gap-3">
               <PaymentModeBadge />
+              <Link to="/discover" className="hidden min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 md:inline-flex"><ExternalLink size={16} /> Hotel discovery</Link>
               <span className="hidden text-right sm:block"><strong className="block text-sm">{user.fullName}</strong><span className="text-xs text-text-muted">{user.email || 'Platform administrator'}</span></span>
               <button onClick={handleLogout} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary-50"><LogOut size={16} /> <span className="hidden sm:inline">Sign out</span></button>
             </div>
@@ -93,6 +94,7 @@ export default function SuperAdminPage() {
                 <Icon size={16} /> {label}
               </button>
             ))}
+            <Link to="/discover" className="inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-primary-700 md:hidden"><ExternalLink size={16} /> Hotel discovery</Link>
           </nav>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">

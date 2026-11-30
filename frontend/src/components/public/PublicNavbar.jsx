@@ -4,15 +4,15 @@ import { Menu, X, User, LogOut, Calendar } from 'lucide-react';
 import PublicAuthModal from "./PublicAuthModal"; // Correct relative path
 import BrandMark from '../ui/BrandMark';
 import { useHotelWebsite } from '../../lib/hotelWebsite';
-import { SHOW_DISCOVER } from '../../lib/platformConfig';
 
 export default function PublicNavbar() {
   const hotelWebsite = useHotelWebsite();
-  const homePath = hotelWebsite ? `/public/${hotelWebsite.propertyCode}` : '/discover';
+  const homePath = hotelWebsite ? `/public/${hotelWebsite.propertyCode}` : '/';
   const [isOpen, setIsOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const isMarketingSite = !hotelWebsite && ['/', '/for-hotels'].includes(location.pathname);
   useEffect(() => { setIsOpen(false); }, [location.pathname]);
   
   // 🛡️ STRICT ISOLATION: Read ONLY from public guest localStorage.
@@ -60,9 +60,14 @@ export default function PublicNavbar() {
             </Link>
 
             <div className="hidden lg:flex items-center gap-8">
-              {hotelWebsite ? <Link to={homePath} className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Rooms & availability</Link> : <>{SHOW_DISCOVER && <Link to="/discover" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Discover Hotels</Link>}<Link to="/for-hotels" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">For Hotels</Link></>}
+              {hotelWebsite ? <Link to={homePath} className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Rooms & availability</Link> : <><a href="/#features" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Features</a><a href="/#pricing" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Pricing</a><Link to="/for-hotels" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">For Hotels</Link></>}
               
-              {isAuthenticated ? (
+              {isMarketingSite ? (
+                <div className="flex items-center gap-3">
+                  <Link to="/hotel/login" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-text hover:text-primary-700">Staff sign in</Link>
+                  <Link to="/register-your-hotel" className="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700">Get started</Link>
+                </div>
+              ) : isAuthenticated ? (
                 <>
                   <Link to="/public/reservations" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition flex items-center gap-1.5">
                     <Calendar size={16} /> My Bookings
@@ -94,9 +99,14 @@ export default function PublicNavbar() {
         {isOpen && (
           <div id="public-mobile-menu" className="lg:hidden border-t border-border bg-surface shadow-lg">
             <div className="px-4 py-4 space-y-3">
-              {hotelWebsite ? <Link to={homePath} onClick={() => setIsOpen(false)} className="block px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50 rounded-lg transition">Rooms & availability</Link> : <>{SHOW_DISCOVER && <Link to="/discover" onClick={() => setIsOpen(false)} className="block px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50 rounded-lg transition">Discover Hotels</Link>}<Link to="/for-hotels" onClick={() => setIsOpen(false)} className="block px-3 py-2.5 text-base font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg transition">For Hotels · Manage your property</Link></>}
+              {hotelWebsite ? <Link to={homePath} onClick={() => setIsOpen(false)} className="block px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50 rounded-lg transition">Rooms & availability</Link> : <><a href="/#features" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50">Features</a><a href="/#pricing" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50">Pricing</a><Link to="/for-hotels" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg bg-primary-50 px-3 py-2.5 text-base font-semibold text-primary-700 hover:bg-primary-100">For Hotels · Manage your property</Link></>}
               
-              {isAuthenticated ? (
+              {isMarketingSite ? (
+                <div className="space-y-2 border-t border-border pt-3">
+                  <Link to="/hotel/login" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg px-3 py-2.5 text-center text-base font-semibold text-text hover:bg-secondary-50">Staff sign in</Link>
+                  <Link to="/register-your-hotel" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg bg-primary-600 px-4 py-2.5 text-center text-base font-semibold text-white hover:bg-primary-700">Get started</Link>
+                </div>
+              ) : isAuthenticated ? (
                 <>
                   <Link to="/public/reservations" onClick={() => setIsOpen(false)} className="block px-3 py-2.5 text-base font-medium text-text hover:bg-secondary-50 rounded-lg transition flex items-center gap-2">
                     <Calendar size={18} className="text-primary-600" /> My Bookings

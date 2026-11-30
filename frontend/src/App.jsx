@@ -15,6 +15,7 @@ const StaffSetupPage = lazyPage(() => import('./pages/StaffSetupPage'));
 const StaffPasswordResetPage = lazyPage(() => import('./pages/StaffPasswordResetPage'));
 const HotelRegistrationWizard = lazyPage(() => import('./pages/HotelRegistrationWizard'));
 const DiscoverPage = lazyPage(() => import('./pages/DiscoverPage')); // 🌟 NEW: Main Public Homepage
+const LandingPage = lazyPage(() => import('./pages/LandingPage'));
 const ForHotelsPage = lazyPage(() => import('./pages/ForHotelsPage'));
 
 // 🌟 Public Website Pages (Guest Booking Flow)
@@ -101,7 +102,8 @@ function App() {
         {/* ========================================== */}
         {/* 🌟 PUBLIC ROUTES (No login required)       */}
         {/* ========================================== */}
-        <Route path="/" element={SHOW_DISCOVER ? <DiscoverPage /> : <Navigate to="/login" replace />} />
+        <Route path="/" element={SHOW_DISCOVER ? <LandingPage /> : <Navigate to="/login" replace />} />
+        <Route path="/discover" element={SHOW_DISCOVER ? <DiscoverPage /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<RedirectIfSignedIn><LoginPage /></RedirectIfSignedIn>} />
         <Route path="/staff" element={<Navigate to="/login" replace />} />
         <Route path="/staff/setup" element={<StaffSetupPage />} />

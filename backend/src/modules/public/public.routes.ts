@@ -15,9 +15,26 @@ import { canBookOnline, OnlineBookingPausedError, publicBookingFields } from '..
 import { centralGuestSessionVersion, guestJwtSecret, guestWebsiteScope } from './guest-website-scope';
 import { changeGuestPassword, guestProfile, updateGuestProfile } from './guest-profile.service';
 import { moolreMode } from '../payment/moolre.client';
+import { getSubscriptionConfig } from '../payment/subscription-access';
 
 
 const router = Router();
+router.get('/pricing', async (_req, res: Response) => {
+  try {
+    const config = await getSubscriptionConfig();
+    return res.json({
+      success: true,
+      data: {
+        packages: config.packages.filter((plan) => plan.active),
+        custom: config.custom.enabled ? config.custom : null,
+        discounts: config.discounts,
+        trial: config.trial,
+      },
+    });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Could not load pricing.' });
+  }
+});
 router.get('/website', async (req: any, res: Response) => {
   try {
     const site = await resolveWebsiteHostname(String(req.query.hostname || ''));

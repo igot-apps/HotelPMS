@@ -48,7 +48,7 @@ export default function ForHotelsPage() {
     <div className="min-h-screen bg-background text-text">
       <PublicNavbar />
       <div className="mx-auto w-full max-w-7xl px-4 py-3 md:hidden">
-        <BackButton fallback="/discover" label="Back" />
+        <BackButton fallback="/" label="Back" />
       </div>
 
       <main>
@@ -204,9 +204,6 @@ export default function ForHotelsPage() {
               Get started <ArrowRight size={18} />
             </Link>
           </div>
-          <p className="mt-6 text-center text-sm text-text-muted">
-            Looking for a hotel stay? <Link to="/discover" className="font-semibold text-primary-700 hover:underline">Browse hotels</Link>
-          </p>
         </section>
       </main>
     </div>
