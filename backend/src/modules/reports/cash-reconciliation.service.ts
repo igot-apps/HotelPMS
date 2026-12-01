@@ -100,7 +100,7 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     deskFigures(prisma, actor.propertyId, date, timeZone),
     prisma.cashCount.findMany({
       where: { propertyId: actor.propertyId, businessDate: new Date(`${date}T00:00:00Z`), ...(manager ? {} : { staffUserId: actor.userId }) },
-      include: { staff: { select: { fullName: true } }, recorder: { select: { fullName: true } } },
+      include: { staff: { select: { fullName: true } }, recorder: { select: { fullName: true } }, canceller: { select: { fullName: true } } },
       orderBy: { recordedAt: 'desc' },
     }),
     prisma.cashCountIssue.findMany({
@@ -114,11 +114,12 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     cashCountId: c.cashCountId, staffUserId: c.staffUserId, staffName: c.staff.fullName,
     expectedAmount: Number(c.expectedAmount), countedAmount: Number(c.countedAmount), difference: Number(c.difference),
     note: c.note, recordedBy: c.recorder.fullName, recordedAt: c.recordedAt,
+    cancelledAt: c.cancelledAt, cancelledBy: c.canceller?.fullName || null,
   }));
   const issueHistory = issues.map(issue => ({
     cashCountIssueId: issue.cashCountIssueId, staffUserId: issue.staffUserId, staffName: issue.staff.fullName,
     reason: issue.reason, recordedBy: issue.recorder.fullName, recordedAt: issue.recordedAt,
-    resolvedAt: counts.find(count => count.staffUserId === issue.staffUserId && count.recordedAt > issue.recordedAt)?.recordedAt || null,
+    resolvedAt: counts.find(count => !count.cancelledAt && count.staffUserId === issue.staffUserId && count.recordedAt > issue.recordedAt)?.recordedAt || null,
   }));
   // Everyone who handled money that day, plus anyone with a saved count.
   for (const c of history) if (!figures.staff.has(c.staffUserId)) figures.staff.set(c.staffUserId, { userId: c.staffUserId, name: c.staffName, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
@@ -130,7 +131,7 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     .filter(r => manager || r.userId === actor.userId)
     .map(r => {
       const expectedCash = r.cashIn - r.cashRefunds;
-      const latest = history.find(c => c.staffUserId === r.userId) || null; // newest first
+      const latest = history.find(c => c.staffUserId === r.userId && !c.cancelledAt) || null; // newest active count
       const latestIssue = issueHistory.find(issue => issue.staffUserId === r.userId) || null;
       return {
         userId: r.userId, name: r.name,
@@ -192,7 +193,7 @@ export async function cashReconciliationRange(actor: Actor, from: unknown, to: u
   const [payments, refunds, counts, issues] = await Promise.all([
     prisma.payment.findMany({ where: { propertyId: actor.propertyId, status: 'Completed', paymentMethod: 'Cash', verifiedProvider: null, receivedBy: { not: null }, paymentDate: { gte: bounds.gte, lt: bounds.lt } }, select: { amount: true, receivedBy: true, paymentDate: true, receiver: { select: { fullName: true } } } }),
     prisma.refund.findMany({ where: { propertyId: actor.propertyId, isSimulated: false, method: 'Cash', returnedBy: { not: null }, returnedAt: { gte: bounds.gte, lt: bounds.lt } }, select: { amount: true, returnedBy: true, returnedByName: true, returnedAt: true } }),
-    prisma.cashCount.findMany({ where: { propertyId: actor.propertyId, businessDate: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${end}T00:00:00Z`) } }, include: { staff: { select: { fullName: true } } }, orderBy: { recordedAt: 'desc' } }),
+    prisma.cashCount.findMany({ where: { propertyId: actor.propertyId, cancelledAt: null, businessDate: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${end}T00:00:00Z`) } }, include: { staff: { select: { fullName: true } } }, orderBy: { recordedAt: 'desc' } }),
     prisma.cashCountIssue.findMany({ where: { propertyId: actor.propertyId, businessDate: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${end}T00:00:00Z`) } }, include: { staff: { select: { fullName: true } } }, orderBy: { recordedAt: 'desc' } }),
   ]);
   const people = new Map<number, { userId: number; name: string; days: Map<string, number> }>();
@@ -261,6 +262,31 @@ export async function recordCashCount(actor: Actor, input: any) {
   });
 }
 
+// A wrong count is cancelled, not deleted: it stays in the history (struck through) and the
+// staff member saves the correct amount as a new count. Staff cancel their own counts from today;
+// the manager can cancel any count at the hotel.
+export async function cancelCashCount(actor: Actor, cashCountId: unknown) {
+  const id = Number(cashCountId);
+  if (!Number.isSafeInteger(id) || id < 1) throw fail('Cash count not found.', 404);
+  return prisma.$transaction(async tx => {
+    const user = await staffAccount(tx, actor);
+    const count = await tx.cashCount.findFirst({ where: { cashCountId: id, propertyId: actor.propertyId }, include: { staff: { select: { fullName: true } } } });
+    if (!count) throw fail('Cash count not found.', 404);
+    if (count.cancelledAt) throw fail('This count is already cancelled.');
+    if (user.role.roleName !== 'Manager') {
+      if (count.staffUserId !== actor.userId) throw fail('You can only cancel your own cash count.', 403);
+      const today = pickDate(undefined, user.property?.timezone || 'Africa/Accra');
+      if (count.businessDate.toISOString().slice(0, 10) !== today) throw fail('Only a count from today can be cancelled. Ask the manager for an older one.', 403);
+    }
+    const cancelledAt = new Date();
+    const updated = await tx.cashCount.updateMany({ where: { cashCountId: id, cancelledAt: null }, data: { cancelledAt, cancelledBy: actor.userId } });
+    if (updated.count !== 1) throw fail('This count is already cancelled.');
+    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'CashCount', entityId: id, action: 'CashCountCancelled',
+      oldData: { date: count.businessDate.toISOString().slice(0, 10), staffUserId: count.staffUserId, staffName: count.staff.fullName, counted: Number(count.countedAmount), expected: Number(count.expectedAmount), note: count.note } } });
+    return { cashCountId: id, cancelledAt };
+  });
+}
+
 export async function recordCashCountIssue(actor: Actor, input: any) {
   const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
   if (!reason || reason.length > 300) throw fail('Enter a reason (up to 300 characters).');
@@ -273,8 +299,8 @@ export async function recordCashCountIssue(actor: Actor, input: any) {
     const staff = await tx.user.findFirst({ where: { userId: staffUserId, ...atProperty(actor.propertyId) }, select: { userId: true, fullName: true } });
     if (!staff) throw fail('Staff member not found for this hotel.', 404);
     const businessDate = new Date(`${date}T00:00:00Z`);
-    const latestCount = await tx.cashCount.findFirst({ where: { propertyId: actor.propertyId, businessDate, staffUserId }, orderBy: { recordedAt: 'desc' } });
-    if (latestCount) throw fail('Cash was already counted for this day. Add a note to a recount if needed.');
+    const latestCount = await tx.cashCount.findFirst({ where: { propertyId: actor.propertyId, businessDate, staffUserId, cancelledAt: null }, orderBy: { recordedAt: 'desc' } });
+    if (latestCount) throw fail('Cash was already counted for this day. Cancel that count first if it was wrong.');
     const saved = await tx.cashCountIssue.create({ data: { propertyId: actor.propertyId, businessDate, staffUserId, reason, recordedBy: actor.userId } });
     await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'CashCountIssue', entityId: saved.cashCountIssueId, action: 'CashCountIssueRecorded', newData: { propertyId: actor.propertyId, date, staffUserId, staffName: staff.fullName, reason } } });
     return { cashCountIssueId: saved.cashCountIssueId, date, staffUserId, reason };

@@ -308,7 +308,7 @@ function CountCashDialog({ from, to, today, onClose }) {
                         <div className="text-xs text-text-muted">
                           <p className="font-semibold text-text">Earlier counts ({history.length}) · kept, not replaced</p>
                           <ul className="mt-1 space-y-1">{history.map((c) => (
-                            <li key={c.cashCountId}>{new Date(c.recordedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {cash(c.countedAmount)} counted · <span className={diffTone(c.difference)}>{signed(c.difference)}</span> · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</li>
+                            <li key={c.cashCountId}><span className={c.cancelledAt ? 'line-through' : ''}>{new Date(c.recordedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {cash(c.countedAmount)} counted · <span className={c.cancelledAt ? '' : diffTone(c.difference)}>{signed(c.difference)}</span> · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</span>{c.cancelledAt && <span className="font-semibold text-danger-700"> · cancelled{c.cancelledBy ? ` by ${c.cancelledBy}` : ''}</span>}</li>
                           ))}</ul>
                         </div>
                       )}
@@ -365,11 +365,19 @@ function OwedAfterCheckoutDrawer({ onClose }) {
   );
 }
 
-// Every saved cash count for one day (all staff, newest first), including recounts. Read-only.
+// Every saved cash count for one day (all staff, newest first), including recounts and cancelled
+// counts. The manager can cancel a wrong count; it stays listed, struck through.
 function CountHistoryDialog({ from, to, today, onClose }) {
   const lastDay = to > today ? today : to;
   const [day, setDay] = useState(lastDay < from ? from : lastDay);
+  const [confirmCancel, setConfirmCancel] = useState(null);
+  const queryClient = useQueryClient();
   const dayCash = useQuery({ queryKey: ['cashRecon', day, day], queryFn: get('/dashboard/cash', { date: day }) });
+  const cancelCount = useMutation({
+    mutationFn: async (cashCountId) => (await api.post(`/dashboard/cash-counts/${cashCountId}/cancel`, {}, { skipErrorToast: true })).data.data,
+    onSuccess: () => { toast.success('Count cancelled.'); setConfirmCancel(null); queryClient.invalidateQueries({ queryKey: ['cashRecon'] }); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Could not cancel the cash count.'),
+  });
   const history = dayCash.data?.history || [];
   const issueHistory = dayCash.data?.issueHistory || [];
   return (
@@ -395,13 +403,24 @@ function CountHistoryDialog({ from, to, today, onClose }) {
           {history.length > 0 && (
             <ul className="space-y-2">
               {history.map((c) => (
-                <li key={c.cashCountId} className="rounded-lg border border-border p-3 text-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="font-semibold text-text">{c.staffName}</span>
-                    <span className={`font-semibold ${diffTone(c.difference)}`}>{Number(c.difference) === 0 ? 'Matched' : `${Number(c.difference) < 0 ? 'Short' : 'Over'} ${cash(Math.abs(c.difference))}`}</span>
+                <li key={c.cashCountId} className={`rounded-lg border border-border p-3 text-sm ${c.cancelledAt ? 'bg-secondary-50' : ''}`}>
+                  <div className={`flex items-start justify-between gap-3 ${c.cancelledAt ? 'line-through text-text-muted' : ''}`}>
+                    <span className={`font-semibold ${c.cancelledAt ? '' : 'text-text'}`}>{c.staffName}</span>
+                    <span className={`font-semibold ${c.cancelledAt ? '' : diffTone(c.difference)}`}>{Number(c.difference) === 0 ? 'Matched' : `${Number(c.difference) < 0 ? 'Short' : 'Over'} ${cash(Math.abs(c.difference))}`}</span>
                   </div>
-                  <p className="text-text-muted">Counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)}</p>
+                  <p className={`text-text-muted ${c.cancelledAt ? 'line-through' : ''}`}>Counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)}</p>
                   <p className="text-xs text-text-muted">{new Date(c.recordedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</p>
+                  {c.cancelledAt ? (
+                    <p className="mt-1 text-xs font-semibold text-danger-700">Cancelled {new Date(c.cancelledAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{c.cancelledBy ? ` by ${c.cancelledBy}` : ''} · not used in totals</p>
+                  ) : confirmCancel === c.cashCountId ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-text-muted">Cancel this count? It stays listed, struck through.</span>
+                      <button type="button" disabled={cancelCount.isPending} onClick={() => cancelCount.mutate(c.cashCountId)} className="min-h-9 rounded-lg bg-danger-600 px-3 text-xs font-semibold text-white hover:bg-danger-700 disabled:opacity-50">{cancelCount.isPending ? 'Cancelling…' : 'Yes, cancel'}</button>
+                      <button type="button" disabled={cancelCount.isPending} onClick={() => setConfirmCancel(null)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text">Keep</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmCancel(c.cashCountId)} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-danger-700 hover:bg-danger-50">Cancel count</button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -6,7 +6,7 @@ import { idempotency } from '../../shared/middleware/idempotency';
    import { getDashboardGlance } from './glance.service';
    import { getOwedAfterCheckout } from './owed-after-checkout.service';
    import { getMyDay } from './my-day.service';
-   import { cashReconciliation, cashReconciliationRange, recordCashCount, recordCashCountIssue } from '../reports/cash-reconciliation.service';
+   import { cashReconciliation, cashReconciliationRange, recordCashCount, recordCashCountIssue, cancelCashCount } from '../reports/cash-reconciliation.service';
    import { notifyCashCountIssue } from '../notifications/push-events';
    import * as dashboardController from './dashboard.controller';
 
@@ -72,6 +72,13 @@ import { idempotency } from '../../shared/middleware/idempotency';
        return res.status(201).json({ success: true, data: await recordCashCount({ userId: req.user!.userId, propertyId: req.user!.propertyId }, req.body) });
      } catch (error: any) {
        return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Could not save the cash count.' });
+     }
+   });
+   router.post('/cash-counts/:id/cancel', async (req: AuthRequest, res) => {
+     try {
+       return res.json({ success: true, data: await cancelCashCount({ userId: req.user!.userId, propertyId: req.user!.propertyId }, req.params.id) });
+     } catch (error: any) {
+       return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Could not cancel the cash count.' });
      }
    });
    router.post('/cash-count-issues', async (req: AuthRequest, res) => {

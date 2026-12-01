@@ -837,11 +837,6 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20" />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-text-muted mb-1">Email Address <span className="font-normal">(optional)</span></label>
-                <input type="email" value={newGuestData.email} onChange={(e) => setNewGuestData({...newGuestData, email: e.target.value})} placeholder="guest@email.com"
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20" />
-              </div>
               <div className="flex justify-end gap-3 pt-3 border-t border-border">
                 <button type="button" onClick={() => setIsAddGuestOpen(false)} className="px-4 py-2 text-sm font-semibold text-text bg-surface border border-border rounded-lg hover:bg-secondary-50">Cancel</button>
                 <button type="submit" disabled={isSavingGuest} className="px-4 py-2 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">

@@ -265,6 +265,7 @@ model User {
   returnedRefunds Refund[]
   cashCountsCounted  CashCount[] @relation("cashCountStaff")
   cashCountsRecorded CashCount[] @relation("cashCountRecorder")
+  cashCountsCancelled CashCount[] @relation("cashCountCanceller")
   cashCountIssuesStaff CashCountIssue[] @relation("cashCountIssueStaff")
   cashCountIssuesRecorded CashCountIssue[] @relation("cashCountIssueRecorder")
   memberships       PropertyMembership[]
@@ -801,10 +802,14 @@ model CashCount {
   note           String?  @db.VarChar(300)
   recordedBy     Int
   recordedAt     DateTime @default(now())
+  // A wrong count is cancelled, never deleted: it stays on record (shown struck through).
+  cancelledAt    DateTime?
+  cancelledBy    Int?
 
   property Property @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
   staff    User     @relation("cashCountStaff", fields: [staffUserId], references: [userId])
   recorder User     @relation("cashCountRecorder", fields: [recordedBy], references: [userId])
+  canceller User?   @relation("cashCountCanceller", fields: [cancelledBy], references: [userId], onDelete: SetNull)
 
   @@index([propertyId, businessDate])
   @@index([staffUserId])

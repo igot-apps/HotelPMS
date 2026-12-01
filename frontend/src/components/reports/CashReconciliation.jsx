@@ -88,9 +88,10 @@ export default function CashReconciliation({ date }) {
           {data.history.length === 0 ? <p className="mt-2 text-sm text-text-muted">No counts saved for this date.</p> : (
             <ul className="mt-2 space-y-2 text-sm">
               {data.history.map((c) => (
-                <li key={c.cashCountId} className="rounded-lg border border-border p-2">
-                  <strong>{c.staffName}</strong> · counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)} · <span className={tone(c.difference)}>{signed(c.difference)}</span>
+                <li key={c.cashCountId} className={`rounded-lg border border-border p-2 ${c.cancelledAt ? 'bg-secondary-50 text-text-muted' : ''}`}>
+                  <span className={c.cancelledAt ? 'line-through' : ''}><strong>{c.staffName}</strong> · counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)} · <span className={c.cancelledAt ? '' : tone(c.difference)}>{signed(c.difference)}</span></span>
                   <span className="block text-xs text-text-muted">{when(c.recordedAt)} · recorded by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</span>
+                  {c.cancelledAt && <span className="block text-xs font-semibold text-danger-700">Cancelled {when(c.cancelledAt)}{c.cancelledBy ? ` by ${c.cancelledBy}` : ''} · not used in totals</span>}
                 </li>
               ))}
             </ul>
