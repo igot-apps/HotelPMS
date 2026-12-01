@@ -63,10 +63,7 @@ export default function PublicNavbar() {
               {hotelWebsite ? <Link to={homePath} className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Rooms & availability</Link> : <><a href="/#features" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Features</a><a href="/#pricing" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">Pricing</a><Link to="/for-hotels" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition">For Hotels</Link></>}
               
               {isMarketingSite ? (
-                <div className="flex items-center gap-3">
-                  <Link to="/hotel/login" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-text hover:text-primary-700">Staff sign in</Link>
-                  <Link to="/register-your-hotel" className="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700">Get started</Link>
-                </div>
+                <Link to="/register-your-hotel" className="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700">Get started</Link>
               ) : isAuthenticated ? (
                 <>
                   <Link to="/public/reservations" className="text-sm font-semibold text-text-muted hover:text-primary-600 transition flex items-center gap-1.5">
@@ -103,7 +100,6 @@ export default function PublicNavbar() {
               
               {isMarketingSite ? (
                 <div className="space-y-2 border-t border-border pt-3">
-                  <Link to="/hotel/login" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg px-3 py-2.5 text-center text-base font-semibold text-text hover:bg-secondary-50">Staff sign in</Link>
                   <Link to="/register-your-hotel" onClick={() => setIsOpen(false)} className="block min-h-11 rounded-lg bg-primary-600 px-4 py-2.5 text-center text-base font-semibold text-white hover:bg-primary-700">Get started</Link>
                 </div>
               ) : isAuthenticated ? (

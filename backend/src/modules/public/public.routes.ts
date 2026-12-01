@@ -46,7 +46,7 @@ router.use(async (_req, _res, next) => {
   try { await expireOnlineHolds(); next(); } catch (error) { next(error); }
 });
 
-const requireBookingGuest = async (req: any, res: Response, next: import('express').NextFunction) => {
+export const requireBookingGuest = async (req: any, res: Response, next: import('express').NextFunction) => {
   try {
     const header = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw new Error();

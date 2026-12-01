@@ -8,12 +8,14 @@ import { getPlatformPaymentStatus, platformLogin } from '../api/platformAdmins';
 import PlatformPropertiesPage from './PlatformPropertiesPage';
 import PlatformAdminsPage from './PlatformAdminsPage';
 import PlatformAccountPage from './PlatformAccountPage';
+import PlatformAiPage from './PlatformAiPage';
 import { usePlatformAuthStore } from '../store/platformAuthStore';
 
 const TABS = [
   { id: 'hotels', label: 'Hotels', icon: Building2 },
   { id: 'admins', label: 'Administrators', icon: Users },
   { id: 'account', label: 'My account', icon: UserCog },
+  { id: 'ai', label: 'AI assistants', icon: ShieldCheck },
 ];
 
 /** Always-visible indicator of whether Moolre payments are live (real money) or sandbox (test). */
@@ -107,6 +109,7 @@ export default function SuperAdminPage() {
           {tab === 'hotels' && <PlatformPropertiesPage />}
           {tab === 'admins' && <PlatformAdminsPage currentUserId={user.userId} />}
           {tab === 'account' && <PlatformAccountPage />}
+          {tab === 'ai' && <PlatformAiPage />}
         </main>
       </div>
     );

@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BarChart3, BedDouble, Building2, CalendarCheck2, Check,
-  ChevronRight, Globe2, ShieldCheck, Sparkles,
-  Users, Wallet, Wifi,
+  ArrowRight, BarChart3, BedDouble, CalendarCheck2, Check,
+  ChevronRight, Clock3, MessageCircle, ShieldCheck, Sparkles,
+  TrendingUp, Users, Wallet, Wifi,
 } from 'lucide-react';
 import PublicNavbar from '../components/public/PublicNavbar';
 import api from '../lib/axios';
@@ -19,19 +19,24 @@ const fallbackPricing = {
 
 const included = ['Reservations and guest records', 'Front desk and room management', 'Housekeeping workflows', 'Payments and balances', 'Reports and activity history', 'Direct-booking hotel website'];
 
+const whatsappContacts = [
+  { label: '054 088 3880', href: 'https://wa.me/233540883880?text=Hello%20HideOut24%2C%20I%20want%20to%20set%20up%20online%20booking%20for%20my%20hotel%20or%20guest%20house.' },
+  { label: '055 856 2056', href: 'https://wa.me/233558562056?text=Hello%20HideOut24%2C%20I%20want%20to%20set%20up%20online%20booking%20for%20my%20hotel%20or%20guest%20house.' },
+];
+
 const hotelFeatures = [
-  { icon: CalendarCheck2, title: 'Reservations made simple', copy: 'Keep upcoming stays, arrivals, departures, guest details, and balances organised in one reliable workspace.' },
-  { icon: BedDouble, title: 'Rooms & housekeeping', copy: 'See which rooms are free, occupied, need cleaning, or require attention—and keep every shift in sync.' },
-  { icon: Wallet, title: 'Payments you can follow', copy: 'Record payments, monitor outstanding balances, and keep a clear history from booking through checkout.' },
-  { icon: BarChart3, title: 'A clearer daily picture', copy: 'Understand occupancy, revenue, and front-desk activity with reports built for practical hotel decisions.' },
-  { icon: Users, title: 'The right access for each role', copy: 'Invite managers, receptionists, and housekeepers with tools suited to the work they do.' },
-  { icon: Globe2, title: 'Your hotel online', copy: 'Give guests a professional booking website where they can view rooms and book directly with your property.' },
+  { icon: Clock3, title: 'Less work at reception', copy: 'Guests can book and pay before they arrive. Staff see the booking, payment, room, and balance together instead of copying details between notebooks.' },
+  { icon: TrendingUp, title: 'More direct revenue', copy: 'Turn more enquiries into confirmed bookings with a professional hotel website and a simple mobile-money checkout.' },
+  { icon: Wallet, title: 'Get paid into your own wallet', copy: 'Connect your hotel’s Moolre wallet so online guest payments are collected for your own business, with every payment recorded against the booking.' },
+  { icon: BedDouble, title: 'Know exactly what is available', copy: 'Reception sees free rooms, occupied rooms, departures, and rooms that need cleaning before promising a room to a guest.' },
+  { icon: Users, title: 'A smoother team handover', copy: 'Managers, receptionists, and housekeepers share one current view, reducing phone calls, repeated questions, and missed tasks.' },
+  { icon: BarChart3, title: 'Make decisions from real figures', copy: 'See occupancy, collections, balances, and activity without waiting for someone to prepare a spreadsheet.' },
 ];
 
 const steps = [
-  { number: '01', title: 'Create your property', copy: 'Register your hotel and add the details guests and staff need.' },
-  { number: '02', title: 'Set up rooms and your team', copy: 'Add room types, rates, staff access, and your public hotel information.' },
-  { number: '03', title: 'Run each day with confidence', copy: 'Manage bookings, guests, rooms, payments, and reports from one place.' },
+  { number: '01', title: 'Tell us about your property', copy: 'Register your hotel or guest house and add the information your guests need.' },
+  { number: '02', title: 'Add your rooms and MoMo wallet', copy: 'Set your room types, rates, photos, availability, and hotel payment account.' },
+  { number: '03', title: 'Start accepting direct bookings', copy: 'Share your booking website and receive reservations and confirmed payments in one place.' },
 ];
 
 export default function LandingPage() {
@@ -54,25 +59,25 @@ export default function LandingPage() {
           <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:py-28">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-emerald-100">
-                <Sparkles size={15} /> Modern hotel management for Ghana
+                <Sparkles size={15} /> Let’s put your hotel or guest house online
               </div>
               <h1 className="mt-6 max-w-3xl text-4xl font-black leading-[1.04] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                Run your hotel.<br />Welcome more guests.
+                Less front-desk work.<br />More paid bookings.
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl">
-                HideOut24 brings reservations, rooms, housekeeping, payments, staff, and direct online bookings together—so your team can focus on a better guest experience.
+                We help you set up online booking for your hotel or guest house, so guests can choose a room and pay with mobile money before they arrive.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
                 <Link to="/register-your-hotel" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary-500 px-6 py-3 font-bold text-white shadow-xl shadow-primary-900/30 transition hover:bg-primary-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300">
-                  Register your hotel <ArrowRight size={18} />
+                  Put your hotel online <ArrowRight size={18} />
                 </Link>
                 <a href="#pricing" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 font-semibold text-white backdrop-blur-sm transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30">
                   View pricing <ChevronRight size={18} />
                 </a>
               </div>
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-white/65">
-                <span className="inline-flex items-center gap-2"><ShieldCheck size={17} className="text-emerald-300" /> Secure property workspace</span>
-                <span className="inline-flex items-center gap-2"><Wifi size={17} className="text-emerald-300" /> Available wherever your team works</span>
+                <span className="inline-flex items-center gap-2"><ShieldCheck size={17} className="text-emerald-300" /> Your hotel keeps control of its data</span>
+                <span className="inline-flex items-center gap-2"><Wifi size={17} className="text-emerald-300" /> Works on phone, tablet, or computer</span>
               </div>
             </div>
 
@@ -102,17 +107,17 @@ export default function LandingPage() {
 
         <section className="border-b border-border bg-white">
           <div className="mx-auto grid max-w-7xl gap-8 px-5 py-9 sm:grid-cols-3 sm:px-8">
-            <TrustItem icon={Building2} title="One connected system" copy="Front desk, rooms, guests, and money stay in sync." />
-            <TrustItem icon={ShieldCheck} title="Clear staff access" copy="Each team member sees the tools they need." />
-            <TrustItem icon={Globe2} title="Built for direct bookings" copy="Turn more website visitors into hotel guests." />
+            <TrustItem icon={Wallet} title="Accept mobile money online" copy="Let guests pay with MTN MoMo, Telecel Cash, or AT Money." />
+            <TrustItem icon={Clock3} title="Save reception time" copy="Bookings, guest details, payments, and rooms stay together." />
+            <TrustItem icon={TrendingUp} title="Grow direct bookings" copy="Sell rooms from your own professional hotel website." />
           </div>
         </section>
 
         <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 sm:px-8 md:py-24">
           <div className="max-w-3xl">
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Everything in one place</p>
-            <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">A professional operating system for your hotel</h2>
-            <p className="mt-4 text-lg leading-8 text-text-muted">Replace scattered notebooks and spreadsheets with a shared, up-to-date view of the work that keeps your property moving.</p>
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Your hotel, ready to take bookings online</p>
+            <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Give guests an easier way to book—and give your team less work</h2>
+            <p className="mt-4 text-lg leading-8 text-text-muted">Your own booking website works together with the front desk. New online bookings, guest details, room availability, and confirmed payments appear in one place.</p>
           </div>
           <div className="mt-11 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {hotelFeatures.map(({ icon: Icon, title, copy }) => (
@@ -122,6 +127,23 @@ export default function LandingPage() {
                 <p className="mt-2 text-sm leading-6 text-text-muted">{copy}</p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section className="border-y border-primary-100 bg-primary-50">
+          <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+            <div>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Online payments for Ghana</p>
+              <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Guests pay by mobile money. The money goes to your hotel’s wallet.</h2>
+              <p className="mt-5 text-lg leading-8 text-text-muted">Connect your hotel’s own Moolre wallet to accept online payments from MTN MoMo, Telecel Cash, and AT Money. Confirmed payments are attached to the right booking, so reception does not need to re-enter them.</p>
+              <p className="mt-4 text-sm leading-6 text-text-muted">You manage the money through your own Moolre account and can withdraw available funds to your mobile-money account. Same-day availability depends on Moolre and the mobile-money network’s processing times.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OutcomeCard icon={Wallet} title="Your own payment account" copy="Use your hotel’s wallet credentials so guest collections are linked to your business—not mixed into a receptionist’s personal number." />
+              <OutcomeCard icon={ShieldCheck} title="Verified before recording" copy="HideOut24 checks the payment result before marking money as received against the reservation." />
+              <OutcomeCard icon={Clock3} title="Faster check-in" copy="Reception can see that an online guest has paid before they arrive and focus on welcoming them." />
+              <OutcomeCard icon={BarChart3} title="Clearer daily collections" copy="Managers can track online and front-desk payments with the bookings and balances they belong to." />
+            </div>
           </div>
         </section>
 
@@ -146,24 +168,40 @@ export default function LandingPage() {
         </section>
 
         <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-24">
-          <div className="text-center"><p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Simple to get started</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">From registration to your first booking</h2></div>
+          <div className="text-center"><p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Simple to get started</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">From registration to your first direct booking</h2></div>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {steps.map(step => <article key={step.number} className="rounded-2xl border border-border bg-white p-7"><span className="text-sm font-black tracking-widest text-primary-600">{step.number}</span><h3 className="mt-4 text-xl font-bold">{step.title}</h3><p className="mt-2 leading-7 text-text-muted">{step.copy}</p></article>)}
           </div>
         </section>
 
+        <section id="contact" className="scroll-mt-20 border-y border-border bg-white">
+          <div className="mx-auto flex max-w-7xl flex-col gap-7 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-primary-700">Got questions?</p>
+              <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">We’re happy to help on WhatsApp</h2>
+              <p className="mt-3 max-w-2xl text-text-muted">Ask us anything about pricing, setting up your hotel, managing your business, online bookings, or mobile-money payments.</p>
+            </div>
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row md:flex-col lg:flex-row">
+              {whatsappContacts.map(contact => (
+                <a key={contact.label} href={contact.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 font-bold text-white shadow-sm transition hover:bg-[#1fb859] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
+                  <MessageCircle size={19} /> {contact.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="px-5 pb-16 sm:px-8 md:pb-24">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-8 text-white shadow-xl sm:p-12 lg:flex-row lg:items-center">
-            <div><p className="text-sm font-bold uppercase tracking-widest text-primary-200">Move your hotel forward</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">Give your team one clear place to work.</h2><p className="mt-3 max-w-2xl text-white/75">Set up your property, rooms, and team, then manage every guest stay with confidence.</p></div>
+            <div><p className="text-sm font-bold uppercase tracking-widest text-primary-200">Move your hotel forward</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">Reduce the workload. Increase the opportunity.</h2><p className="mt-3 max-w-2xl text-white/75">Give your team a clearer way to work and give guests an easier way to book and pay directly.</p></div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row lg:flex-col xl:flex-row">
               <Link to="/register-your-hotel" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 font-bold text-primary-800 transition hover:bg-primary-50">Get started <ArrowRight size={18} /></Link>
-              <Link to="/hotel/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 py-3 font-semibold text-white transition hover:bg-white/10">Staff sign in <ChevronRight size={18} /></Link>
             </div>
           </div>
         </section>
       </main>
       <footer className="border-t border-border bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-sm text-text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8"><div><p className="font-black text-text">HideOut24</p><p className="mt-1">Hotel management and direct booking, made clearer.</p></div><div className="flex flex-wrap gap-5"><a href="#features" className="hover:text-primary-700">Features</a><a href="#pricing" className="hover:text-primary-700">Pricing</a><Link to="/for-hotels" className="hover:text-primary-700">For hotels</Link><Link to="/hotel/login" className="hover:text-primary-700">Staff sign in</Link></div></div>
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-sm text-text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8"><div><p className="font-black text-text">HideOut24</p><p className="mt-1">Hotel management and direct booking, made clearer.</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{whatsappContacts.map(contact => <a key={contact.label} href={contact.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary-700 hover:underline"><MessageCircle size={15} /> {contact.label}</a>)}</div></div><div className="flex flex-wrap gap-5"><a href="#features" className="hover:text-primary-700">Features</a><a href="#pricing" className="hover:text-primary-700">Pricing</a><Link to="/for-hotels" className="hover:text-primary-700">For hotels</Link></div></div>
       </footer>
     </div>
   );
@@ -175,6 +213,10 @@ function DashboardCard({ icon: Icon, label, value, detail }) {
 
 function TrustItem({ icon: Icon, title, copy }) {
   return <div className="flex gap-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700"><Icon size={21} /></span><div><h2 className="font-bold">{title}</h2><p className="mt-1 text-sm leading-6 text-text-muted">{copy}</p></div></div>;
+}
+
+function OutcomeCard({ icon: Icon, title, copy }) {
+  return <article className="rounded-2xl border border-primary-100 bg-white p-6 shadow-sm"><span className="inline-flex rounded-xl bg-primary-100 p-3 text-primary-700"><Icon size={22} /></span><h3 className="mt-4 font-bold">{title}</h3><p className="mt-2 text-sm leading-6 text-text-muted">{copy}</p></article>;
 }
 
 function PricingCard({ plan, featured }) {

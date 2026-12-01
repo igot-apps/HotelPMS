@@ -29,6 +29,7 @@ import userRoutes from './modules/user/user.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import amenityRoutes from './modules/amenity/amenity.routes';
 import publicRoutes from './modules/public/public.routes';
+import aiRoutes, { aiAdminRoutes } from './modules/ai/ai.routes';
 import publicImagesRoutes from './modules/public/public-images.routes';
 import publicAuthRoutes from './modules/public/public-auth.routes';
 import testClockRoutes from './shared/test-clock.routes';
@@ -118,6 +119,8 @@ app.use('/api/public/images', publicImagesRoutes);
 app.use('/api/public/auth', publicAuthRoutes); // 🌟 Mount Public Auth Routes
 app.use('/api/test-clock', testClockRoutes); // reports enabled:false unless ENABLE_TEST_CLOCK=true
 app.use('/api/public', publicRoutes); // 🌟 Mount Public Routes
+app.use('/api/ai', aiRoutes);
+app.use('/api/platform/ai', aiAdminRoutes);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
