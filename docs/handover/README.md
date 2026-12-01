@@ -22,6 +22,7 @@ Currency is GHS. Phone numbers are Ghana numbers, stored as `+233XXXXXXXXX`.
 | [DEPLOYMENT-RENDER.md](DEPLOYMENT-RENDER.md) | Render services, IDs, env var names, deploy flow, logs |
 | [BUSINESS-RULES.md](BUSINESS-RULES.md) | How bookings, payments, refunds, corrections, SMS, rooms behave |
 | [GOTCHAS.md](GOTCHAS.md) | Mistakes already made and how to avoid them |
+| [DESIGN.md](DESIGN.md) | **Approved look for the public site and staff app. Read before any UI change.** |
 
 Older feature notes still useful: `backend/*.md` (REFUNDS, CORRECTION-APPROVALS,
 GUEST-PAYMENT-WEBHOOKS, ONLINE-PAYMENT-HOLDS, HOTEL-DOMAINS, STAFF-INVITATIONS, …) and
@@ -43,6 +44,8 @@ How the owner works with an assistant:
 - They test on the live site and send screenshots. After a deploy, tell them to hard refresh
   (**Ctrl+Shift+R**) — browsers keep the old bundle otherwise.
 - Staff-facing wording: say **"needs cleaning"**, never "dirty". Keep UI text friendly.
+- **Design is locked.** Follow [DESIGN.md](DESIGN.md) for any page or component; don't restyle
+  screens or invent a new look without the owner asking.
 - Commit messages: short summary line, optional bullet body. Commits made by an AI end with a
   `Co-Authored-By:` line for that assistant.
 

@@ -9,10 +9,6 @@ export default {
   ],
   theme: {
     extend: {
-      fontFamily: {
-        // Serif for page titles only; tables, forms and numbers keep the system sans font.
-        display: ['Fraunces', 'Georgia', 'Times New Roman', 'serif'],
-      },
       colors: {
         // --- BRAND COLORS (REBRANDED TO EMERALD GREEN) ---
         primary: {
