@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { defaultToday } from '../lib/period';
 import { Link, useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Calendar, Tag, Loader2, CheckCircle2, CreditCard, ShieldCheck, AlertCircle, Clock, Lock } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Loader2, CheckCircle2, CreditCard, AlertCircle, Clock, Lock, Moon } from 'lucide-react';
 import BookingSteps from '../components/public/BookingSteps';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
@@ -11,6 +11,8 @@ import BackButton from '../components/ui/BackButton';
 import MomoPaymentPanel from '../components/public/MomoPaymentPanel';
 import { reusableCheckoutBooking, checkoutBookingKey } from '../lib/checkout-booking.mjs';
 import StayNights from '../components/ui/StayNights';
+import { publicImageSrc } from '../lib/publicImages';
+import './landing.css';
 
 export default function PublicCheckoutPage() {
   const { propertyCode, roomTypeId } = useParams();
@@ -247,166 +249,193 @@ export default function PublicCheckoutPage() {
   // ==========================================
   // CHECKOUT STATE
   // ==========================================
+  const coverPhoto = property?.coverImage ? publicImageSrc(property.coverImage) : null;
+  const prettyDate = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return '—';
+    return new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GH', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  };
+  const dateInputClass = 'block w-full min-w-0 max-w-full [min-inline-size:0] box-border rounded-xl border border-[#0c2a21]/15 bg-[var(--paper)]/60 px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20';
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="lp min-h-screen">
       <PublicNavbar />
 
-      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-10">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <BackButton fallback={hotelUrl} label="Back to rooms" disabled={initializePaymentMutation.isPending} useHistory={false} className="mb-6" />
 
-        <div className="mb-6 rounded-xl border border-border bg-surface p-4 shadow-sm"><BookingSteps current={1} /></div>
+        <div className="lp-fade mb-8 rounded-2xl border border-[#0c2a21]/10 bg-white/70 p-4"><BookingSteps current={1} /></div>
 
-        <form onSubmit={handlePay} className="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-8">
+        <form onSubmit={handlePay} className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
 
-          {/* Left Column: Booking Summary & Guest Details */}
-          <div className="min-w-0 lg:col-span-2 space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-text sm:text-3xl">Review & pay</h1>
-              <p className="mt-1 text-sm text-text-muted">Check your stay, then pay securely to confirm your room.</p>
+          {/* Left: stay and guest */}
+          <div className="min-w-0 space-y-6">
+            <div className="lp-fade" style={{ animationDelay: '80ms' }}>
+              <p className="lp-mono text-xs font-semibold uppercase text-[var(--leaf)]">Almost there</p>
+              <h1 className="lp-serif mt-2 text-4xl font-semibold sm:text-5xl">Review &amp; pay</h1>
+              <p className="mt-2 text-[var(--ink-soft)]">Check your stay, then pay securely to confirm your room.</p>
             </div>
 
-            {/* 🌟 UPDATED: Editable Trip Details */}
-            <div className="min-w-0 max-w-full overflow-hidden bg-surface p-4 sm:p-6 rounded-xl border border-border shadow-sm">
-              <h2 className="text-lg font-bold text-text mb-4 flex items-center gap-2">
-                <Calendar size={20} className="text-primary-600"/> Your Trip
-              </h2>
-              <div className="min-w-0 max-w-full overflow-hidden p-4 bg-background rounded-lg border border-border space-y-4">
-                <div className="flex min-w-0 justify-between items-start gap-3">
-                  <div className="min-w-0">
-                    <p className="font-bold text-text">{selectedRoom?.typeName || 'Selected Room'}</p>
-                    <p className="text-sm text-text-muted">{property?.propertyName} • {property?.city}</p>
-                  </div>
-                  <p className="shrink-0 text-xs font-bold text-primary-600 bg-primary-50 px-2 py-1 rounded-md border border-primary-100">
-                    {nights} Night{nights > 1 ? 's' : ''}
-                  </p>
+            <section className="lp-fade min-w-0 max-w-full overflow-hidden rounded-3xl border border-[#0c2a21]/10 bg-white p-5 sm:p-7" style={{ animationDelay: '160ms' }}>
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="lp-mono text-[11px] font-semibold uppercase text-[var(--ink-soft)]">Your stay</p>
+                  <h2 className="lp-serif mt-1 text-2xl font-semibold">{selectedRoom?.typeName || 'Selected Room'}</h2>
+                  <p className="text-sm text-[var(--ink-soft)]">{property?.propertyName} • {property?.city}</p>
                 </div>
+                <p className="shrink-0 rounded-full bg-[var(--ink)] px-3 py-1 text-xs font-bold text-white">
+                  {nights} Night{nights > 1 ? 's' : ''}
+                </p>
+              </div>
 
-                {/* Editable Date Inputs */}
-                <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-border">
-                  <div className="min-w-0">
-                    <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Check In</label>
-                    <input
-                      type="date"
-                      value={checkIn}
-                      onChange={(e) => updateStayDate('checkIn', e.target.value)}
-                      min={defaultToday()}
-                      className="block w-full min-w-0 max-w-full [min-inline-size:0] box-border px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="block text-[10px] font-bold text-text-muted uppercase mb-1">Check Out<StayNights checkIn={checkIn} checkOut={checkOut} /></label>
-                    <input
-                      type="date"
-                      value={checkOut}
-                      onChange={(e) => updateStayDate('checkOut', e.target.value)}
-                      min={checkIn}
-                      className="block w-full min-w-0 max-w-full [min-inline-size:0] box-border px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
-                    />
-                  </div>
+              {/* Arrival → departure at a glance */}
+              <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl bg-[var(--paper)]/70 p-4 text-center">
+                <div className="min-w-0">
+                  <p className="lp-mono text-[10px] uppercase text-[var(--ink-soft)]">Check in</p>
+                  <p className="lp-serif mt-1 truncate text-lg font-semibold sm:text-xl">{prettyDate(checkIn)}</p>
+                  {property?.checkInTime && <p className="text-xs text-[var(--ink-soft)]">from {property.checkInTime}</p>}
+                </div>
+                <div className="flex items-center gap-1 text-[var(--clay)]" aria-hidden="true">
+                  <span className="h-px w-5 bg-current sm:w-10" /><Moon size={15} /><span className="h-px w-5 bg-current sm:w-10" />
+                </div>
+                <div className="min-w-0">
+                  <p className="lp-mono text-[10px] uppercase text-[var(--ink-soft)]">Check out</p>
+                  <p className="lp-serif mt-1 truncate text-lg font-semibold sm:text-xl">{prettyDate(checkOut)}</p>
+                  {property?.checkOutTime && <p className="text-xs text-[var(--ink-soft)]">by {property.checkOutTime}</p>}
                 </div>
               </div>
 
+              {/* Editable dates */}
+              <details className="group mt-4">
+                <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-[var(--leaf)] [&::-webkit-details-marker]:hidden">
+                  <Calendar size={16} /> Change dates <ChevronDown size={16} className="transition group-open:rotate-180" />
+                </summary>
+                <div className="mt-2 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="checkout-check-in" className="lp-mono mb-1 block text-[10px] font-semibold uppercase text-[var(--ink-soft)]">Check In</label>
+                    <input id="checkout-check-in" type="date" value={checkIn} onChange={(e) => updateStayDate('checkIn', e.target.value)} min={defaultToday()} className={dateInputClass} />
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="checkout-check-out" className="lp-mono mb-1 block text-[10px] font-semibold uppercase text-[var(--ink-soft)]">Check Out<StayNights checkIn={checkIn} checkOut={checkOut} /></label>
+                    <input id="checkout-check-out" type="date" value={checkOut} onChange={(e) => updateStayDate('checkOut', e.target.value)} min={checkIn} className={dateInputClass} />
+                  </div>
+                </div>
+              </details>
+
               {selectedRoom?.amenities?.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-4">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-[#0c2a21]/10 pt-4">
                   {selectedRoom.amenities.map((link) => (
-                    <span key={link.amenityId} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-secondary-50 text-secondary-700 border border-secondary-200">
-                      <Tag size={12} /> {link.amenity.name}
+                    <span key={link.amenityId} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--paper)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-soft)]">
+                      <Check size={13} className="text-[var(--leaf)]" /> {link.amenity.name}
                     </span>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Smart Guest Details Section */}
-            <div className="bg-surface p-4 sm:p-6 rounded-xl border border-border shadow-sm">
-              <h2 className="text-lg font-bold text-text mb-4 flex items-center gap-2">
-                <ShieldCheck size={20} className="text-primary-600"/> Guest Details
-              </h2>
-
+            <section className="lp-fade rounded-3xl border border-[#0c2a21]/10 bg-white p-5 sm:p-7" style={{ animationDelay: '240ms' }}>
+              <p className="lp-mono text-[11px] font-semibold uppercase text-[var(--ink-soft)]">Guest details</p>
               {hasGuestSession ? (
-                <div className="p-4 bg-background rounded-lg border border-border space-y-1">
-                  <p className="text-sm text-text-muted">Booking for:</p>
-                  <p className="font-bold text-text">{guestInfo.fullName}</p>
-                  <p className="text-sm text-text-muted">{guestInfo.phone} {guestInfo.email ? `• ${guestInfo.email}` : ''}</p>
+                <div className="mt-3 flex items-center gap-4">
+                  <span className="lp-serif flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-xl font-semibold text-[var(--mint)]">{guestInfo.fullName?.[0] || '?'}</span>
+                  <div className="min-w-0">
+                    <p className="text-sm text-[var(--ink-soft)]">Booking for:</p>
+                    <p className="truncate font-bold">{guestInfo.fullName}</p>
+                    <p className="truncate text-sm text-[var(--ink-soft)]">{guestInfo.phone} {guestInfo.email ? `• ${guestInfo.email}` : ''}</p>
+                  </div>
                 </div>
-
               ) : (
-                <div className="space-y-3">
-                  <p className="text-sm text-text-muted">Sign in or create an account to continue. Your guest details will come from your account.</p>
-                  <button type="button" onClick={signIn} className="font-semibold text-primary-600 hover:underline">Sign in / Create account</button>
+                <div className="mt-3 space-y-3">
+                  <p className="text-sm text-[var(--ink-soft)]">Sign in or create an account to continue. Your guest details will come from your account.</p>
+                  <button type="button" onClick={signIn} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#0c2a21]/25 px-5 font-semibold transition hover:bg-[var(--paper)]">Sign in / Create account</button>
                 </div>
               )}
-            </div>
+            </section>
+
+            {!bookingPaused && (
+              <section className="lp-fade grid gap-3 sm:grid-cols-2" style={{ animationDelay: '320ms' }}>
+                <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">
+                  <p className="flex items-start gap-2 font-semibold"><Clock size={16} className="mt-0.5 shrink-0" /> Your room is held for 10 minutes while you pay.</p>
+                  <p className="mt-1 pl-6 text-xs leading-5">If payment doesn't go through, open <Link to="/public/reservations" className="font-semibold underline">My Reservations</Link> and tap <strong>Pay</strong> to try again within that time.</p>
+                </div>
+                <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+                  <p className="flex items-start gap-2 font-semibold"><AlertCircle size={16} className="mt-0.5 shrink-0" /> Double-check your dates — changes after payment may need the hotel's approval.</p>
+                  {property && <p role="note" className="mt-1 pl-6 text-xs leading-5">Non-refundable: online payments are not refunded, even if you cancel.</p>}
+                </div>
+              </section>
+            )}
           </div>
 
-          {/* Right Column: Price Breakdown & Pay */}
-          <div className="lg:col-span-1">
-            <div className="bg-surface p-4 sm:p-6 rounded-xl border border-border shadow-sm lg:sticky lg:top-20">
-              <h2 className="text-lg font-bold text-text mb-4">Price details</h2>
-              <div className="space-y-3 text-sm mb-6">
-                <div className="flex justify-between text-text">
-                  <span>GH₵ {basePrice.toFixed(2)} x {nights} night{nights > 1 ? 's' : ''}</span>
-                  <span>GH₵ {subtotal.toFixed(2)}</span>
-                </div>
-                {taxRate > 0 && (
-                  <div className="flex justify-between text-text">
-                    <span>Tax ({taxRate}%)</span>
-                    <span>GH₵ {taxAmount.toFixed(2)}</span>
+          {/* Right: the bill, styled like a receipt */}
+          <aside className="lp-fade lg:sticky lg:top-20" style={{ animationDelay: '200ms' }}>
+            <div className="lp-receipt overflow-hidden rounded-t-3xl shadow-[0_30px_60px_-30px_rgba(12,42,33,.55)]">
+              <div className="relative h-36 overflow-hidden bg-[var(--ink)]">
+                {coverPhoto ? <img src={coverPhoto} alt="" className="h-full w-full object-cover" width="1280" height="900" /> : <div className="hp-pattern h-full w-full" />}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                <p className="lp-serif absolute bottom-3 left-5 right-5 truncate text-2xl font-semibold text-white">{property?.propertyName}</p>
+              </div>
+
+              <div className="p-5 sm:p-6">
+                <h2 className="lp-mono text-[11px] font-semibold uppercase text-[var(--ink-soft)]">Price details</h2>
+                <div className="lp-mono mt-4 space-y-3 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <span>GH₵ {basePrice.toFixed(2)} x {nights} night{nights > 1 ? 's' : ''}</span>
+                    <span>GH₵ {subtotal.toFixed(2)}</span>
                   </div>
-                )}
-                <div className="border-t border-border pt-3 flex justify-between font-bold text-base text-text">
-                  <span>Total</span>
-                  <span className="text-primary-600">GH₵ {totalAmount.toFixed(2)}</span>
+                  {taxRate > 0 && (
+                    <div className="flex justify-between gap-3">
+                      <span>Tax ({taxRate}%)</span>
+                      <span>GH₵ {taxAmount.toFixed(2)}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-3 border-t border-dashed border-[#0c2a21]/25 pt-4">
+                  <span className="font-bold">Total</span>
+                  <span className="lp-serif text-4xl font-semibold text-[var(--leaf)]">GH₵ {totalAmount.toFixed(2)}</span>
+                </div>
+
+                <div className="mt-6">
+                  {bookingPaused ? (
+                    <div role="status" className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">
+                      <p className="font-semibold">This hotel is temporarily unable to accept online bookings.</p>
+                      <p className="mt-1">If you already started a payment, check <Link to="/public/reservations" className="font-semibold underline">My Reservations</Link> for its status.</p>
+                    </div>
+                  ) : payingReservationId ? (
+                    <>
+                      <MomoPaymentPanel
+                        propertyCode={propertyCode}
+                        reservationId={payingReservationId}
+                        amount={bookedTotal ?? totalAmount}
+                        defaultPhone={guestInfo?.phone}
+                        testMode={property?.paymentTestMode}
+                        onPaid={reference => navigate(`/public/${propertyCode}/booking-success${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`)}
+                        onReleased={paymentReleased}
+                      />
+                      <Link to="/public/reservations" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[#0c2a21]/20 px-4 text-sm font-semibold text-[var(--leaf)]">Go to My Reservations to retry later</Link>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="submit"
+                        disabled={initializePaymentMutation.isPending}
+                        className="group flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 font-bold text-white transition hover:bg-[var(--leaf)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300 active:scale-[0.99] disabled:opacity-50"
+                      >
+                        {initializePaymentMutation.isPending ? (
+                          <><Loader2 className="animate-spin" size={18} /> Initializing...</>
+                        ) : (
+                          <><CreditCard size={18} /> {hasGuestSession ? 'Continue to secure payment' : 'Sign in to continue'}</>
+                        )}
+                      </button>
+                      <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[var(--ink-soft)]">
+                        <Lock size={12} className="shrink-0" />
+                        <span>Secure mobile money checkout by Moolre · MTN · Telecel · AT</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-
-              {bookingPaused ? (
-                <div role="status" className="rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">
-                  <p className="font-semibold">This hotel is temporarily unable to accept online bookings.</p>
-                  <p className="mt-1">If you already started a payment, check <Link to="/public/reservations" className="font-semibold underline">My Reservations</Link> for its status.</p>
-                </div>
-              ) : <>
-              <div className="mb-4 space-y-2 rounded-lg border border-primary-100 bg-primary-50/60 p-3 text-xs text-primary-900">
-                <p className="flex items-start gap-2 font-semibold"><Clock size={14} className="mt-0.5 shrink-0" /> Your room is held for 10 minutes while you pay.</p>
-                <p className="pl-6">If payment doesn't go through, open <Link to="/public/reservations" className="min-h-11 inline-flex items-center font-semibold underline">My Reservations</Link> and tap <strong>Pay</strong> to try again within that time.</p>
-                <p className="flex items-start gap-2"><AlertCircle size={14} className="mt-0.5 shrink-0" /> Double-check your dates — changes after payment may need the hotel's approval.</p>
-              </div>
-              {property && <p role="note" className="mb-4 rounded-lg border border-warning-100 bg-warning-50 p-3 text-xs font-semibold text-warning-700"><AlertCircle size={14} className="mr-1 inline -mt-0.5" /> Non-refundable: online payments are not refunded, even if you cancel.</p>}
-
-              {payingReservationId ? (
-                <>
-                  <MomoPaymentPanel
-                    propertyCode={propertyCode}
-                    reservationId={payingReservationId}
-                    amount={bookedTotal ?? totalAmount}
-                    defaultPhone={guestInfo?.phone}
-                    testMode={property?.paymentTestMode}
-                    onPaid={reference => navigate(`/public/${propertyCode}/booking-success${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`)}
-                    onReleased={paymentReleased}
-                  />
-                  <Link to="/public/reservations" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-primary-700">Go to My Reservations to retry later</Link>
-                </>
-              ) : <>
-              <button
-                type="submit"
-                disabled={initializePaymentMutation.isPending}
-                className="w-full py-3 bg-primary-600 text-text-inverted font-bold rounded-lg hover:bg-primary-700 transition flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg shadow-primary-600/20"
-              >
-                {initializePaymentMutation.isPending ? (
-                  <><Loader2 className="animate-spin" size={18} /> Initializing...</>
-                ) : (
-                  <><CreditCard size={18} /> {hasGuestSession ? 'Continue to secure payment' : 'Sign in to continue'}</>
-                )}
-              </button>
-
-              <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-text-muted">
-                <Lock size={12} className="shrink-0" />
-                <span>Secure mobile money checkout by Moolre · MTN · Telecel · AT</span>
-              </div>
-              </>}
-              </>}
             </div>
-          </div>
+            <div className="h-3" />
+          </aside>
         </form>
       </div>
     </div>

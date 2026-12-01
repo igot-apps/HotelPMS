@@ -108,3 +108,22 @@
   .lp-tile { opacity: 1; animation: none; }
   .lp-strike { transform: scaleX(1); }
 }
+
+/* Guest hotel page: slow zoom on the hero photo and a soft crossfade between photos. */
+.hp-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+.hp-photo.is-active { opacity: 1; animation: hp-zoom 16s ease-out both; }
+@keyframes hp-zoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+.hp-room { transition: transform .4s cubic-bezier(.2, .7, .2, 1), box-shadow .4s; }
+.hp-room:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -30px rgba(12, 42, 33, .45); }
+.hp-room:hover .hp-room-visual > * { transform: scale(1.04); }
+.hp-room-visual > * { transition: transform .8s cubic-bezier(.2, .7, .2, 1); }
+.hp-pattern {
+  background-color: #0f3b2e;
+  background-image: radial-gradient(circle at 20% 15%, rgba(110, 231, 183, .25), transparent 45%), radial-gradient(circle at 85% 90%, rgba(194, 85, 31, .35), transparent 50%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-photo, .hp-photo.is-active { animation: none; transition: none; }
+  .hp-room, .hp-room:hover, .hp-room-visual > * { transform: none; transition: none; }
+}
