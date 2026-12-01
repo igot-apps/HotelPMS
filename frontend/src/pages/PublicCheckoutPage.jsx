@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import PublicNavbar from '../components/public/PublicNavbar';
 import BackButton from '../components/ui/BackButton';
 import MomoPaymentPanel from '../components/public/MomoPaymentPanel';
-import { reusableCheckoutBooking } from '../lib/checkout-booking.mjs';
+import { reusableCheckoutBooking, checkoutBookingKey } from '../lib/checkout-booking.mjs';
 import StayNights from '../components/ui/StayNights';
 
 export default function PublicCheckoutPage() {
@@ -93,7 +93,7 @@ export default function PublicCheckoutPage() {
   const initializePaymentMutation = useMutation({
     mutationFn: async (guestData) => {
       // 1. Create the reservation using the CURRENT state dates
-      const bookingKey = `${propertyCode}:${roomTypeId}:${checkIn}:${checkOut}:${guestData.platformGuestId}`;
+      const bookingKey = checkoutBookingKey({ propertyCode, roomTypeId, checkIn, checkOut, guestId: guestData.platformGuestId });
       if (savedBooking.current?.key !== bookingKey) {
         try { savedBooking.current = JSON.parse(sessionStorage.getItem(`checkout-booking:${bookingKey}`) || 'null'); } catch { /* Booking retry still works if storage is unavailable. */ }
       }
@@ -115,15 +115,17 @@ export default function PublicCheckoutPage() {
         agreedPricePerNight: basePrice,
       }, { skipErrorToast: true });
 
-      savedBooking.current = { key: bookingKey, reservationId: resData.data.data.reservationId };
+      savedBooking.current = { key: bookingKey, reservationId: resData.data.data.reservationId, totalAmount: Number(resData.data.data.totalAmount) };
       try { sessionStorage.setItem(`checkout-booking:${bookingKey}`, JSON.stringify(savedBooking.current)); } catch { /* Keep the in-memory booking ID. */ }
       }
       const reservationId = savedBooking.current.reservationId;
 
       // 2. Pay with mobile money (Moolre) in the panel below.
-      return { reservationId };
+      // The booking's own total (from the server) is shown when known, never the page's estimate.
+      const serverTotal = Number(savedBooking.current.totalAmount);
+      return { reservationId, serverTotal: Number.isFinite(serverTotal) && serverTotal > 0 ? serverTotal : null };
     },
-    onSuccess: ({ reservationId }) => setPayingReservationId(reservationId),
+    onSuccess: ({ reservationId, serverTotal }) => { setBookedTotal(serverTotal); setPayingReservationId(reservationId); },
     onError: (err) => {
       if (err.response?.data?.code !== 'ONLINE_BOOKING_PAUSED') {
         toast.error(err.response?.data?.message || 'Could not reserve the room. Please try again.');
@@ -136,6 +138,7 @@ export default function PublicCheckoutPage() {
 
   const [confirmationData, setConfirmationData] = useState(null);
   const [payingReservationId, setPayingReservationId] = useState(null);
+  const [bookedTotal, setBookedTotal] = useState(null);
   const paymentReleased = (message) => {
     if (savedBooking.current) {
       try { sessionStorage.removeItem(`checkout-booking:${savedBooking.current.key}`); } catch { /* Storage is optional. */ }
@@ -146,8 +149,7 @@ export default function PublicCheckoutPage() {
   };
 
   // 🌟 Handle Pay (Smart logic for logged-in vs guest)
-  const handlePay = (e) => {
-    e.preventDefault();
+  const startPayment = () => {
     if (paymentBusy.current || bookingPaused || payingReservationId) return;
 
     let name, phone, email, platformGuestId;
@@ -156,7 +158,7 @@ export default function PublicCheckoutPage() {
       name = guestInfo.fullName;
       phone = guestInfo.phone;
       email = guestInfo.email;
-      platformGuestId = guestInfo.guestId;
+      platformGuestId = guestInfo.guestId ?? guestInfo.platformGuestId;
     } else {
       signIn();
       return;
@@ -165,6 +167,23 @@ export default function PublicCheckoutPage() {
     paymentBusy.current = true;
     initializePaymentMutation.mutate({ name, phone, email, platformGuestId });
   };
+
+  const handlePay = (e) => {
+    e.preventDefault();
+    startPayment();
+  };
+
+  // The hotel assistant can prepare the booking first and send the guest here
+  // to pay. Open the payment panel straight away on the booking it already made.
+  const autoPayStarted = useRef(false);
+  useEffect(() => {
+    if (autoPayStarted.current) return;
+    if (searchParams.get('pay') !== '1') return;
+    if (!hasGuestSession || !checkIn || !checkOut) return;
+    if (isLoadingProp || isLoadingRooms) return;
+    autoPayStarted.current = true;
+    startPayment();
+  }, [hasGuestSession, checkIn, checkOut, isLoadingProp, isLoadingRooms]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoadingProp || isLoadingRooms) {
     return (
@@ -349,21 +368,24 @@ export default function PublicCheckoutPage() {
               ) : <>
               <div className="mb-4 space-y-2 rounded-lg border border-primary-100 bg-primary-50/60 p-3 text-xs text-primary-900">
                 <p className="flex items-start gap-2 font-semibold"><Clock size={14} className="mt-0.5 shrink-0" /> Your room is held for 10 minutes while you pay.</p>
-                <p className="pl-6">If payment doesn't go through, open <strong>My Reservations</strong> and tap <strong>Pay</strong> to try again within that time.</p>
+                <p className="pl-6">If payment doesn't go through, open <Link to="/public/reservations" className="min-h-11 inline-flex items-center font-semibold underline">My Reservations</Link> and tap <strong>Pay</strong> to try again within that time.</p>
                 <p className="flex items-start gap-2"><AlertCircle size={14} className="mt-0.5 shrink-0" /> Double-check your dates — changes after payment may need the hotel's approval.</p>
               </div>
               {property && <p role="note" className="mb-4 rounded-lg border border-warning-100 bg-warning-50 p-3 text-xs font-semibold text-warning-700"><AlertCircle size={14} className="mr-1 inline -mt-0.5" /> Non-refundable: online payments are not refunded, even if you cancel.</p>}
 
               {payingReservationId ? (
-                <MomoPaymentPanel
-                  propertyCode={propertyCode}
-                  reservationId={payingReservationId}
-                  amount={totalAmount}
-                  defaultPhone={guestInfo?.phone}
-                  testMode={property?.paymentTestMode}
-                  onPaid={reference => navigate(`/public/${propertyCode}/booking-success${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`)}
-                  onReleased={paymentReleased}
-                />
+                <>
+                  <MomoPaymentPanel
+                    propertyCode={propertyCode}
+                    reservationId={payingReservationId}
+                    amount={bookedTotal ?? totalAmount}
+                    defaultPhone={guestInfo?.phone}
+                    testMode={property?.paymentTestMode}
+                    onPaid={reference => navigate(`/public/${propertyCode}/booking-success${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`)}
+                    onReleased={paymentReleased}
+                  />
+                  <Link to="/public/reservations" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-primary-700">Go to My Reservations to retry later</Link>
+                </>
               ) : <>
               <button
                 type="submit"

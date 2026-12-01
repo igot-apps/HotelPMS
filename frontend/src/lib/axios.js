@@ -64,7 +64,8 @@ api.interceptors.request.use(
     config.sentAt = performance.now(); // to allow for network delay when reading the server's time
     // Public guest endpoints use their own token; never attach the hotel staff token there.
     const requestPath = new URL(config.url || '', config.baseURL || window.location.origin).pathname;
-    const isPublicRequest = requestPath.startsWith('/public/') || requestPath === '/ai/hotel/reservations';
+    // The hotel chat gets the guest token only so the server can tell signed-in from signed-out.
+    const isPublicRequest = requestPath.startsWith('/public/') || requestPath === '/ai/hotel' || requestPath === '/ai/hotel/reservations';
     const isGuestAuthRequest = requestPath.startsWith('/public/auth/');
     // Super Admin endpoints use the separate platform session, never the hotel staff token.
     const token = isPublicRequest

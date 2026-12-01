@@ -4,9 +4,37 @@ import { chat, saveSettings, settings, usageReport } from './ai.service';
 import { defaultHotelHostname, isCentralWebsiteHost, resolveWebsiteHostname } from '../property/website-domain.service';
 import { requireBookingGuest } from '../public/public.routes';
 import { prisma } from '../../shared/utils/prisma';
+import { checkGuestPaymentStatus } from '../payment/guest-payment-attempt.service';
 
 const router = Router();
 const errorResponse = (res: Response, error: any) => res.status(error.statusCode || 503).json({ success: false, message: error.message || 'Assistant unavailable.' });
+const reservationIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * The chat itself never requires sign-in. When a guest token is sent, it is checked with the
+ * same requireBookingGuest rules the booking endpoints use; an invalid or out-of-scope token
+ * simply means "not signed in". The model only ever learns yes/no, never who the guest is.
+ * This is guidance only: the reservation and payment endpoints validate the token themselves.
+ */
+export async function signedInGuest(req: any, propertyId: number): Promise<{ guestId: number } | null> {
+  if (typeof req.headers?.authorization !== 'string' || !req.headers.authorization.startsWith('Bearer ')) return null;
+  let passed = false;
+  const ignore: any = { status: () => ignore, json: () => ignore };
+  try { await requireBookingGuest(req, ignore, () => { passed = true; }); } catch { return null; }
+  if (!passed || !req.bookingGuest || (req.guestPropertyId && req.guestPropertyId !== propertyId)) return null;
+  return { guestId: req.bookingGuest.guestId };
+}
+
+// Turns the existing, verified payment status into a coarse stage the model may hear about.
+// No amounts, names, phones or codes go to the model.
+export function bookingStage(status: { status: string; providerStatus?: string }) {
+  switch (status.status) {
+    case 'paid': return 'payment_confirmed';
+    case 'pending': case 'otp_required': case 'unknown': return 'payment_in_progress';
+    case 'released': return 'expired_room_released';
+    default: return status.providerStatus === 'failed' ? 'payment_failed_can_retry' : 'awaiting_payment';
+  }
+}
 
 router.get('/status', async (req: Request, res: Response) => {
   try {
@@ -46,7 +74,20 @@ router.post('/hotel', async (req: Request, res: Response) => {
     const site = hotelHost ? await resolveWebsiteHostname(hotelHost) : null;
     if (!site) return res.status(404).json({ success: false, message: 'Hotel website unavailable.' });
     if (central && site.propertyCode.toLowerCase() !== requestedCode.toLowerCase()) return res.status(404).json({ success: false, message: 'Hotel website unavailable.' });
-    return res.json({ success: true, data: await chat({ kind: 'hotel', hostname: hotelHost!, message: req.body?.message, history: req.body?.history, checkIn: req.body?.checkIn, checkOut: req.body?.checkOut, visitor: `${site.propertyId}:${req.ip || 'unknown'}` }) });
+    const guest = await signedInGuest(req, site.propertyId);
+    // A booking the chat prepared earlier: its status comes from the existing payment-status
+    // service (ownership and hotel checked there), never from the browser.
+    let booking: Awaited<ReturnType<typeof checkGuestPaymentStatus>> | null = null;
+    const reservationId = req.body?.reservationId;
+    if (guest && typeof reservationId === 'string' && reservationIdPattern.test(reservationId)) {
+      try { booking = await checkGuestPaymentStatus(site.propertyCode, reservationId, guest.guestId); } catch { booking = null; }
+    }
+    const data = await chat({ kind: 'hotel', hostname: hotelHost!, message: req.body?.message, history: req.body?.history, checkIn: req.body?.checkIn, checkOut: req.body?.checkOut,
+      visitor: `${site.propertyId}:${req.ip || 'unknown'}`, signedIn: Boolean(guest), bookingStage: booking ? bookingStage(booking) : null });
+    return res.json({ success: true, data: { ...data, signedIn: Boolean(guest), booking: booking && {
+      reservationId: booking.reservationId, status: booking.status, bookingStatus: booking.bookingStatus, confirmationCode: booking.confirmationCode,
+      amountPaid: booking.amountPaid, balanceDue: booking.balanceDue, providerStatus: booking.providerStatus, message: booking.message,
+    } } });
   } catch (error) { return errorResponse(res, error); }
 });
 
@@ -63,7 +104,8 @@ router.get('/hotel/reservations', requireBookingGuest, async (req: any, res: Res
       reservationId: true, confirmationCode: true, status: true, checkInDate: true, checkOutDate: true, totalAmount: true, amountPaid: true,
       reservationRooms: { select: { roomTypeNameSnapshot: true } },
     }, orderBy: { createdAt: 'desc' }, take: 5 });
-    return res.json({ success: true, data: records.map(r => ({ ...r, totalAmount: Number(r.totalAmount), amountPaid: Number(r.amountPaid) })) });
+    return res.json({ success: true, data: records.map(r => ({ ...r, totalAmount: Number(r.totalAmount), amountPaid: Number(r.amountPaid),
+      balanceDue: Math.max(0, Math.round((Number(r.totalAmount) - Number(r.amountPaid)) * 100) / 100) })) });
   } catch (error) { return errorResponse(res, error); }
 });
 

@@ -12,7 +12,7 @@ function datesIn(text: string, today: string) {
   text = text.replace(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:to|through|-)\s+(\d{1,2})(?:st|nd|rd|th)?\s+(january|february|march|april|may|june|july|august|september|october|november|december)\b/gi, (_, from, to, month) => `${month} ${from} to ${month} ${to}`);
   text = text.replace(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(january|february|march|april|may|june|july|august|september|october|november|december)\b/gi, (_, date, month) => `${month} ${date}`);
   text = text.replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|through|-)\s*(\d{1,2})(?:st|nd|rd|th)?\b/gi, (_, month, from, to) => `${month} ${from} to ${month} ${to}`);
-  const pattern = /\b\d{4}-\d{2}-\d{2}\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b|\b(?:today|tomorrow|day after tomorrow|next\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|this\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/gi;
+  const pattern = /\b\d{4}-\d{2}-\d{2}\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b|\b(?:today|tomorrow|day after tomorrow|next\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|this\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi;
   for (const match of text.matchAll(pattern)) {
     const raw = match[0].toLowerCase();
     let value: string | undefined;
@@ -25,6 +25,11 @@ function datesIn(text: string, today: string) {
       const current = new Date(today + 'T00:00:00Z').getUTCDay();
       const offset = (target - current + 7) % 7 || 7;
       value = add(today, offset);
+    } else if (weekdays.includes(raw)) {
+      // A bare weekday ("Friday and check out Sunday") is the next such day after the previous date in the message.
+      const anchor = found[found.length - 1] || today;
+      const current = new Date(anchor + 'T00:00:00Z').getUTCDay();
+      value = add(anchor, (weekdays.indexOf(raw) - current + 7) % 7 || 7);
     } else {
       const parts = /^(\w+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$/.exec(raw);
       if (parts) {
@@ -57,6 +62,11 @@ export function resolveStay(message: string, previous: Partial<Stay>, now = new 
   if (dates.length === 1 && previous.checkIn && !duration && (/\b(?:check\s*out|leav(?:e|ing)|depart(?:ure|ing)?|until)\b/i.test(message)
     || (!previous.checkOut && !/\b(?:arriv\w*|check\s*in|from|start\w*|instead)\b/i.test(message)))) {
     next.checkIn = previous.checkIn; next.checkOut = dates[0];
+  }
+  // "Check out Sunday" after an arrival further ahead means the Sunday after that arrival.
+  if (next.checkIn && next.checkOut && next.checkOut <= next.checkIn && /\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(message)
+    && !/\d{4}-\d\d-\d\d|\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b/i.test(message)) {
+    while (next.checkOut <= next.checkIn) next.checkOut = add(next.checkOut, 7);
   }
   return next;
 }

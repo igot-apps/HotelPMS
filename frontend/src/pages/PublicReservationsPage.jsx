@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { serverNow } from '../lib/serverClock';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
@@ -115,6 +115,11 @@ export default function PublicReservationsPage() {
   const [token, setToken] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 5;
+  // ?booking=<id> opens one booking (e.g. from the hotel assistant); &pay=1 also opens its payment.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedBooking = searchParams.get('booking') || '';
+  const focusId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedBooking) ? requestedBooking : null;
+  const showAllBookings = () => { setSearchParams({}, { replace: true }); setCurrentPage(1); };
 
   useEffect(() => {
     const guestToken = localStorage.getItem('guestToken');
@@ -126,11 +131,11 @@ export default function PublicReservationsPage() {
   }, [navigate]);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['guestReservations', currentPage, hotelWebsite?.propertyCode],
+    queryKey: ['guestReservations', currentPage, hotelWebsite?.propertyCode, focusId],
     queryFn: async () => {
       const res = await api.get('/public/reservations', {
         headers: { Authorization: `Bearer ${token}` },
-        params: { page: currentPage, limit: ITEMS_PER_PAGE, siteHostname: currentHotelHostname() }
+        params: focusId ? { reservationId: focusId, siteHostname: currentHotelHostname() } : { page: currentPage, limit: ITEMS_PER_PAGE, siteHostname: currentHotelHostname() }
       });
       return {
         reservations: res.data.data,
@@ -192,6 +197,17 @@ export default function PublicReservationsPage() {
     client.invalidateQueries({ queryKey: ['guestReservations'] });
     setPaymentFeedback(current => ({ ...current, [reservation.reservationId]: { status: 'released', message: message || 'This booking has been released.' } }));
   };
+
+  // Opened with &pay=1: start this booking's payment once, if it can still be paid.
+  const autoPayDone = useRef(false);
+  useEffect(() => {
+    if (autoPayDone.current || !focusId || searchParams.get('pay') !== '1' || !data) return;
+    autoPayDone.current = true;
+    const target = data.reservations?.find(item => item.reservationId === focusId);
+    if (!target || !['Pending', 'Confirmed'].includes(target.status) || Number(target.amountPaid) >= Number(target.totalAmount)) return;
+    if (target.source === 'Website' && !target.staffId && Number(target.amountPaid) === 0 && new Date(target.createdAt).getTime() + 10 * 60000 <= clockNow()) return;
+    startPayment(target);
+  }, [data, focusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 🌟 FIXED LOGIC: Check actual DB status FIRST, then check payment status
   const getStatusBadge = (status, isFullyPaid) => {
@@ -267,7 +283,12 @@ export default function PublicReservationsPage() {
           </div>
         )}
 
-        {!isError && reservations.length === 0 && (
+        {focusId && !isError && <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>{reservations.length ? 'Showing the booking you selected.' : 'We could not find this booking in your account.'}</p>
+          <button type="button" onClick={showAllBookings} className="min-h-11 rounded-lg border border-primary-200 bg-white px-4 font-semibold text-primary-800">Show all bookings</button>
+        </div>}
+
+        {!isError && !focusId && reservations.length === 0 && (
           <div className="text-center py-16 bg-surface border border-border rounded-2xl">
             <div className="w-16 h-16 bg-secondary-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Search size={32} className="text-text-muted" />
@@ -302,7 +323,7 @@ export default function PublicReservationsPage() {
                 const refundApproved = res.correctionRequests?.some(request => request.status === 'Approved');
 
                 return (
-                  <div key={res.reservationId} className="group bg-surface border border-border rounded-2xl p-4 shadow-sm sm:p-6 hover:shadow-lg hover:border-primary-200 transition-all duration-300">
+                  <div key={res.reservationId} className={`group bg-surface border rounded-2xl p-4 shadow-sm sm:p-6 hover:shadow-lg hover:border-primary-200 transition-all duration-300 ${res.reservationId === focusId ? 'border-primary-500 ring-2 ring-primary-200' : 'border-border'}`}>
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2 flex-wrap">

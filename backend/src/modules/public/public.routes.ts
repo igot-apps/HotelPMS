@@ -367,6 +367,11 @@ router.get('/reservations', requireBookingGuest, async (req: any, res: Response)
       return res.status(404).json({ success: false, message: 'Hotel website unavailable.' });
     }
     const propertyId = req.guestPropertyId ?? site?.propertyId;
+    // Optional: one booking only (links from the hotel assistant). Still limited to this guest's own bookings.
+    const onlyReservation = req.query.reservationId;
+    if (onlyReservation !== undefined && (typeof onlyReservation !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(onlyReservation))) {
+      return res.status(400).json({ success: false, message: 'Invalid booking link.' });
+    }
     // 🌟 1. Extract pagination params
     const { page = '1', limit = '5' } = req.query;
     const pageNum = Math.max(1, parseInt(page as string, 10));
@@ -377,6 +382,7 @@ router.get('/reservations', requireBookingGuest, async (req: any, res: Response)
       platformGuestId: req.bookingGuest.guestId,
       source: 'Website',
       ...(propertyId ? { propertyId } : {}),
+      ...(onlyReservation ? { reservationId: onlyReservation as string } : {}),
     };
 
     // 🌟 2. Get total count for pagination calculations
