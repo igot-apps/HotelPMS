@@ -91,6 +91,19 @@ async function cashActivity(db: any, propertyId: number, date: string, timeZone:
   return { corrections, latePayments, refunds };
 }
 
+// Where a count stands, for the history: 'current' (the one in use), 'corrected' (replaced by a
+// later count, with its amount), 'cancelled' (removed by the manager), or 'replaced' (an older
+// count still marked active from before one-count-per-day; the newer count is used instead).
+// `counts` is one day's counts, newest first.
+export function countStatus(c: { cashCountId: number; staffUserId: number; recordedAt: Date; cancelledAt: Date | null }, counts: { cashCountId: number; staffUserId: number; recordedAt: Date; cancelledAt: Date | null; countedAmount: any }[]) {
+  if (c.cancelledAt) {
+    const replacement = counts.find(d => d.staffUserId === c.staffUserId && d.cashCountId !== c.cashCountId && d.recordedAt.getTime() === c.cancelledAt!.getTime());
+    return replacement ? { status: 'corrected' as const, correctedTo: Number(replacement.countedAmount) } : { status: 'cancelled' as const, correctedTo: null };
+  }
+  const current = counts.find(d => d.staffUserId === c.staffUserId && !d.cancelledAt);
+  return { status: current?.cashCountId === c.cashCountId ? 'current' as const : 'replaced' as const, correctedTo: null };
+}
+
 export async function cashReconciliation(actor: Actor, requestedDate?: unknown) {
   const user = await staffAccount(prisma, actor);
   const timeZone = user.property?.timezone || 'Africa/Accra';
@@ -115,6 +128,7 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     expectedAmount: Number(c.expectedAmount), countedAmount: Number(c.countedAmount), difference: Number(c.difference),
     note: c.note, recordedBy: c.recorder.fullName, recordedAt: c.recordedAt,
     cancelledAt: c.cancelledAt, cancelledBy: c.canceller?.fullName || null,
+    ...countStatus(c, counts),
   }));
   const issueHistory = issues.map(issue => ({
     cashCountIssueId: issue.cashCountIssueId, staffUserId: issue.staffUserId, staffName: issue.staff.fullName,
@@ -233,7 +247,8 @@ export async function cashReconciliationRange(actor: Actor, from: unknown, to: u
   };
 }
 
-// Save a cash count. Append-only: a recount adds a new entry; earlier counts are never changed.
+// Save a cash count. Each person has one current count per day: a new count corrects (replaces)
+// the current one. Replaced counts are kept, marked with the moment they were corrected, never deleted.
 export async function recordCashCount(actor: Actor, input: any) {
   const counted = Number(input?.countedAmount);
   if (input?.countedAmount === '' || !Number.isFinite(counted) || counted < 0 || counted > 99999999.99 || Math.round(counted * 100) / 100 !== counted) throw fail('Enter the cash counted (0 or more, up to 2 decimal places).');
@@ -256,28 +271,29 @@ export async function recordCashCount(actor: Actor, input: any) {
       expectedAmount: fromCents(expected), countedAmount: fromCents(countedCents), difference: fromCents(countedCents - expected),
       note: note || null, recordedBy: actor.userId,
     } });
-    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'CashCount', entityId: saved.cashCountId, action: 'CashCountRecorded',
+    // Earlier counts still in effect for this person and day are replaced by this one. Their
+    // cancelledAt equals this count's recordedAt, which is how the history shows "corrected to".
+    const replaced = await tx.cashCount.findMany({ where: { propertyId: actor.propertyId, businessDate: saved.businessDate, staffUserId, cancelledAt: null, cashCountId: { not: saved.cashCountId } }, select: { cashCountId: true, countedAmount: true } });
+    if (replaced.length) await tx.cashCount.updateMany({ where: { cashCountId: { in: replaced.map(c => c.cashCountId) }, cancelledAt: null }, data: { cancelledAt: saved.recordedAt, cancelledBy: actor.userId } });
+    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'CashCount', entityId: saved.cashCountId, action: replaced.length ? 'CashCountCorrected' : 'CashCountRecorded',
+      ...(replaced.length && { oldData: { replaced: replaced.map(c => ({ cashCountId: c.cashCountId, counted: Number(c.countedAmount) })) } }),
       newData: { propertyId: actor.propertyId, date, staffUserId, staffName: staff.fullName, expected: fromCents(expected), counted: fromCents(countedCents), difference: fromCents(countedCents - expected), note: note || null } } });
-    return { cashCountId: saved.cashCountId, date, staffUserId, expectedAmount: fromCents(expected), countedAmount: fromCents(countedCents), difference: fromCents(countedCents - expected) };
+    return { cashCountId: saved.cashCountId, date, staffUserId, expectedAmount: fromCents(expected), countedAmount: fromCents(countedCents), difference: fromCents(countedCents - expected), corrected: replaced.length > 0 };
   });
 }
 
-// A wrong count is cancelled, not deleted: it stays in the history (struck through) and the
-// staff member saves the correct amount as a new count. Staff cancel their own counts from today;
-// the manager can cancel any count at the hotel.
+// Staff correct a wrong amount by saving a new count (it replaces the current one). Cancelling
+// without a replacement is for the manager only, e.g. a count recorded for the wrong person.
+// The cancelled count stays in the history, struck through.
 export async function cancelCashCount(actor: Actor, cashCountId: unknown) {
   const id = Number(cashCountId);
   if (!Number.isSafeInteger(id) || id < 1) throw fail('Cash count not found.', 404);
   return prisma.$transaction(async tx => {
     const user = await staffAccount(tx, actor);
+    if (user.role.roleName !== 'Manager') throw fail('Only the manager can cancel a count. To fix your amount, use "Correct this count".', 403);
     const count = await tx.cashCount.findFirst({ where: { cashCountId: id, propertyId: actor.propertyId }, include: { staff: { select: { fullName: true } } } });
     if (!count) throw fail('Cash count not found.', 404);
     if (count.cancelledAt) throw fail('This count is already cancelled.');
-    if (user.role.roleName !== 'Manager') {
-      if (count.staffUserId !== actor.userId) throw fail('You can only cancel your own cash count.', 403);
-      const today = pickDate(undefined, user.property?.timezone || 'Africa/Accra');
-      if (count.businessDate.toISOString().slice(0, 10) !== today) throw fail('Only a count from today can be cancelled. Ask the manager for an older one.', 403);
-    }
     const cancelledAt = new Date();
     const updated = await tx.cashCount.updateMany({ where: { cashCountId: id, cancelledAt: null }, data: { cancelledAt, cancelledBy: actor.userId } });
     if (updated.count !== 1) throw fail('This count is already cancelled.');
@@ -300,7 +316,7 @@ export async function recordCashCountIssue(actor: Actor, input: any) {
     if (!staff) throw fail('Staff member not found for this hotel.', 404);
     const businessDate = new Date(`${date}T00:00:00Z`);
     const latestCount = await tx.cashCount.findFirst({ where: { propertyId: actor.propertyId, businessDate, staffUserId, cancelledAt: null }, orderBy: { recordedAt: 'desc' } });
-    if (latestCount) throw fail('Cash was already counted for this day. Cancel that count first if it was wrong.');
+    if (latestCount) throw fail('Cash was already counted for this day. Use "Correct this count" if the amount was wrong.');
     const saved = await tx.cashCountIssue.create({ data: { propertyId: actor.propertyId, businessDate, staffUserId, reason, recordedBy: actor.userId } });
     await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'CashCountIssue', entityId: saved.cashCountIssueId, action: 'CashCountIssueRecorded', newData: { propertyId: actor.propertyId, date, staffUserId, staffName: staff.fullName, reason } } });
     return { cashCountIssueId: saved.cashCountIssueId, date, staffUserId, reason };

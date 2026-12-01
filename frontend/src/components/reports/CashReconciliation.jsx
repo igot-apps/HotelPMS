@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Banknote } from 'lucide-react';
 import api from '../../lib/axios';
+import { countStatusLabel, isOldCount } from '../../lib/cashCountStatus';
 
 const cash = (value) => `GHS ${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const signed = (value) => `${Number(value) > 0 ? '+' : Number(value) < 0 ? '−' : ''}${cash(Math.abs(Number(value || 0)))}`;
@@ -88,10 +89,10 @@ export default function CashReconciliation({ date }) {
           {data.history.length === 0 ? <p className="mt-2 text-sm text-text-muted">No counts saved for this date.</p> : (
             <ul className="mt-2 space-y-2 text-sm">
               {data.history.map((c) => (
-                <li key={c.cashCountId} className={`rounded-lg border border-border p-2 ${c.cancelledAt ? 'bg-secondary-50 text-text-muted' : ''}`}>
-                  <span className={c.cancelledAt ? 'line-through' : ''}><strong>{c.staffName}</strong> · counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)} · <span className={c.cancelledAt ? '' : tone(c.difference)}>{signed(c.difference)}</span></span>
+                <li key={c.cashCountId} className={`rounded-lg border border-border p-2 ${isOldCount(c) ? 'bg-secondary-50 text-text-muted' : ''}`}>
+                  <span className={isOldCount(c) ? 'line-through' : ''}><strong>{c.staffName}</strong> · counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)} · <span className={isOldCount(c) ? '' : tone(c.difference)}>{signed(c.difference)}</span></span>
                   <span className="block text-xs text-text-muted">{when(c.recordedAt)} · recorded by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</span>
-                  {c.cancelledAt && <span className="block text-xs font-semibold text-danger-700">Cancelled {when(c.cancelledAt)}{c.cancelledBy ? ` by ${c.cancelledBy}` : ''} · not used in totals</span>}
+                  {isOldCount(c) && <span className="block text-xs font-semibold text-danger-700">{countStatusLabel(c, when)}</span>}
                 </li>
               ))}
             </ul>

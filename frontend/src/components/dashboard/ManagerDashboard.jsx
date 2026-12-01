@@ -9,6 +9,7 @@ import { onlineCollected, staffRowsForPeriod } from '../../lib/staffRefunds';
 import { MAX_PERIOD_DAYS, PRESETS, daysBetween, defaultToday, periodLabel, presetRange, previousPeriod } from '../../lib/period';
 import api from '../../lib/axios';
 import { bookingLink } from '../../lib/bookingLink';
+import { countStatusLabel, isOldCount } from '../../lib/cashCountStatus';
 
 const cash = (value) => `GHS ${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const signed = (value) => `${Number(value) > 0 ? '+' : Number(value) < 0 ? '−' : ''}${cash(Math.abs(Number(value || 0)))}`;
@@ -297,7 +298,7 @@ function CountCashDialog({ from, to, today, onClose }) {
                       <label className="block text-sm font-semibold text-text">Note <span className="font-normal text-text-muted">(optional)</span>
                         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-text" />
                       </label>
-                      <button disabled={!valid || save.isPending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{save.isPending && <Loader2 size={16} className="animate-spin" />} {r.latestCount ? 'Save recount' : 'Save count'}</button>
+                      <button disabled={!valid || save.isPending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{save.isPending && <Loader2 size={16} className="animate-spin" />} {r.latestCount ? 'Save corrected count' : 'Save count'}</button>
                       {!r.latestCount && <div className="space-y-2 border-t border-border pt-3">
                         <label className="block text-sm font-semibold text-text">Reason this count is pending
                           <textarea value={pendingReason} onChange={(e) => setPendingReason(e.target.value)} maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm text-text" />
@@ -306,9 +307,9 @@ function CountCashDialog({ from, to, today, onClose }) {
                       </div>}
                       {history.length > 0 && (
                         <div className="text-xs text-text-muted">
-                          <p className="font-semibold text-text">Earlier counts ({history.length}) · kept, not replaced</p>
+                          <p className="font-semibold text-text">Counts this day ({history.length}) · a new count replaces the current one; old counts are kept</p>
                           <ul className="mt-1 space-y-1">{history.map((c) => (
-                            <li key={c.cashCountId}><span className={c.cancelledAt ? 'line-through' : ''}>{new Date(c.recordedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {cash(c.countedAmount)} counted · <span className={c.cancelledAt ? '' : diffTone(c.difference)}>{signed(c.difference)}</span> · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</span>{c.cancelledAt && <span className="font-semibold text-danger-700"> · cancelled{c.cancelledBy ? ` by ${c.cancelledBy}` : ''}</span>}</li>
+                            <li key={c.cashCountId}><span className={isOldCount(c) ? 'line-through' : ''}>{new Date(c.recordedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {cash(c.countedAmount)} counted · <span className={isOldCount(c) ? '' : diffTone(c.difference)}>{signed(c.difference)}</span> · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</span>{isOldCount(c) && <span className="block font-semibold text-danger-700">{countStatusLabel(c, (v) => new Date(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</span>}</li>
                           ))}</ul>
                         </div>
                       )}
@@ -386,7 +387,7 @@ function CountHistoryDialog({ from, to, today, onClose }) {
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
           <div>
             <h2 id="count-history-title" className="flex items-center gap-2 text-lg font-bold text-text"><Banknote size={20} className="text-primary-600" /> Count history</h2>
-            <p className="text-sm text-text-muted">Every cash count saved for the day. Recounts are added; earlier counts are kept.</p>
+            <p className="text-sm text-text-muted">Every cash count saved for the day. Each person has one current count; corrected and cancelled counts stay listed.</p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-border text-text"><X size={18} /></button>
         </div>
@@ -403,15 +404,15 @@ function CountHistoryDialog({ from, to, today, onClose }) {
           {history.length > 0 && (
             <ul className="space-y-2">
               {history.map((c) => (
-                <li key={c.cashCountId} className={`rounded-lg border border-border p-3 text-sm ${c.cancelledAt ? 'bg-secondary-50' : ''}`}>
-                  <div className={`flex items-start justify-between gap-3 ${c.cancelledAt ? 'line-through text-text-muted' : ''}`}>
-                    <span className={`font-semibold ${c.cancelledAt ? '' : 'text-text'}`}>{c.staffName}</span>
-                    <span className={`font-semibold ${c.cancelledAt ? '' : diffTone(c.difference)}`}>{Number(c.difference) === 0 ? 'Matched' : `${Number(c.difference) < 0 ? 'Short' : 'Over'} ${cash(Math.abs(c.difference))}`}</span>
+                <li key={c.cashCountId} className={`rounded-lg border border-border p-3 text-sm ${isOldCount(c) ? 'bg-secondary-50' : ''}`}>
+                  <div className={`flex items-start justify-between gap-3 ${isOldCount(c) ? 'line-through text-text-muted' : ''}`}>
+                    <span className={`font-semibold ${isOldCount(c) ? '' : 'text-text'}`}>{c.staffName}</span>
+                    <span className={`font-semibold ${isOldCount(c) ? '' : diffTone(c.difference)}`}>{Number(c.difference) === 0 ? 'Matched' : `${Number(c.difference) < 0 ? 'Short' : 'Over'} ${cash(Math.abs(c.difference))}`}</span>
                   </div>
-                  <p className={`text-text-muted ${c.cancelledAt ? 'line-through' : ''}`}>Counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)}</p>
+                  <p className={`text-text-muted ${isOldCount(c) ? 'line-through' : ''}`}>Counted {cash(c.countedAmount)} · expected then {cash(c.expectedAmount)}</p>
                   <p className="text-xs text-text-muted">{new Date(c.recordedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · by {c.recordedBy}{c.note ? ` · “${c.note}”` : ''}</p>
-                  {c.cancelledAt ? (
-                    <p className="mt-1 text-xs font-semibold text-danger-700">Cancelled {new Date(c.cancelledAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{c.cancelledBy ? ` by ${c.cancelledBy}` : ''} · not used in totals</p>
+                  {isOldCount(c) ? (
+                    <p className="mt-1 text-xs font-semibold text-danger-700">{countStatusLabel(c, (v) => new Date(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>
                   ) : confirmCancel === c.cashCountId ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="text-xs text-text-muted">Cancel this count? It stays listed, struck through.</span>
