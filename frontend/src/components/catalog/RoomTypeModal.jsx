@@ -1,12 +1,19 @@
 import { useState, useEffect } from 'react';
-import { X, Loader2 } from 'lucide-react';
-import { createRoomType, updateRoomType } from '../../api/roomTypes';
+import { X, Loader2, ImagePlus, Star, Trash2 } from 'lucide-react';
+import { createRoomType, updateRoomType, getRoomType } from '../../api/roomTypes';
+import { compressPhoto } from '../../lib/compressPhoto';
 import { getAmenities } from '../../api/amenities';
 import InlineTagSelect from '../ui/InlineTagSelect';
 import toast from 'react-hot-toast';
 
+const MAX_ROOM_PHOTOS = 3;
+
 export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData }) {
   const [isLoading, setIsLoading] = useState(false);
+  // Room photos: the first one is the cover guests see first.
+  const [photos, setPhotos] = useState([]);
+  const [photosStatus, setPhotosStatus] = useState('ready');
+  const [photoBusy, setPhotoBusy] = useState(false);
   
   const [amenitiesList, setAmenitiesList] = useState([]);
   const [selectedAmenityIds, setSelectedAmenityIds] = useState([]);
@@ -49,13 +56,48 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
     }
   }, [isOpen, initialData]);
 
+  // Room lists leave photos out, so load them for the type being edited.
+  useEffect(() => {
+    let active = true;
+    if (!isOpen) return undefined;
+    if (!initialData?.roomTypeId) { setPhotos([]); setPhotosStatus('ready'); return undefined; }
+    setPhotosStatus('loading');
+    getRoomType(initialData.roomTypeId)
+      .then(res => {
+        if (!active) return;
+        const type = res.data.data || {};
+        setPhotos([...new Set([type.coverImage, ...(Array.isArray(type.galleryImages) ? type.galleryImages : [])].filter(Boolean))].slice(0, MAX_ROOM_PHOTOS));
+        setPhotosStatus('ready');
+      })
+      .catch(() => { if (active) setPhotosStatus('error'); });
+    return () => { active = false; };
+  }, [isOpen, initialData]);
+
+  const addPhotos = async (event) => {
+    const files = Array.from(event.target.files || []).slice(0, MAX_ROOM_PHOTOS - photos.length);
+    event.target.value = '';
+    if (!files.length) return;
+    setPhotoBusy(true);
+    try {
+      const added = [];
+      for (const file of files) added.push(await compressPhoto(file));
+      setPhotos(current => [...new Set([...current, ...added])].slice(0, MAX_ROOM_PHOTOS));
+    } catch (error) {
+      toast.error(error.message || 'Could not add that photo.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+  const makeCover = (photo) => setPhotos(current => [photo, ...current.filter(item => item !== photo)]);
+  const removePhoto = (photo) => setPhotos(current => current.filter(item => item !== photo));
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (amenityStatus !== 'ready' || amenityCreating) return;
+    if (amenityStatus !== 'ready' || amenityCreating || photoBusy) return;
     setIsLoading(true);
 
     try {
@@ -65,6 +107,8 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
         basePrice: parseFloat(formData.basePrice),
         maxOccupancy: parseInt(formData.maxOccupancy),
         amenityIds: selectedAmenityIds, 
+        // Only send photos once the existing ones have loaded, so a failed load never wipes them.
+        ...(photosStatus === 'ready' && { photos }),
       };
 
       if (initialData) {
@@ -157,6 +201,41 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
             />
           </div>
 
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-3">
+              <label className="block text-sm font-semibold text-text">Room photos</label>
+              <span className="text-xs text-text-muted">{photos.length} / {MAX_ROOM_PHOTOS}</span>
+            </div>
+            {photosStatus === 'loading' ? (
+              <div role="status" className="rounded-lg border border-border p-3 text-sm text-text-muted">Loading room photos…</div>
+            ) : photosStatus === 'error' ? (
+              <div role="status" className="rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">Could not load this room's photos. Saving now keeps the photos it already has.</div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {photos.map((photo, index) => (
+                    <div key={photo.slice(-40) + index} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-background">
+                      <img src={photo} alt={`Room photo ${index + 1}`} className="h-full w-full object-cover" />
+                      {index === 0 && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 shadow"><Star size={10} fill="currentColor" /> Cover</span>}
+                      <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-gradient-to-t from-black/60 to-transparent p-1.5">
+                        {index !== 0 ? <button type="button" onClick={() => makeCover(photo)} className="min-h-8 rounded-md bg-white/95 px-2 text-[11px] font-semibold text-text">Make cover</button> : <span />}
+                        <button type="button" onClick={() => removePhoto(photo)} aria-label={`Remove room photo ${index + 1}`} className="flex min-h-8 min-w-8 items-center justify-center rounded-md bg-white/95 text-danger-600"><Trash2 size={14} /></button>
+                      </div>
+                    </div>
+                  ))}
+                  {photos.length < MAX_ROOM_PHOTOS && (
+                    <label className={`flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-border text-xs font-semibold text-text-muted transition hover:border-primary-400 hover:text-primary-700 ${photoBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                      {photoBusy ? <Loader2 size={20} className="animate-spin" /> : <ImagePlus size={20} />}
+                      {photoBusy ? 'Preparing…' : 'Add photo'}
+                      <input type="file" accept="image/*" multiple className="sr-only" onChange={addPhotos} disabled={photoBusy} />
+                    </label>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-text-muted">Guests see these on your booking website. The first photo is the cover. Photos are resized before saving.</p>
+              </>
+            )}
+          </div>
+
           {/* 🌟 INLINE TAGGING COMPONENT FOR AMENITIES */}
           {amenityStatus === 'ready' ? <InlineTagSelect
             label="Room Amenities"
@@ -177,7 +256,7 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
             </button>
             <button
               type="submit"
-              disabled={isLoading || amenityStatus !== 'ready' || amenityCreating}
+              disabled={isLoading || amenityStatus !== 'ready' || amenityCreating || photoBusy || photosStatus === 'loading'}
               className="px-5 py-2.5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 transition disabled:opacity-50 flex items-center gap-2"
             >
               {isLoading && <Loader2 className="animate-spin" size={16} />}

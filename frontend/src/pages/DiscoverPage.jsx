@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PublicNavbar from '../components/public/PublicNavbar';
+import './landing.css';
 import { publicImageSrc } from '../lib/publicImages';
 import StayNights from '../components/ui/StayNights';
 //import PublicPropertyCard from '../components/public/PublicPropertyCard';
@@ -67,11 +68,11 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-12 pt-8 border-t border-border">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-12 pt-8 border-t border-[#0c2a21]/10">
       {/* Results Summary */}
-      <p className="text-sm text-text-muted">
-        Page <span className="font-bold text-text">{currentPage}</span> of{' '}
-        <span className="font-bold text-text">{totalPages}</span>
+      <p className="text-sm text-[var(--ink-soft)]">
+        Page <span className="font-bold text-[var(--ink)]">{currentPage}</span> of{' '}
+        <span className="font-bold text-[var(--ink)]">{totalPages}</span>
       </p>
 
       {/* Pagination Controls */}
@@ -80,7 +81,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
         <button
           onClick={() => handlePageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg border border-border bg-surface text-text hover:bg-secondary-50 hover:border-primary-200 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:border-border"
+          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-full border border-[#0c2a21]/10 bg-white text-[var(--ink)] hover:bg-[var(--paper)] hover:border-[#0c2a21]/30 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-[#0c2a21]/10"
         >
           <ChevronLeft size={16} />
           <span className="hidden sm:inline">Previous</span>
@@ -91,7 +92,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
           {getPageNumbers().map((page, idx) => {
             if (page === '...') {
               return (
-                <span key={`ellipsis-${idx}`} className="px-2 py-2 text-text-muted text-sm">
+                <span key={`ellipsis-${idx}`} className="px-2 py-2 text-[var(--ink-soft)] text-sm">
                   ...
                 </span>
               );
@@ -101,10 +102,10 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
               <button
                 key={page}
                 onClick={() => handlePageChange(page)}
-                className={`min-w-[40px] h-10 px-3 text-sm font-semibold rounded-lg transition ${
+                className={`min-w-[40px] h-10 px-3 text-sm font-semibold rounded-full transition ${
                   isActive
-                    ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
-                    : 'bg-surface border border-border text-text hover:bg-secondary-50 hover:border-primary-200'
+                    ? 'bg-[var(--ink)] text-white shadow-md shadow-[#0c2a21]/20'
+                    : 'bg-white border border-[#0c2a21]/10 text-[var(--ink)] hover:bg-[var(--paper)] hover:border-[#0c2a21]/30'
                 }`}
               >
                 {page}
@@ -117,7 +118,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
         <button
           onClick={() => handlePageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg border border-border bg-surface text-text hover:bg-secondary-50 hover:border-primary-200 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:hover:border-border"
+          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-full border border-[#0c2a21]/10 bg-white text-[var(--ink)] hover:bg-[var(--paper)] hover:border-[#0c2a21]/30 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-[#0c2a21]/10"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight size={16} />
@@ -298,12 +299,12 @@ export default function DiscoverPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="lp min-h-screen">
       {/* 🌟 ADD THE NAVBAR HERE */}
       <PublicNavbar />
 
       {/* 🌟 HERO SECTION WITH SEARCH */}
-      <div className="relative isolate overflow-hidden bg-emerald-950">
+      <div className="relative isolate overflow-hidden bg-[#0c2a21]">
         <picture aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20 block">
           <source media="(max-width: 767px)" srcSet="/images/discovery-hero-mobile-480.webp 480w, /images/discovery-hero-mobile-768.webp 768w" sizes="100vw" />
           <img src="/images/discovery-hero-1280.webp" srcSet="/images/discovery-hero-1280.webp 1280w, /images/discovery-hero-1920.webp 1920w" sizes="100vw" width="1920" height="640" alt="" loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover object-center" />
@@ -311,81 +312,81 @@ export default function DiscoverPage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-emerald-950/75 via-emerald-950/65 to-emerald-950/40 md:bg-[linear-gradient(90deg,rgba(2,44,34,0.35)_0%,rgba(2,44,34,0.76)_38%,rgba(2,44,34,0.70)_60%,rgba(2,44,34,0.18)_100%)]" />
 
         <div className="relative max-w-7xl mx-auto px-4 py-14 sm:py-16 md:py-20 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full text-white text-xs font-semibold mb-5">
+          <div className="lp-fade lp-mono inline-flex items-center gap-2 px-4 py-1.5 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full text-white text-[11px] font-semibold tracking-[0.14em] mb-6">
             <Building2 size={14} />
             HideOut24 · INDEPENDENT HOTELS, ONE PLATFORM
           </div>
-          <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight mb-4 leading-[1.08]">
+          <h1 className="lp-serif lp-fade text-[2.6rem] sm:text-6xl md:text-7xl font-semibold text-white mb-5 leading-[1.02]" style={{ animationDelay: '80ms' }}>
             Find your next stay,<br />
-            <span className="text-white">
+            <span className="italic text-[var(--mint)]">
               anywhere in Ghana.
             </span>
           </h1>
-          <p className="text-lg md:text-xl text-white/90 max-w-2xl mx-auto mb-8">
+          <p className="lp-fade text-lg md:text-xl text-white/85 max-w-2xl mx-auto mb-9" style={{ animationDelay: '160ms' }}>
             Check which hotels have rooms for your dates before you travel. Compare local stays across Ghana and book directly.
           </p>
 
           {/* 🌟 SEARCH FORM */}
-          <div ref={searchRef} className="max-w-6xl mx-auto scroll-mt-24 rounded-2xl border border-border bg-surface text-left shadow-2xl">
+          <div ref={searchRef} style={{ animationDelay: '240ms' }} className="lp-fade max-w-6xl mx-auto scroll-mt-24 rounded-3xl border border-[#0c2a21]/10 bg-white text-left shadow-2xl">
             <button
               type="button"
               aria-expanded={isSearchOpen}
               aria-controls="discover-search-fields"
               onClick={() => setIsSearchOpen(open => !open)}
-              className="flex w-full flex-wrap items-center gap-3 rounded-2xl px-4 py-4 text-left text-text transition-colors hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300 sm:flex-nowrap sm:px-5"
+              className="flex w-full flex-wrap items-center gap-3 rounded-2xl px-4 py-4 text-left text-[var(--ink)] transition-colors hover:bg-[var(--paper)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#047857]/30 sm:flex-nowrap sm:px-5"
             >
-              <CalendarDays size={22} className="shrink-0 text-primary-600" />
+              <CalendarDays size={22} className="shrink-0 text-[var(--leaf)]" />
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Search hotels</span>
-                <span className="block text-sm text-text-muted">
+                <span className="block text-sm text-[var(--ink-soft)]">
                   {!isSearchOpen && !checkIn && !checkOut
                     ? 'Pick dates to book'
                     : [destination.trim(), checkIn && checkOut ? `${checkIn} – ${checkOut}` : checkIn ? `From ${checkIn}` : checkOut ? `Until ${checkOut}` : 'Pick dates to book'].filter(Boolean).join(' · ')}
                 </span>
               </span>
               {checkIn && checkOut ? (
-                <ChevronDown size={20} className={`shrink-0 text-primary-600 transition-transform motion-reduce:transition-none ${isSearchOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown size={20} className={`shrink-0 text-[var(--leaf)] transition-transform motion-reduce:transition-none ${isSearchOpen ? 'rotate-180' : ''}`} />
               ) : (
-                <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm">
+                <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--ink)] px-3 py-2 text-sm font-semibold text-white shadow-sm">
                   {isSearchOpen ? 'Hide search' : 'Pick dates'}
                   <ChevronDown size={17} className={`transition-transform motion-reduce:transition-none ${isSearchOpen ? 'rotate-180' : ''}`} />
                 </span>
               )}
             </button>
-            {isSearchOpen && <form id="discover-search-fields" onSubmit={handleSearch} className="border-t border-border p-3 sm:p-4">
+            {isSearchOpen && <form id="discover-search-fields" onSubmit={handleSearch} className="border-t border-[#0c2a21]/10 p-3 sm:p-4">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3">
                 <div className="md:col-span-12 lg:col-span-5 relative">
-                  <label className="block text-xs font-bold text-text-muted mb-1 px-1 text-left">Destination</label>
+                  <label className="block text-xs font-bold text-[var(--ink-soft)] mb-1 px-1 text-left">Destination</label>
                   <div className="relative">
-                    <MapPin size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+                    <MapPin size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]" />
                     <input
                       type="text"
                       value={destination}
                       onChange={(e) => setDestination(e.target.value)}
                       placeholder="City, area, or hotel name"
-                      className="w-full pl-10 pr-4 py-2.5 bg-background border border-border rounded-lg text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+                      className="w-full pl-10 pr-4 py-2.5 bg-[#fffdf8] border border-[#0c2a21]/10 rounded-lg text-[var(--ink)] placeholder:text-[var(--ink-soft)] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 focus:border-[var(--leaf)] transition"
                     />
                   </div>
                 </div>
                 <div className="md:col-span-6 lg:col-span-3 min-w-0">
-                  <label htmlFor="discover-check-in" className="block text-xs font-bold text-text-muted mb-1 px-1 text-left">Check-in</label>
+                  <label htmlFor="discover-check-in" className="block text-xs font-bold text-[var(--ink-soft)] mb-1 px-1 text-left">Check-in</label>
                   <div className="relative flex w-full min-w-0 max-w-full">
-                    <input id="discover-check-in" aria-label="Check-in date" type="date" value={checkIn} min={today} onChange={(e) => setCheckIn(e.target.value)} className="responsive-date-input px-3 py-3 bg-background border border-border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+                    <input id="discover-check-in" aria-label="Check-in date" type="date" value={checkIn} min={today} onChange={(e) => setCheckIn(e.target.value)} className="responsive-date-input px-3 py-3 bg-[#fffdf8] border border-[#0c2a21]/10 rounded-lg text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 focus:border-[var(--leaf)] transition" />
                   </div>
                 </div>
                 <div className="md:col-span-6 lg:col-span-2 min-w-0">
-                  <label htmlFor="discover-check-out" className="block text-xs font-bold text-text-muted mb-1 px-1 text-left">Departure<StayNights checkIn={checkIn} checkOut={checkOut} /></label>
+                  <label htmlFor="discover-check-out" className="block text-xs font-bold text-[var(--ink-soft)] mb-1 px-1 text-left">Departure<StayNights checkIn={checkIn} checkOut={checkOut} /></label>
                   <div className="relative flex w-full min-w-0 max-w-full">
-                    <input id="discover-check-out" aria-label="Departure date" type="date" value={checkOut} min={checkIn || tomorrow} onChange={(e) => setCheckOut(e.target.value)} aria-invalid={hasInvalidDateRange} aria-describedby={hasInvalidDateRange ? 'discover-date-error' : undefined} className={`responsive-date-input px-3 py-3 bg-background border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition ${hasInvalidDateRange ? 'border-danger-500' : 'border-border'}`} />
+                    <input id="discover-check-out" aria-label="Departure date" type="date" value={checkOut} min={checkIn || tomorrow} onChange={(e) => setCheckOut(e.target.value)} aria-invalid={hasInvalidDateRange} aria-describedby={hasInvalidDateRange ? 'discover-date-error' : undefined} className={`responsive-date-input px-3 py-3 bg-[#fffdf8] border rounded-lg text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 focus:border-[var(--leaf)] transition ${hasInvalidDateRange ? 'border-danger-500' : 'border-[#0c2a21]/10'}`} />
                   </div>
                 </div>
                 <div className="md:col-span-12 lg:col-span-2 flex items-end">
-                  <button type="submit" className="w-full min-h-[48px] bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-primary-600/30 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                  <button type="submit" className="w-full min-h-[48px] bg-[var(--ink)] hover:bg-[var(--leaf)] text-white font-bold rounded-full transition flex items-center justify-center gap-2 shadow-lg shadow-[#0c2a21]/20 focus:outline-none focus:ring-2 focus:ring-[#047857]/30 focus:ring-offset-2">
                     {isSearching ? <Loader2 className="animate-spin" size={18} /> : <><Search size={18} /><span>Search</span></>}
                   </button>
                 </div>
               </div>
-              <p className="mt-3 text-left text-xs text-text-muted">Availability updates as you choose your dates. Room availability can change until your booking is confirmed.</p>
+              <p className="mt-3 text-left text-xs text-[var(--ink-soft)]">Availability updates as you choose your dates. Room availability can change until your booking is confirmed.</p>
               {hasInvalidDateRange && (
                 <p id="discover-date-error" role="alert" className="mt-2 text-left text-sm font-medium text-danger-600">
                   Departure must be after arrival.
@@ -400,25 +401,25 @@ export default function DiscoverPage() {
       <div ref={resultsRef} className="max-w-7xl mx-auto scroll-mt-20 px-4 py-12">
         {/* 🌟 SMOOTH GPS STATUS BANNERS */}
         {locationStatus === 'checking' && (
-          <div className="mb-6 flex items-center gap-2 text-text-muted bg-surface border border-border rounded-xl p-3 w-fit">
+          <div className="mb-6 flex items-center gap-2 text-[var(--ink-soft)] bg-white border border-[#0c2a21]/10 rounded-xl p-3 w-fit">
             <Loader2 size={16} className="animate-spin" />
             <span className="text-xs font-semibold">Checking your location...</span>
           </div>
         )}
         {locationStatus === 'denied' && (
-          <div className="mb-8 bg-surface border border-border rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+          <div className="mb-8 bg-white border border-[#0c2a21]/10 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-secondary-100 rounded-full">
-                <Map className="text-text-muted" size={20} />
+              <div className="p-2 bg-[var(--paper)] rounded-full">
+                <Map className="text-[var(--ink-soft)]" size={20} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-text">Find hotels closer to you</h3>
-                <p className="text-xs text-text-muted">Enable location access to automatically sort results by distance.</p>
+                <h3 className="text-sm font-bold text-[var(--ink)]">Find hotels closer to you</h3>
+                <p className="text-xs text-[var(--ink-soft)]">Enable location access to automatically sort results by distance.</p>
               </div>
             </div>
             <button
               onClick={requestLocation}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 transition shadow-sm whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--ink)] text-white text-sm font-semibold rounded-full hover:bg-[var(--leaf)] transition shadow-sm whitespace-nowrap"
             >
               <Navigation size={16} /> Enable Location
             </button>
@@ -439,31 +440,31 @@ export default function DiscoverPage() {
         {/* Results Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-text flex items-center gap-2">
-              <MapPin className="text-primary-600" />
+            <h2 className="lp-serif text-3xl sm:text-4xl font-semibold text-[var(--ink)] flex items-center gap-2">
+              <MapPin className="text-[var(--leaf)]" />
               {checkIn && checkOut ? 'Hotels for your dates' : locationStatus === 'granted' ? 'Hotels Nearest to You' : 'Explore hotels in Ghana'}
             </h2>
             {!isLoading && (
-              <p className="text-sm text-text-muted mt-1">
+              <p className="text-sm text-[var(--ink-soft)] mt-1">
                 {totalHotels} {totalHotels === 1 ? 'property' : 'properties'} found
-                {debouncedDestination && <> in "<span className="font-semibold text-text">{debouncedDestination}</span>"</>}
+                {debouncedDestination && <> in "<span className="font-semibold text-[var(--ink)]">{debouncedDestination}</span>"</>}
                 {checkIn && checkOut && <> for {new Date(`${checkIn}T00:00:00`).toLocaleDateString()} – {new Date(`${checkOut}T00:00:00`).toLocaleDateString()}</>}
-                {totalPages > 1 && <span className="ml-2 text-primary-600 font-semibold">· Page {currentPage} of {totalPages}</span>}
+                {totalPages > 1 && <span className="ml-2 text-[var(--leaf)] font-semibold">· Page {currentPage} of {totalPages}</span>}
               </p>
             )}
           </div>
           {hasActiveFilters && (
-            <button onClick={clearFilters} className="inline-flex items-center gap-2 px-4 py-2 bg-surface border border-border text-text text-sm font-semibold rounded-lg hover:bg-secondary-50 transition">
+            <button onClick={clearFilters} className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#0c2a21]/10 text-[var(--ink)] text-sm font-semibold rounded-lg hover:bg-[var(--paper)] transition">
               <X size={16} /> Clear Filters
             </button>
           )}
         </div>
 
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-text-muted">{checkIn && checkOut ? 'Availability is shown for your selected dates.' : 'Availability is shown for tonight. Choose dates above for your stay.'}</p>
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-[#0c2a21]/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--ink-soft)]">{checkIn && checkOut ? 'Availability is shown for your selected dates.' : 'Availability is shown for tonight. Choose dates above for your stay.'}</p>
           <div className="w-full sm:w-auto">
-            <label htmlFor="discovery-availability" className="mb-1 block text-xs font-semibold text-text-muted">Show hotels</label>
-            <select id="discovery-availability" value={availability} onChange={event => changeAvailability(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500 sm:min-w-56">
+            <label htmlFor="discovery-availability" className="mb-1 block text-xs font-semibold text-[var(--ink-soft)]">Show hotels</label>
+            <select id="discovery-availability" value={availability} onChange={event => changeAvailability(event.target.value)} className="min-h-11 w-full rounded-lg border border-[#0c2a21]/10 bg-[#fffdf8] px-3 py-2 text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#047857]/30 sm:min-w-56">
               <option value="all">All hotels</option>
               <option value="available">Rooms available</option>
               <option value="unavailable">Unavailable to book</option>
@@ -477,20 +478,20 @@ export default function DiscoverPage() {
         )}
 
         {!isLoading && !isError && hotels.length === 0 && (
-          <div className="text-center py-16 bg-surface border border-border rounded-2xl">
-            <Search size={48} className="mx-auto text-text-muted mb-4 opacity-50" />
-            <h3 className="text-xl font-bold text-text mb-2">{availability === 'available' ? 'No hotels with rooms available' : availability === 'unavailable' ? 'No unavailable hotels match your search' : 'No hotels match your search'}</h3>
-            <p className="text-text-muted mb-6">Try different dates, another destination, or show all hotels.</p>
-            {availability !== 'all' && <button onClick={() => changeAvailability('all')} className="mb-3 mr-3 inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary-700">Show all hotels</button>}
-            {checkIn && checkOut && <button onClick={() => { setCheckIn(''); setCheckOut(''); setSearchParams((current) => { const params = new URLSearchParams(current); params.delete('checkIn'); params.delete('checkOut'); return params; }, { replace: true }); setCurrentPage(1); }} className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 transition">Clear dates</button>}
+          <div className="text-center py-16 bg-white border border-[#0c2a21]/10 rounded-2xl">
+            <Search size={48} className="mx-auto text-[var(--ink-soft)] mb-4 opacity-50" />
+            <h3 className="lp-serif text-2xl font-semibold text-[var(--ink)] mb-2">{availability === 'available' ? 'No hotels with rooms available' : availability === 'unavailable' ? 'No unavailable hotels match your search' : 'No hotels match your search'}</h3>
+            <p className="text-[var(--ink-soft)] mb-6">Try different dates, another destination, or show all hotels.</p>
+            {availability !== 'all' && <button onClick={() => changeAvailability('all')} className="mb-3 mr-3 inline-flex min-h-11 items-center rounded-full border border-[#0c2a21]/10 px-4 py-2 text-sm font-semibold text-[var(--leaf)]">Show all hotels</button>}
+            {checkIn && checkOut && <button onClick={() => { setCheckIn(''); setCheckOut(''); setSearchParams((current) => { const params = new URLSearchParams(current); params.delete('checkIn'); params.delete('checkOut'); return params; }, { replace: true }); setCurrentPage(1); }} className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--ink)] text-white text-sm font-semibold rounded-full hover:bg-[var(--leaf)] transition">Clear dates</button>}
           </div>
         )}
 
         {!isLoading && isError && (
-          <div role="alert" className="text-center py-12 bg-surface border border-danger-200 rounded-2xl">
+          <div role="alert" className="text-center py-12 bg-white border border-danger-200 rounded-2xl">
             <Search size={40} className="mx-auto text-danger-500 mb-3" />
-            <h3 className="text-lg font-bold text-text mb-2">We couldn’t load hotel availability</h3>
-            <p className="text-sm text-text-muted">Please try again in a moment.</p>
+            <h3 className="text-lg font-bold text-[var(--ink)] mb-2">We couldn’t load hotel availability</h3>
+            <p className="text-sm text-[var(--ink-soft)]">Please try again in a moment.</p>
           </div>
         )}
 
@@ -501,18 +502,18 @@ export default function DiscoverPage() {
               {hotels.map((hotel, index) => (
                 <article
                   key={hotel.propertyCode || index}
-                  className="group bg-surface border border-border rounded-2xl overflow-hidden hover:shadow-xl hover:border-primary-200 transition-all duration-300 flex flex-col motion-safe:animate-[card-enter_450ms_ease-out_both]"
+                  className="group bg-white border border-[#0c2a21]/10 rounded-3xl overflow-hidden hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(12,42,33,0.45)] transition-all duration-300 flex flex-col motion-safe:animate-[card-enter_450ms_ease-out_both]"
                 >
                   {(() => {
                     const photos = [...new Set([hotel.coverImage, ...(Array.isArray(hotel.galleryImages) ? hotel.galleryImages : [])].filter(Boolean))].slice(0, 3);
                     const fallback = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
                     return (
-                  <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} aria-label={`View ${hotel.propertyName || 'hotel'} photos and details`} className="relative grid h-56 grid-cols-3 gap-1 overflow-hidden bg-secondary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                  <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} aria-label={`View ${hotel.propertyName || 'hotel'} photos and details`} className="relative grid h-56 grid-cols-3 gap-1 overflow-hidden bg-[var(--paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]/30">
                     <img src={publicImageSrc(photos[0]) || fallback} alt={`${hotel.propertyName || 'Hotel'} — main photo`} loading={index < 3 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async" width="480" height="320" className={`${photos.length > 1 ? 'col-span-2 row-span-2' : 'col-span-3'} h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]`} onError={(e) => { e.currentTarget.src = fallback; }} />
                     {photos.slice(1).map((photo, photoIndex) => (
                       <img key={`${hotel.propertyCode}-photo-${photoIndex}`} src={publicImageSrc(photo)} alt={`${hotel.propertyName || 'Hotel'} — photo ${photoIndex + 2}`} loading="lazy" decoding="async" width="240" height="160" className="h-full min-h-0 w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" onError={(e) => { e.currentTarget.src = fallback; }} />
                     ))}
-                    {photos.length > 1 && <span className="absolute bottom-3 left-3 rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">{photos.length} photos · View gallery</span>}
+                    {photos.length > 1 && <span className="absolute bottom-3 left-3 rounded-full bg-[#0c2a21]/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">{photos.length} photos · View gallery</span>}
                     {typeof hotel.availableRooms === 'number' && (
                       <div className={`absolute left-3 right-3 top-3 w-fit max-w-[calc(100%-1.5rem)] inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold shadow-sm ${hotel.availableRooms > 0 ? 'border-success-100 bg-success-50/95 text-success-700' : 'border-amber-200 bg-amber-50/95 text-amber-800'}`}>
                         {hotel.availableRooms > 0 ? <CheckCircle2 size={14} className="shrink-0" /> : <X size={14} className="shrink-0" />}
@@ -526,11 +527,11 @@ export default function DiscoverPage() {
                   })()}
                   <div className="p-5 flex flex-col flex-1">
                     <div className="mb-3">
-                      <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} className="text-lg font-bold text-text transition-colors hover:text-primary-600">
+                      <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} className="lp-serif text-xl font-semibold text-[var(--ink)] transition-colors hover:text-[var(--leaf)]">
                         {hotel.propertyName || 'Unnamed Property'}
                       </Link>
                       {(hotel.area || hotel.city || hotel.region) && (
-                        <p className="text-sm text-text-muted flex min-w-0 items-center gap-1 mt-1">
+                        <p className="text-sm text-[var(--ink-soft)] flex min-w-0 items-center gap-1 mt-1">
                           <MapPin size={14} className="shrink-0" />
                           <span className="min-w-0 truncate" title={[hotel.area, hotel.city, hotel.region, hotel.country].filter(Boolean).join(', ')}>
                             {[hotel.area, hotel.city, hotel.region].filter(Boolean).join(', ')}{hotel.country ? ` · ${hotel.country}` : ''}
@@ -541,37 +542,37 @@ export default function DiscoverPage() {
                     {hotel.amenities && hotel.amenities.length > 0 && (
                       <div className="flex flex-wrap gap-2 mb-4">
                         {hotel.amenities.slice(0, 3).map((amenity, idx) => (
-                          <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-secondary-50 text-secondary-700 text-xs font-semibold rounded-md border border-secondary-100">
+                          <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--paper)] text-[var(--ink-soft)] text-xs font-semibold rounded-md border border-[#0c2a21]/10">
                             <AmenityIcon name={amenity} /> {amenity}
                           </span>
                         ))}
-                        {hotel.amenities.length > 3 && <span className="inline-flex items-center rounded-md border border-secondary-100 bg-secondary-50 px-2.5 py-1 text-xs font-semibold text-secondary-700" title={`${hotel.amenities.length - 3} more amenities`} aria-label={`${hotel.amenities.length - 3} more amenities`}>…</span>}
+                        {hotel.amenities.length > 3 && <span className="inline-flex items-center rounded-md border border-[#0c2a21]/10 bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-soft)]" title={`${hotel.amenities.length - 3} more amenities`} aria-label={`${hotel.amenities.length - 3} more amenities`}>…</span>}
                       </div>
                     )}
-                    <div className="pt-4 border-t border-border flex items-center justify-between mt-auto">
+                    <div className="pt-4 border-t border-[#0c2a21]/10 flex items-center justify-between mt-auto">
                       <div>
-                        <p className="text-xs text-text-muted">{hotel.availableRooms === 0 ? 'Usual starting rate' : 'Starting from'}</p>
-                        <p className="text-xl font-black text-primary-600">
-                          {hotel.minPrice != null ? <>GHS {hotel.minPrice} <span className="text-sm font-normal text-text-muted">/ night</span></> : <span className="text-sm font-semibold text-text-muted">Rates unavailable</span>}
+                        <p className="text-xs text-[var(--ink-soft)]">{hotel.availableRooms === 0 ? 'Usual starting rate' : 'Starting from'}</p>
+                        <p className="lp-serif text-2xl font-semibold text-[var(--ink)]">
+                          {hotel.minPrice != null ? <>GHS {hotel.minPrice} <span className="text-sm font-normal text-[var(--ink-soft)]">/ night</span></> : <span className="text-sm font-semibold text-[var(--ink-soft)]">Rates unavailable</span>}
                         </p>
                       </div>
                       {/* 🌟 FIXED: Added the missing closing quote here! */}
                       {hotel.distance && (
                         <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
-                          locationStatus === 'granted' ? 'bg-primary-50 text-primary-700 border-primary-100' : 'bg-background text-text-muted border-border'
+                          locationStatus === 'granted' ? 'bg-primary-50 text-[var(--leaf)] border-primary-100' : 'bg-[#fffdf8] text-[var(--ink-soft)] border-[#0c2a21]/10'
                         }`}>
                           {hotel.distance}
                         </span>
                       )}
                     </div>
                     {hotel.onlineBookingAvailable === false ? (
-                      <Link to={`/public/${hotel.propertyCode}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 hover:underline">View hotel details</Link>
+                      <Link to={`/public/${hotel.propertyCode}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--leaf)] hover:underline">View hotel details</Link>
                     ) : hotel.availableRooms === 0 ? (
-                      <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 hover:underline">View hotel & try other dates <span aria-hidden="true" className="ml-1">→</span></Link>
+                      <Link to={`/public/${hotel.propertyCode}${checkIn && checkOut ? `?checkIn=${checkIn}&checkOut=${checkOut}` : ''}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--leaf)] hover:underline">View hotel & try other dates <span aria-hidden="true" className="ml-1">→</span></Link>
                     ) : checkIn && checkOut ? (
-                      <Link to={`/public/${hotel.propertyCode}?checkIn=${checkIn}&checkOut=${checkOut}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 hover:underline">View rooms & book <span aria-hidden="true" className="ml-1">→</span></Link>
+                      <Link to={`/public/${hotel.propertyCode}?checkIn=${checkIn}&checkOut=${checkOut}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--leaf)] hover:underline">View rooms & book <span aria-hidden="true" className="ml-1">→</span></Link>
                     ) : (
-                      <button type="button" onClick={openSearch} className="mt-3 inline-flex min-h-11 items-center text-left text-sm font-semibold text-primary-700 hover:underline">Pick dates to book at {hotel.propertyName || 'this hotel'} <span aria-hidden="true" className="ml-1">→</span></button>
+                      <button type="button" onClick={openSearch} className="mt-3 inline-flex min-h-11 items-center text-left text-sm font-semibold text-[var(--leaf)] hover:underline">Pick dates to book at {hotel.propertyName || 'this hotel'} <span aria-hidden="true" className="ml-1">→</span></button>
                     )}
                   </div>
                 </article>
@@ -593,7 +594,7 @@ export default function DiscoverPage() {
         aria-hidden={!showBackToSearch}
         tabIndex={showBackToSearch ? 0 : -1}
         onClick={openSearch}
-        className={`fixed bottom-6 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-white/20 bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300 motion-reduce:transition-none sm:right-8 ${showBackToSearch ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'}`}
+        className={`fixed bottom-6 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-[var(--leaf)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#047857]/30 motion-reduce:transition-none sm:right-8 ${showBackToSearch ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'}`}
       >
         <ArrowUp size={19} /> Back to search
       </button>

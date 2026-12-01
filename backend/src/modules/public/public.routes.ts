@@ -9,7 +9,7 @@ import { createHotelReservation } from '../reservation/booking-creation.service'
 import { expireOnlineHolds } from '../reservation/online-hold.service';
 import { onlineBookableRoom } from '../reservation/stay-timing';
 import { cancelGuestReservation } from '../reservation/guest-cancellation.service';
-import { publicPhotoReferences } from './public-images.routes';
+import { publicPhotoReferences, publicRoomPhotoReferences } from './public-images.routes';
 import { resolveWebsiteHostname } from '../property/website-domain.service';
 import { canBookOnline, OnlineBookingPausedError, publicBookingFields } from '../reservation/public-booking-policy';
 import { centralGuestSessionVersion, guestJwtSecret, guestWebsiteScope } from './guest-website-scope';
@@ -490,7 +490,11 @@ router.get('/:propertyCode/room-types', async (req: any, res: Response) => {
 
     const total = availableRoomTypes.length;
     const totalPages = Math.ceil(total / limitNum);
-    const paginatedData = availableRoomTypes.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+    // Room photos are sent as image addresses, not the photo data itself.
+    const paginatedData = availableRoomTypes.slice((pageNum - 1) * limitNum, pageNum * limitNum).map(rt => {
+      const photos = publicRoomPhotoReferences(propertyCode, rt.roomTypeId, rt.coverImage, rt.galleryImages, rt.updatedAt, 'card');
+      return { ...rt, coverImage: photos[0] || null, galleryImages: photos.slice(1) };
+    });
 
     return res.json({ 
       success: true, 

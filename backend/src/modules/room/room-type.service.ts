@@ -1,6 +1,26 @@
 import { assertCapacity } from '../payment/subscription-access';
 import * as roomTypeRepository from './room-type.repository';
 
+export const MAX_ROOM_PHOTOS = 3;
+
+// Room photos arrive as one ordered list (the first is the cover). Same rules as hotel photos.
+export const roomPhotoFields = (photos: unknown) => {
+  if (photos === undefined) return {};
+  if (!Array.isArray(photos) || photos.length > MAX_ROOM_PHOTOS) throw new Error('Choose no more than three room photos.');
+  for (const photo of photos) {
+    if (typeof photo !== 'string' || photo.length > 500_000) throw new Error('Each uploaded photo must be 350 KB or smaller.');
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) && !/^https:\/\/.+/.test(photo)) throw new Error('Room photos must be JPEG uploads or secure image URLs.');
+  }
+  const unique = [...new Set(photos as string[])];
+  return { coverImage: unique[0] ?? null, galleryImages: unique.slice(1) };
+};
+
+// Photos may only be set through `photos`, which is checked above.
+const withoutRawPhotoFields = (data: Record<string, any>) => {
+  const { coverImage: _cover, galleryImages: _gallery, photos, ...rest } = data;
+  return { rest, photos };
+};
+
 export const createRoomType = async (data: {
   propertyId: number;
   typeName: string;
@@ -14,7 +34,8 @@ export const createRoomType = async (data: {
   if (!data.typeName) throw new Error('Room type name is required');
   if (!data.basePrice) throw new Error('Base price is required');
   
-  return roomTypeRepository.createRoomType(data);
+  const { rest, photos } = withoutRawPhotoFields(data);
+  return roomTypeRepository.createRoomType({ ...rest, ...roomPhotoFields(photos) } as any);
 };
 
 export const getRoomTypes = async (
@@ -56,7 +77,8 @@ export const updateRoomType = async (
     await assertCapacity(roomType.propertyId, 'rooms', returning);
   }
 
-  return roomTypeRepository.updateRoomType(roomTypeId, data);
+  const { rest, photos } = withoutRawPhotoFields(data);
+  return roomTypeRepository.updateRoomType(roomTypeId, { ...rest, ...roomPhotoFields(photos) } as any);
 };
 
 export const deleteRoomType = async (roomTypeId: number) => {

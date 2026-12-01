@@ -22,6 +22,57 @@ export const publicPhotoReferences = (
 ): string[] => photoList(coverImage, galleryImages).map((photo, index) =>
   photo.startsWith('data:image/') ? publicPhotoUrl(propertyCode, index, variant, updatedAt) : photo);
 
+// Room type photos: same list rules, served at their own address so the room list stays small.
+export const publicRoomPhotoReferences = (
+  propertyCode: string,
+  roomTypeId: number,
+  coverImage: string | null,
+  galleryImages: unknown,
+  updatedAt: Date,
+  variant: 'card' | 'full',
+): string[] => photoList(coverImage, galleryImages).map((photo, index) =>
+  photo.startsWith('data:image/')
+    ? `/public/images/${encodeURIComponent(propertyCode)}/rooms/${roomTypeId}/${index}/${variant}?v=${updatedAt.getTime()}`
+    : photo);
+
+const sendResizedPhoto = async (res: any, photo: string | undefined, cacheKey: string, variant: string, currentVersion: string, requestedVersion: unknown) => {
+  if (!photo?.startsWith('data:image/jpeg;base64,')) return res.sendStatus(404);
+  let image = imageCache.get(cacheKey);
+  if (!image) {
+    const original = Buffer.from(photo.slice('data:image/jpeg;base64,'.length), 'base64');
+    const width = variant === 'card' ? 720 : 1280;
+    image = await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: variant === 'card' ? 74 : 82 }).toBuffer();
+    if (imageCache.size >= MAX_CACHED_IMAGES) imageCache.delete(imageCache.keys().next().value!);
+    imageCache.set(cacheKey, image);
+  }
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', requestedVersion === currentVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+  res.type('image/webp');
+  return res.send(image);
+};
+
+router.get('/:propertyCode/rooms/:roomTypeId/:index/:variant', async (req, res) => {
+  const roomTypeId = Number(req.params.roomTypeId);
+  const index = Number(req.params.index);
+  const variant = req.params.variant;
+  if (!Number.isSafeInteger(roomTypeId) || roomTypeId < 1 || !Number.isInteger(index) || index < 0 || index > 2 || (variant !== 'card' && variant !== 'full')) {
+    return res.sendStatus(404);
+  }
+  try {
+    const roomType = await prisma.roomType.findFirst({
+      where: { roomTypeId, isActive: true, property: { propertyCode: req.params.propertyCode, isActive: true, isOnlineBookingEnabled: true } },
+      select: { coverImage: true, galleryImages: true, updatedAt: true },
+    });
+    if (!roomType) return res.sendStatus(404);
+    const currentVersion = String(roomType.updatedAt.getTime());
+    const photo = photoList(roomType.coverImage, roomType.galleryImages)[index];
+    return await sendResizedPhoto(res, photo, `room:${roomTypeId}:${index}:${variant}:${currentVersion}`, variant, currentVersion, req.query.v);
+  } catch (error) {
+    console.error('Could not serve public room photo', error);
+    return res.sendStatus(500);
+  }
+});
+
 router.get('/:propertyCode/:index/:variant', async (req, res) => {
   const index = Number(req.params.index);
   const variant = req.params.variant;

@@ -15,3 +15,6 @@ export const updateRoomType = (id, data) => {
 export const deleteRoomType = (id) => {
   return api.delete(`/rooms/types/${id}`);
 };
+export const getRoomType = (id) => {
+  return api.get(`/rooms/types/${id}`);
+};

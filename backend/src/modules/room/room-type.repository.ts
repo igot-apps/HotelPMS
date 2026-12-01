@@ -9,6 +9,8 @@ export const createRoomType = async (data: {
   maxOccupancy: number;
   isActive?: boolean;
   amenityIds?: number[]; // 🌟 ADDED: Accept array of amenity IDs
+  coverImage?: string | null;
+  galleryImages?: string[];
 }) => {
   if (data.amenityIds !== undefined && (!Array.isArray(data.amenityIds) || data.amenityIds.some(id => !Number.isSafeInteger(id) || id < 1))) throw new Error('Choose valid room amenities.');
   const ids = [...new Set(data.amenityIds || [])];
@@ -22,6 +24,7 @@ export const createRoomType = async (data: {
       basePrice: data.basePrice,
       maxOccupancy: data.maxOccupancy || 1,
       isActive: data.isActive !== undefined ? data.isActive : true,
+      ...(data.coverImage !== undefined && { coverImage: data.coverImage, galleryImages: data.galleryImages ?? [] }),
       // 🌟 ADDED: Link the selected amenities during creation
       ...(ids.length > 0 && {
         amenities: {
@@ -57,6 +60,8 @@ export const findRoomTypes = async (
       skip,
       take: limit,
       orderBy: { typeName: 'asc' },
+      // Staff lists stay light; photos load with a single room type.
+      omit: { coverImage: true, galleryImages: true },
       include: {
         property: { select: { propertyId: true, propertyName: true, propertyCode: true } },
         _count: { select: { rooms: true, ratePlans: true } },
@@ -103,6 +108,8 @@ export const updateRoomType = async (
     maxOccupancy: number;
     isActive: boolean;
     amenityIds: number[]; // 🌟 ADDED
+    coverImage: string | null;
+    galleryImages: string[];
   }>
 ) => {
   const { amenityIds, ...rest } = data;

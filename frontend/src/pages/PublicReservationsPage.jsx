@@ -9,8 +9,9 @@ import ReasonSelect from '../components/reservations/ReasonSelect';
 import BackButton from '../components/ui/BackButton';
 import { currentHotelHostname, useHotelWebsite } from '../lib/hotelWebsite';
 import MomoPaymentPanel from '../components/public/MomoPaymentPanel';
+import './landing.css';
 import {
-  Calendar, MapPin, Loader2, Search, Clock,
+  Calendar, MapPin, Search, Clock,
   CheckCircle2, XCircle, CreditCard, ChevronLeft, ChevronRight,
   BedDouble
 } from 'lucide-react';
@@ -35,7 +36,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
     return pages;
   };
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-12 pt-8 border-t border-border">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-12 pt-8 border-t border-[#0c2a21]/15">
       <p className="text-sm text-text-muted">
         Page <span className="font-bold text-text">{currentPage}</span> of{' '}
         <span className="font-bold text-text">{totalPages}</span>
@@ -44,7 +45,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg border border-border bg-surface text-text hover:bg-secondary-50 hover:border-primary-200 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          className="flex min-h-10 items-center gap-1 rounded-full border border-[#0c2a21]/15 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-[var(--paper)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft size={16} />
           <span className="hidden sm:inline">Previous</span>
@@ -59,7 +60,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
               <button
                 key={page}
                 onClick={() => onPageChange(page)}
-                className={`min-w-[40px] h-10 px-3 text-sm font-semibold rounded-lg transition ${isActive ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30' : 'bg-surface border border-border text-text hover:bg-secondary-50 hover:border-primary-200'}`}
+                className={`min-w-[40px] h-10 px-3 text-sm font-semibold rounded-full transition ${isActive ? 'bg-[var(--ink)] text-white' : 'border border-[#0c2a21]/15 bg-white text-[var(--ink)] hover:bg-[var(--paper)]'}`}
               >
                 {page}
               </button>
@@ -69,7 +70,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg border border-border bg-surface text-text hover:bg-secondary-50 hover:border-primary-200 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          className="flex min-h-10 items-center gap-1 rounded-full border border-[#0c2a21]/15 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-[var(--paper)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight size={16} />
@@ -250,13 +251,13 @@ export default function PublicReservationsPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="lp min-h-screen">
         <PublicNavbar />
         <div className="w-full max-w-[900px] mx-auto px-4 py-12 space-y-6 animate-pulse">
           <div className="h-8 w-48 bg-secondary-100 rounded-lg" />
           <div className="h-4 w-64 bg-secondary-100 rounded-lg" />
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-48 bg-surface rounded-xl border border-border" />
+            <div key={i} className="h-48 rounded-3xl bg-white/70" />
           ))}
         </div>
       </div>
@@ -264,37 +265,37 @@ export default function PublicReservationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="lp min-h-screen">
       <PublicNavbar />
-      <div className="w-full max-w-[900px] mx-auto px-4 py-12">
-        <div className="flex flex-col items-start gap-3 mb-8 sm:flex-row sm:items-center">
-          {!hotelWebsite && <BackButton fallback="/" label="Back" />}
-          <div>
-            <h1 className="text-2xl font-bold text-text">My Bookings</h1>
-            <p className="text-sm text-text-muted">View and manage your upcoming and past stays.</p>
-          </div>
+      <div className="w-full max-w-[900px] mx-auto px-4 py-10 sm:py-14">
+        {!hotelWebsite && <BackButton fallback="/" label="Back" className="mb-6" />}
+        <div className="lp-fade mb-10">
+          <p className="lp-mono text-xs font-semibold uppercase text-[var(--leaf)]">Your stays</p>
+          <h1 className="lp-serif mt-2 text-4xl font-semibold sm:text-5xl">My Bookings</h1>
+          <p className="mt-2 text-[var(--ink-soft)]">View and manage your upcoming and past stays.</p>
         </div>
 
         {isError && (
-          <div className="text-center py-16 bg-surface border border-border rounded-2xl">
-            <XCircle size={48} className="mx-auto text-danger-500 mb-4" />
-            <h3 className="text-xl font-bold text-text mb-2">Failed to load bookings</h3>
-            <button onClick={() => window.location.reload()} className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition">Retry</button>
+          <div className="rounded-3xl border border-[#0c2a21]/10 bg-white py-16 text-center">
+            <XCircle size={44} className="mx-auto mb-4 text-danger-500" />
+            <h3 className="lp-serif mb-4 text-2xl font-semibold">Failed to load bookings</h3>
+            <button onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-[var(--ink)] px-6 font-semibold text-white transition hover:bg-[var(--leaf)]">Retry</button>
           </div>
         )}
 
-        {focusId && !isError && <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900 sm:flex-row sm:items-center sm:justify-between">
+        {focusId && !isError && <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
           <p>{reservations.length ? 'Showing the booking you selected.' : 'We could not find this booking in your account.'}</p>
-          <button type="button" onClick={showAllBookings} className="min-h-11 rounded-lg border border-primary-200 bg-white px-4 font-semibold text-primary-800">Show all bookings</button>
+          <button type="button" onClick={showAllBookings} className="min-h-11 rounded-full border border-emerald-200 bg-white px-5 font-semibold text-emerald-900">Show all bookings</button>
         </div>}
 
         {!isError && !focusId && reservations.length === 0 && (
-          <div className="text-center py-16 bg-surface border border-border rounded-2xl">
-            <div className="w-16 h-16 bg-secondary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Search size={32} className="text-text-muted" />
+          <div className="lp-fade rounded-3xl border border-dashed border-[#0c2a21]/25 bg-white/60 px-6 py-16 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--mint)]">
+              <Search size={28} />
             </div>
-            <h3 className="text-xl font-bold text-text mb-2">No bookings yet</h3>
-            <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-600 px-6 py-3 font-semibold text-white transition hover:bg-primary-700">
+            <h3 className="lp-serif mb-2 text-3xl font-semibold">No bookings yet</h3>
+            <p className="mb-6 text-[var(--ink-soft)]">When you book a stay, it will appear here.</p>
+            <Link to="/" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 font-semibold text-white transition hover:bg-[var(--leaf)]">
               <Calendar size={18} /> Return to HideOut24
             </Link>
           </div>
@@ -303,7 +304,7 @@ export default function PublicReservationsPage() {
         {!isError && reservations.length > 0 && (
           <>
             <div className="space-y-4">
-              {reservations.map((res) => {
+              {reservations.map((res, index) => {
                 const feedback = paymentFeedback[res.reservationId];
                 const roomCount = res.reservationRooms?.length || 1;
                 const roomTypeName = res.reservationRooms?.[0]?.roomType?.typeName || res.reservationRooms?.[0]?.roomTypeNameSnapshot || 'Standard Room';
@@ -323,11 +324,11 @@ export default function PublicReservationsPage() {
                 const refundApproved = res.correctionRequests?.some(request => request.status === 'Approved');
 
                 return (
-                  <div key={res.reservationId} className={`group bg-surface border rounded-2xl p-4 shadow-sm sm:p-6 hover:shadow-lg hover:border-primary-200 transition-all duration-300 ${res.reservationId === focusId ? 'border-primary-500 ring-2 ring-primary-200' : 'border-border'}`}>
+                  <div key={res.reservationId} style={{ animationDelay: `${index * 90}ms` }} className={`group lp-fade rounded-3xl border bg-white p-5 transition-all duration-300 hover:shadow-[0_24px_50px_-30px_rgba(12,42,33,.45)] sm:p-7 ${res.reservationId === focusId ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-[#0c2a21]/10'}`}>
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2 flex-wrap">
-                          <h3 className="text-lg font-bold text-text group-hover:text-primary-600 transition-colors">
+                          <h3 className="lp-serif text-2xl font-semibold transition-colors group-hover:text-[var(--leaf)]">
                             {res.property?.propertyCode ? (
                               <Link
                                 to={`/public/${res.property.propertyCode}`}
@@ -355,8 +356,8 @@ export default function PublicReservationsPage() {
                         </div>
                       </div>
                       <div className="text-right md:text-right flex-shrink-0">
-                        <p className="text-xs text-text-muted uppercase tracking-wider font-semibold mb-1">Confirmation Code</p>
-                        <p className="text-sm font-black text-primary-600 tracking-widest bg-primary-50 px-3 py-1.5 rounded-lg border border-primary-100 inline-block">
+                        <p className="lp-mono mb-1 text-[10px] font-semibold uppercase text-[var(--ink-soft)]">Confirmation Code</p>
+                        <p className="lp-mono inline-block rounded-lg border border-dashed border-[#0c2a21]/30 bg-[var(--paper)]/60 px-3 py-1.5 text-sm font-bold text-[var(--ink)]">
                           {res.confirmationCode}
                         </p>
                       </div>
@@ -376,7 +377,7 @@ export default function PublicReservationsPage() {
                     {!released && Number(res.refundDue) > 0 && <p className="mb-3 text-sm text-warning-700">Credit awaiting hotel refund review: GH₵ {Number(res.refundDue).toFixed(2)}. No further payment is needed if your balance is zero.</p>}
                     {refundApproved && <p className="mb-3 text-sm text-warning-700">Refund approved — awaiting money return from the hotel.</p>}
                     {actualReturned > 0 && <p className="mb-3 text-sm text-success-700">Refund returned: GH₵ {actualReturned.toFixed(2)}.</p>}{simulatedReturned > 0 && <p className="mb-3 rounded-lg bg-primary-50 p-3 text-sm text-primary-800">Sent (simulation): GH₵ {simulatedReturned.toFixed(2)}. No real money was transferred.{Number(res.refundDue) > 0 ? ` Test refund remaining: GH₵ ${Number(res.refundDue).toFixed(2)}.` : ' Test refund completed.'}</p>}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pt-4 border-t border-border gap-4">
+                    <div className="flex flex-col gap-4 border-t border-dashed border-[#0c2a21]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex items-center gap-2">
                         <CreditCard size={16} className="text-text-muted" />
                         <div className="text-sm">
@@ -402,7 +403,7 @@ export default function PublicReservationsPage() {
                       {/* 🌟 FIXED ACTION BUTTONS: Blocks payment if receptionist cancelled it */}
                       <div className="w-full sm:w-auto flex flex-col gap-2 sm:items-end">
                         {expired ? (
-                          <Link to={`/public/${res.property.propertyCode}`} className="block w-full rounded-lg border border-border px-4 py-2.5 text-center text-sm font-semibold text-primary-700">Hold expired · Choose a room again</Link>
+                          <Link to={`/public/${res.property.propertyCode}`} className="block w-full rounded-full border border-[#0c2a21]/20 px-5 py-2.5 text-center text-sm font-semibold text-[var(--leaf)]">Hold expired · Choose a room again</Link>
                         ) : res.status === 'Cancelled' ? (
                           <span className="block w-full text-center text-sm font-semibold text-danger-600 bg-danger-50 px-4 py-2.5 rounded-lg border border-danger-200">
                             <XCircle size={14} className="inline mr-1" /> Reservation Cancelled
@@ -411,7 +412,7 @@ export default function PublicReservationsPage() {
                           payingId === res.reservationId ? null : <button
                             onClick={() => startPayment(res)}
                             disabled={statusMutation.isPending || feedback?.status === 'unknown'}
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-md shadow-primary-600/20 disabled:opacity-50"
+                            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--leaf)] disabled:opacity-50 sm:w-auto"
                           >
                             <CreditCard size={18} />
                             {feedback?.status === 'unknown' ? 'Check payment status before retrying' : `Pay Balance (GH₵ ${balanceDue.toFixed(2)})`}
@@ -421,8 +422,8 @@ export default function PublicReservationsPage() {
                             <CheckCircle2 size={14} className="inline mr-1" /> Payment Complete
                           </span>
                         )}
-                        {!released && ['Pending', 'Confirmed'].includes(res.status) && !res.reservationRooms?.some(stay => stay.status !== 'Reserved' || stay.actualCheckIn) && <button type="button" onClick={() => { setCancelReason(''); cancelMutation.reset(); setCancelTarget(res); }} className="min-h-11 w-full rounded-lg border border-danger-200 px-4 py-2 text-sm font-semibold text-danger-700 hover:bg-danger-50 sm:w-auto">Cancel booking</button>}
-                        {['Pending', 'Confirmed', 'Cancelled', 'Expired'].includes(res.status) && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate(res)} className="min-h-11 w-full rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary-700 disabled:opacity-50 sm:w-auto">{statusMutation.isPending && statusMutation.variables?.reservationId === res.reservationId ? 'Checking…' : 'Check payment status'}</button>}
+                        {!released && ['Pending', 'Confirmed'].includes(res.status) && !res.reservationRooms?.some(stay => stay.status !== 'Reserved' || stay.actualCheckIn) && <button type="button" onClick={() => { setCancelReason(''); cancelMutation.reset(); setCancelTarget(res); }} className="min-h-11 w-full rounded-full border border-danger-200 px-5 py-2 text-sm font-semibold text-danger-700 hover:bg-danger-50 sm:w-auto">Cancel booking</button>}
+                        {['Pending', 'Confirmed', 'Cancelled', 'Expired'].includes(res.status) && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate(res)} className="min-h-11 w-full rounded-full border border-[#0c2a21]/20 px-5 py-2 text-sm font-semibold text-[var(--leaf)] hover:bg-[var(--paper)] disabled:opacity-50 sm:w-auto">{statusMutation.isPending && statusMutation.variables?.reservationId === res.reservationId ? 'Checking…' : 'Check payment status'}</button>}
                       </div>
                     </div>
                     {payingId === res.reservationId && !isFullyPaid && !released && (
@@ -451,13 +452,13 @@ export default function PublicReservationsPage() {
         )}
       </div>
       {cancelTarget && <div className="mobile-dialog-overlay fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-        <form role="dialog" aria-modal="true" aria-labelledby="guest-cancel-title" onSubmit={event => { event.preventDefault(); cancelMutation.mutate(); }} className="w-full max-w-lg space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-xl">
-          <div><h2 id="guest-cancel-title" className="text-xl font-bold text-text">Cancel this booking?</h2><p className="mt-2 break-words text-sm text-text-muted">{cancelTarget.property?.propertyName} · {cancelTarget.confirmationCode}</p></div>
+        <form role="dialog" aria-modal="true" aria-labelledby="guest-cancel-title" onSubmit={event => { event.preventDefault(); cancelMutation.mutate(); }} className="w-full max-w-lg space-y-5 rounded-3xl bg-[#fffdf8] p-6 shadow-2xl sm:p-8">
+          <div><h2 id="guest-cancel-title" className="lp-serif text-3xl font-semibold text-[var(--ink)]">Cancel this booking?</h2><p className="mt-2 break-words text-sm text-text-muted">{cancelTarget.property?.propertyName} · {cancelTarget.confirmationCode}</p></div>
           <p className="text-sm text-text">Your room allocation will be released. {Number(cancelTarget.amountPaid) > 0 ? '' : 'No payment has been recorded.'}</p>
           {Number(cancelTarget.amountPaid) > 0 && <p role="alert" className="rounded-lg border border-warning-100 bg-warning-50 p-3 text-sm font-semibold text-warning-700">Online payments are non-refundable. If you cancel, the GHS {Number(cancelTarget.amountPaid).toFixed(2)} you paid will not be returned.</p>}
           {cancelTarget.property?.cancellationPolicy && <div className="rounded-lg border border-border bg-background p-3 text-sm text-text"><p className="mb-1 font-semibold">Hotel cancellation policy</p><p className="whitespace-pre-wrap">{cancelTarget.property.cancellationPolicy}</p></div>}
           <ReasonSelect action="guest-cancel" value={cancelReason} onChange={setCancelReason} disabled={cancelMutation.isPending} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-text" />
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="button" disabled={cancelMutation.isPending} onClick={() => setCancelTarget(null)} className="min-h-11 rounded-lg border border-border px-4 py-2 font-semibold text-text disabled:opacity-50">Keep booking</button><button disabled={cancelMutation.isPending} className="min-h-11 rounded-lg bg-danger-600 px-4 py-2 font-semibold text-white disabled:opacity-50">{cancelMutation.isPending ? 'Cancelling…' : 'Confirm cancellation'}</button></div>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="button" disabled={cancelMutation.isPending} onClick={() => setCancelTarget(null)} className="min-h-11 rounded-full border border-[#0c2a21]/20 px-5 py-2 font-semibold text-[var(--ink)] disabled:opacity-50">Keep booking</button><button disabled={cancelMutation.isPending} className="min-h-11 rounded-full bg-danger-600 px-5 py-2 font-semibold text-white disabled:opacity-50">{cancelMutation.isPending ? 'Cancelling…' : 'Confirm cancellation'}</button></div>
         </form>
       </div>}
     </div>

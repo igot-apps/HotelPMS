@@ -249,7 +249,8 @@ export default function PublicCheckoutPage() {
   // ==========================================
   // CHECKOUT STATE
   // ==========================================
-  const coverPhoto = property?.coverImage ? publicImageSrc(property.coverImage) : null;
+  // The chosen room's own photo when it has one, otherwise the hotel's cover photo.
+  const coverPhoto = selectedRoom?.coverImage || property?.coverImage ? publicImageSrc(selectedRoom?.coverImage || property.coverImage) : null;
   const prettyDate = value => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return '—';
     return new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GH', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });

@@ -383,13 +383,27 @@ const formatStayDate = value => isStayDate(value) ? new Date(`${value}T00:00:00Z
 
 function RoomCard({ room, index, onBook }) {
   const soldOut = room.availableRooms === 0;
-  const photo = typeof room.coverImage === 'string' && room.coverImage ? publicImageSrc(room.coverImage) : null;
+  const photos = [...new Set([room.coverImage, ...(Array.isArray(room.galleryImages) ? room.galleryImages : [])].filter(item => typeof item === 'string' && item))].map(publicImageSrc);
+  const [shown, setShown] = useState(0);
   const amenities = room.amenities || [];
   return (
     <article className="hp-room lp-fade grid overflow-hidden rounded-3xl border border-[#0c2a21]/10 bg-white md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]" style={{ animationDelay: `${index * 110}ms` }}>
       <div className="hp-room-visual relative min-h-[190px] overflow-hidden md:min-h-[280px]">
-        {photo ? (
-          <img src={photo} alt={room.typeName} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        {photos.length > 0 ? (
+          <div className="absolute inset-0">
+            {photos.map((photo, photoIndex) => (
+              <img key={photo} src={photo} alt={photoIndex === shown ? `${room.typeName} — photo ${photoIndex + 1}` : ''} aria-hidden={photoIndex !== shown} loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${photoIndex === shown ? 'opacity-100' : 'opacity-0'}`} />
+            ))}
+            {photos.length > 1 && (
+              <>
+                <button type="button" onClick={() => setShown(value => (value - 1 + photos.length) % photos.length)} aria-label={`Previous ${room.typeName} photo`} className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--ink)] shadow transition hover:bg-white"><ChevronLeft size={18} /></button>
+                <button type="button" onClick={() => setShown(value => (value + 1) % photos.length)} aria-label={`Next ${room.typeName} photo`} className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--ink)] shadow transition hover:bg-white"><ChevronRight size={18} /></button>
+                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5" aria-hidden="true">
+                  {photos.map((photo, photoIndex) => <span key={photo} className={`h-1.5 rounded-full bg-white transition-all ${photoIndex === shown ? 'w-5' : 'w-1.5 opacity-60'}`} />)}
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <div className="hp-pattern absolute inset-0 flex flex-col justify-between p-6 text-white">
             <BedDouble size={30} className="text-[var(--mint)]" />
