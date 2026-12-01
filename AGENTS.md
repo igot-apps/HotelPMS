@@ -14,5 +14,6 @@
 10. **Task completion:** Complete the requested task without unrelated improvements or unnecessary refactoring.
 11. **Git preservation:** Always ensure `AGENTS.md` is tracked by Git and included in commits pushed to GitHub. Never delete, ignore, or modify it without explicit permission. Preserve it across pulls, merges, and project updates.
 12. **Time and usage control:** If a task is taking longer than reasonably expected, stop unnecessary investigation and try a simpler approach. If significant additional work is still required, explain the reason briefly and ask for my permission before continuing. If I approve, continue; otherwise, stop safely and report progress.
+13. **Design consistency:** Before any UI change, read [`docs/handover/DESIGN.md`](docs/handover/DESIGN.md) and follow it. The public site and staff app designs are approved — never restyle screens or introduce a new look unless I ask.
 
 **Core Rule:** Work quickly, make minimal safe changes, verify results, and avoid wasting time or subscription usage.
