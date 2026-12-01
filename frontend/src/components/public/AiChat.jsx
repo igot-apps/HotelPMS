@@ -5,6 +5,35 @@ import { MessageCircle, Send, X } from 'lucide-react';
 import api from '../../lib/axios';
 import { useHotelWebsite } from '../../lib/hotelWebsite';
 
+/** Lock body scroll on mobile when the chatbot is open. Handles iOS position:fixed trick. */
+function useLockBodyScroll(locked) {
+  useEffect(() => {
+    if (!locked) return;
+    const isMobile = window.innerWidth < 768;
+    if (!isMobile) return;
+
+    const scrollY = window.scrollY;
+    const originalOverflow = document.body.style.overflow;
+    const originalPosition = document.body.style.position;
+    const originalTop = document.body.style.top;
+    const originalWidth = document.body.style.width;
+
+    document.body.style.overflow = 'hidden';
+    // iOS: position:fixed + top prevents rubber-band bounce from scrolling the body
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      document.body.style.position = originalPosition;
+      document.body.style.top = originalTop;
+      document.body.style.width = originalWidth;
+      window.scrollTo(0, scrollY);
+    };
+  }, [locked]);
+}
+
 const ReactMarkdown = lazy(() => import('react-markdown'));
 
 export default function AiChat({ kind, propertyCode }) {
@@ -24,6 +53,10 @@ export default function AiChat({ kind, propertyCode }) {
   const [bookings, setBookings] = useState(null);
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
+
+  // Prevent background scroll on mobile while chatbot is open
+  useLockBodyScroll(open);
+
   useEffect(() => {
     let active = true;
     api.get('/ai/status', { params: { propertyCode }, skipErrorToast: true }).then(response => {
