@@ -27,6 +27,7 @@ const PublicAuthPage = lazyPage(() => import('./pages/PublicAuthPage'));
 const PublicReservationsPage = lazyPage(() => import('./pages/PublicReservationsPage'));
 import HotelWebsiteGate from './components/public/HotelWebsiteGate';
 import { AiChatForPage } from './components/public/AiChat';
+import ScrollLockProvider from './components/layout/ScrollLockProvider';
 import { SHOW_DISCOVER } from './lib/platformConfig';
 
 
@@ -62,6 +63,7 @@ function App() {
   return (
     <BrowserRouter>
       <HotelWebsiteGate>
+      <ScrollLockProvider />
       <AiChatForPage />
       {/* Global Toast Container */}
       <Toaster
