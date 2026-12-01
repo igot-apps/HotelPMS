@@ -95,3 +95,16 @@
 }
 
 @media (max-width: 1023px) { .lp-step { opacity: 1; } }
+
+/* For Hotels page: dashboard tiles drop in, the live tile pulses when a booking lands. */
+.lp-tile { opacity: 0; animation: lp-rise .6s cubic-bezier(.2, .7, .2, 1) forwards; transition: box-shadow .4s, transform .4s; }
+.lp-tile.is-bumped { box-shadow: 0 0 0 3px rgba(4, 120, 87, .25); transform: scale(1.03); }
+
+/* Before/after rows: the old headache gets struck through once revealed. */
+.lp-strike { position: absolute; left: 0; top: 55%; height: 2px; width: 100%; background: var(--clay); transform: scaleX(0); transform-origin: left; transition: transform .6s cubic-bezier(.65, 0, .35, 1); }
+.lp-swap.is-in .lp-strike { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-tile { opacity: 1; animation: none; }
+  .lp-strike { transform: scaleX(1); }
+}

@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, BadgeCheck, BedDouble, Check, CircleDollarSig
 import PublicNavbar from '../components/public/PublicNavbar';
 import api from '../lib/axios';
 import './landing.css';
+import useReveal from '../hooks/useReveal';
 
 const fallbackPricing = {
   packages: [
@@ -36,23 +37,6 @@ const steps = [
   { title: 'Add rooms and your MoMo wallet', copy: 'Room types, rates, photos, availability and your hotel’s payment account.' },
   { title: 'Share your link, take bookings', copy: 'Put your booking website on WhatsApp, Instagram or Google and start receiving paid reservations.' },
 ];
-
-function useReveal() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const items = ref.current?.querySelectorAll('.lp-reveal') || [];
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      items.forEach(item => item.classList.add('is-in'));
-      return undefined;
-    }
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) { entry.target.classList.add('is-in'); observer.unobserve(entry.target); }
-    }), { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-    items.forEach(item => observer.observe(item));
-    return () => observer.disconnect();
-  }, []);
-  return ref;
-}
 
 export default function LandingPage() {
   const pricing = useQuery({
