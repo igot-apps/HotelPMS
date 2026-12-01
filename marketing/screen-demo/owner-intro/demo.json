@@ -1,0 +1,44 @@
+{
+  "steps": [
+    {
+      "say": "Keep reservations, rooms and payments organised in one place.",
+      "actions": [
+        {
+          "goto": "/for-hotels"
+        }
+      ]
+    },
+    {
+      "say": "Give guests a booking page to check availability and reserve online, while your team manages daily operations.",
+      "actions": [
+        {
+          "scroll": 620
+        }
+      ]
+    }
+  ],
+  "gap": 0.2,
+  "pronounce": {
+    "Hideout24": "Hideout twenty four",
+    "igotapps.com": "I got apps dot com"
+  },
+  "rate": 1.04,
+  "intro": {
+    "say": "Run a hotel or guest house? Meet Hideout24.",
+    "title": "Hideout24",
+    "subtitle": "Hotel and guest house management"
+  },
+  "captions": true,
+  "brand": {
+    "bg": "#168565",
+    "accent": "#ffffff"
+  },
+  "orientation": "landscape",
+  "outro": {
+    "say": "Want Hideout24 for your hotel or guest house? Contact us at igotapps.com. We will help you get set up.",
+    "title": "igotapps.com",
+    "subtitle": "Contact us to get your hotel set up"
+  },
+  "name": "hideout24-owner-introduction",
+  "voice": "christopher"
+}

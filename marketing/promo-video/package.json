@@ -1,0 +1,21 @@
+{
+  "name": "hideout24-promo-video",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render Hideout24Promo out/hideout24-tiktok.mp4 --codec=h264 --audio-codec=aac",
+    "still": "remotion still Hideout24Promo out/still.png --frame=60",
+    "transcribe": "node scripts/transcribe.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@remotion/install-whisper-cpp": "4.0.547",
+    "@types/react": "19.1.0",
+    "typescript": "5.8.3"
+  }
+}

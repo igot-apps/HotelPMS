@@ -1,0 +1,82 @@
+{
+  "name": "l400-level400-manager-walkthrough",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-manager-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "Now let’s look at the manager view. It brings business performance, staff accountability, and hotel operations together for a quick daily review.",
+      "actions": [
+        {"goto": "https://hotelpms-frontend.onrender.com/dashboard"},
+        {"waitFor": "h1:has-text(\"Good afternoon, Level400\")"},
+        {"click": "button:has-text(\"Manager\")"},
+        {"waitFor": "#mgr-overview"},
+        {"wait": 900}
+      ]
+    },
+    {
+      "say": "Review collections, rooms sold, occupancy, guest balances, and the staff table for the selected period. These figures help you spot changes and follow up quickly.",
+      "actions": [
+        {"waitFor": "#mgr-overview"},
+        {"scroll": 480},
+        {"wait": 900},
+        {"scroll": 360},
+        {"wait": 900}
+      ]
+    },
+    {
+      "say": "For cash reconciliation, compare the expected desk cash with the physical count. Record a count and note only after the cashier’s money has been checked.",
+      "actions": [
+        {"click": "button:has-text(\"Count cash\")"},
+        {"waitFor": "#count-cash-title"},
+        {"wait": 1100},
+        {"click": "button:has-text(\"Done\")"},
+        {"wait": 700}
+      ]
+    },
+    {
+      "say": "In Bookings, managers can review reservation status, room assignment, dates, and payment before following up with the front desk.",
+      "actions": [
+        {"click": "a:has-text(\"Bookings\")"},
+        {"waitFor": "h1:has-text(\"Bookings\")"},
+        {"type": ["input[placeholder=\"Search guest, phone, room, or reference\"]", "RES-12F6671D-63C"]},
+        {"wait": 1600}
+      ]
+    },
+    {
+      "say": "Room Inventory shows each room’s status and housekeeping needs. Managers can monitor cleaning and maintenance so the team knows what must be ready next.",
+      "actions": [
+        {"click": "a:has-text(\"Rooms & Inventory\")"},
+        {"waitFor": "h1:has-text(\"Room Inventory\")"},
+        {"wait": 1200},
+        {"scroll": 500},
+        {"wait": 1000}
+      ]
+    },
+    {
+      "say": "Review team roles and access. Use Reports for revenue trends and Activity Log to trace bookings, payments, and staff actions.",
+      "actions": [
+        {"click": "a:has-text(\"Staff Management\")"},
+        {"waitFor": "h1:has-text(\"Staff Management\")"},
+        {"wait": 1000},
+        {"click": "a:has-text(\"Reports\")"},
+        {"waitFor": "h1:has-text(\"Analytics & Reports\")"},
+        {"wait": 1300},
+        {"scroll": 480},
+        {"wait": 800},
+        {"click": "a:has-text(\"Activity Log\")"},
+        {"waitFor": "h1:has-text(\"Activity log\")"},
+        {"wait": 1200}
+      ]
+    }
+  ]
+}

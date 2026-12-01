@@ -1,0 +1,152 @@
+{
+  "name": "hideout24-complete-hotel-workflow",
+  "baseUrl": "http://localhost:5173",
+  "orientation": "landscape",
+  "voice": "christopher",
+  "rate": 1.05,
+  "captions": true,
+  "pace": 0.72,
+  "gap": 0.25,
+  "maxSpeed": 1.6,
+  "pronounce": {
+    "Hideout24": "Hideout twenty four",
+    "GHS": "Ghana cedis",
+    "MoMo": "mobile money"
+  },
+  "brand": {"bg": "#168565", "accent": "#ffffff"},
+  "intro": {
+    "title": "Set up your hotel and take bookings",
+    "subtitle": "Registration · Rooms · Walk-in · Online payment",
+    "say": "Here is the complete Hideout24 setup, from registering your hotel to taking walk-in and online bookings."
+  },
+  "outro": {
+    "title": "Ready for your hotel?",
+    "subtitle": "Contact us at igotapps.com",
+    "say": "That is the full workflow. Contact us at igotapps dot com and we will help set up your hotel."
+  },
+  "steps": [
+    {
+      "say": "Start by entering the hotel contact details, location, and the public link guests will use.",
+      "actions": [
+        {"goto": "/register-your-hotel"},
+        {"type": ["input[name=\"hotelName\"]", "Igotapps Demo Hotel"]},
+        {"type": ["input[name=\"slug\"]", "igotapps-demo-hotel-1130"]},
+        {"type": ["input[name=\"email\"]", "demo.hotel.1130@igotapps.test"]},
+        {"type": ["input[name=\"phone\"]", "0540883880"]},
+        {"select": ["select[name=\"region\"]", "Greater Accra"]},
+        {"type": ["input[name=\"city\"]", "Accra"]},
+        {"type": ["input[name=\"area\"]", "Osu"]},
+        {"click": "button:has-text(\"Next: Create Owner Account\")"}
+      ]
+    },
+    {
+      "say": "Create the manager account, and Hideout24 signs the owner straight into the new hotel dashboard.",
+      "actions": [
+        {"type": ["input[name=\"ownerName\"]", "Demo Hotel Manager"]},
+        {"type": ["input[name=\"ownerEmail\"]", "demo.owner.1130@igotapps.test"]},
+        {"type": ["input[name=\"password\"]", "123456789"]},
+        {"type": ["#owner-password-confirm", "123456789"]},
+        {"click": "button:has-text(\"Create My Hotel\")"},
+        {"waitUrl": "/dashboard"}
+      ]
+    },
+    {
+      "say": "Now configure what you sell. Add a standard room type with its nightly price and occupancy.",
+      "actions": [
+        {"goto": "/room-management"},
+        {"click": "button:has-text(\"Create room type\")"},
+        {"type": ["input[name=\"typeName\"]", "Standard Room"]},
+        {"type": ["input[name=\"basePrice\"]", "350"]},
+        {"type": ["input[name=\"maxOccupancy\"]", "2"]},
+        {"type": ["textarea[name=\"description\"]", "Comfortable room with everything a guest needs."]},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Create Room Type\")"},
+        {"waitFor": "button:has-text(\"Add a room\")"}
+      ]
+    },
+    {
+      "say": "Add the physical rooms. We will create rooms one-oh-one and one-oh-two so desk and online bookings can run together.",
+      "actions": [
+        {"click": "button:has-text(\"Add a room\")"},
+        {"type": ["input[name=\"roomNumber\"]", "101"]},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Create Room\")"},
+        {"waitFor": "text=101"},
+        {"click": "button:has-text(\"Add New Room\")"},
+        {"type": ["input[name=\"roomNumber\"]", "102"]},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Create Room\")"},
+        {"waitFor": "text=102"}
+      ]
+    },
+    {
+      "say": "For a walk-in, open New Booking, choose the stay dates, then select an available room.",
+      "actions": [
+        {"goto": "/bookings?new=1"},
+        {"eval": "() => { const e=document.querySelectorAll('input[type=date]')[0]; const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-01'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"wait": 400},
+        {"eval": "() => { const e=document.querySelectorAll('input[type=date]')[1]; const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-02'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"wait": 1200},
+        {"click": "button:has-text(\"101\")"},
+        {"click": ".mobile-dialog-overlay >> role=button[name=\"Next\"]"}
+      ]
+    },
+    {
+      "say": "Enter the guest phone number. New guests can be registered without leaving the booking.",
+      "actions": [
+        {"type": ["#reservation-guest-phone", "0241112233"]},
+        {"wait": 1200},
+        {"click": "button:has-text(\"Register new guest\")"},
+        {"type": ["input[placeholder=\"e.g. Kwame Asante\"]", "Kwame Mensah"]},
+        {"click": "button:has-text(\"Save & Select\")"},
+        {"waitFor": "text=Kwame Mensah"},
+        {"click": ".mobile-dialog-overlay >> role=button[name=\"Next\"]"}
+      ]
+    },
+    {
+      "say": "Review the dates, room and price, optionally record a payment, then save the walk-in booking.",
+      "actions": [
+        {"check": "#recordPayment"},
+        {"click": "button:has-text(\"Save booking\")"},
+        {"waitFor": "text=Booking created"},
+        {"wait": 900}
+      ]
+    },
+    {
+      "say": "For an online reservation, open the configured OB Hotel booking page, pick dates, and choose an available room type.",
+      "actions": [
+        {"goto": "/public/ob-hotel"},
+        {"click": "text=Check availability"},
+        {"eval": "() => { const e=document.querySelectorAll('input[type=date]')[0]; const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-15'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"wait": 400},
+        {"eval": "() => { const e=document.querySelectorAll('input[type=date]')[1]; const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-16'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"click": "button:has-text(\"Check Availability\")"},
+        {"waitFor": "button:has-text(\"Book Now\")"},
+        {"hover": "button:has-text(\"Book Now\")"},
+        {"goto": "/public/ob-hotel/book/173?checkIn=2026-12-15&checkOut=2026-12-16"}
+      ]
+    },
+    {
+      "say": "Sign in with the guest account so contact details and reservations stay together.",
+      "actions": [
+        {"click": "button:has-text(\"Sign in / Create account\")"},
+        {"type": ["#guest-email", "aagortey@gmail.com"]},
+        {"click": "button:has-text(\"Continue\")"},
+        {"waitFor": "#guest-password"},
+        {"type": ["#guest-password", "123456789"]},
+        {"click": "button:has-text(\"Sign in\")"},
+        {"waitFor": "text=Booking for:"}
+      ]
+    },
+    {
+      "say": "Continue to secure payment. In test mode no real money moves, so use the sandbox number and code shown on screen.",
+      "actions": [
+        {"click": "button:has-text(\"Continue to secure payment\")"},
+        {"waitFor": "text=Test mode"},
+        {"click": "button:has-text(\"Send payment request\")"},
+        {"waitFor": "input[autocomplete=\"one-time-code\"]"},
+        {"type": ["input[autocomplete=\"one-time-code\"]", "123456"]},
+        {"click": "button:has-text(\"Confirm code\")"},
+        {"waitFor": "text=Approve the prompt on your phone"},
+        {"wait": 1800}
+      ]
+    }
+  ]
+}

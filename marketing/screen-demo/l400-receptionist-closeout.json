@@ -1,0 +1,56 @@
+{
+  "name": "l400-level400-receptionist-payment-and-checkout",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-receptionist-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "The guest is in-house after the two-night extension. The new nights add to the balance, so we record the additional cash payment before the guest leaves.",
+      "actions": [
+        {"goto": "/bookings/8c82aa41-104a-4c88-bc4b-93cf2819c32e"},
+        {"waitFor": "button:has-text(\"Payments\")"},
+        {"click": "button:has-text(\"Payments\")"},
+        {"waitFor": "button:has-text(\"Record Payment\")"},
+        {"click": "button:has-text(\"Record Payment\")"},
+        {"waitFor": "h2:has-text(\"Record Payment\")"},
+        {"type": ["input[name=\"amount\"]", "700.00"]},
+        {"select": ["select[name=\"paymentMethod\"]", "Cash"]},
+        {"type": ["input[name=\"notes\"]", "Training example"]},
+        {"wait": 700},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Save Payment\")"},
+        {"wait": 1500},
+        {"wait": 1200}
+      ]
+    },
+    {
+      "say": "The guest now plans to leave earlier. Choose Shorten to review the hotel's rule; this property preserves the original charges, so staff cannot change the billed departure date here.",
+      "actions": [
+        {"click": "button:has-text(\"Shorten\")"},
+        {"waitFor": "text=early-departure policy keeps the original booking charges"},
+        {"wait": 1800},
+        {"click": ".mobile-dialog-overlay >> button"},
+        {"wait": 700}
+      ]
+    },
+    {
+      "say": "The app still lets the desk record an early departure. Keep the agreed charge, check out the guest, and return the room to the hotel's operations.",
+      "actions": [
+        {"click": "button:has-text(\"Check Out Room\")"},
+        {"waitFor": "#early-checkout-title"},
+        {"wait": 1200},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Check out\")"},
+        {"waitFor": "text=Checked Out"},
+        {"wait": 1400}
+      ]
+    }
+  ]
+}

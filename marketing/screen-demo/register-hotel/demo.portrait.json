@@ -1,0 +1,21 @@
+{
+  "name": "hideout24-register-hotel",
+  "baseUrl": "http://localhost:5173",
+  "orientation": "portrait",
+  "pronounce": {"Hideout24": "Hideout twenty-four", "HideOut24": "Hideout twenty-four"},
+  "brand": {"bg": "#0f172a", "accent": "#10b981"},
+  "intro": {"title": "Register your hotel", "subtitle": "Hideout24 in under a minute", "say": "In this quick tutorial, I'll show you how to get your hotel onto Hideout24."},
+  "outro": {"title": "Hideout24", "subtitle": "Questions? Call 054 088 3880", "say": "That's it. If you have any questions, give us a call. We're happy to help."},
+  "steps": [
+    {"say": "Start on the For Hotels page. This is where hotel owners learn what Hideout24 can do.",
+     "actions": [{"goto": "/for-hotels"}, {"hover": "h1"}, {"wait": 600}]},
+    {"say": "Scroll down to see the essentials: today's arrivals, reservations, rooms, payments and your own booking page.",
+     "actions": [{"scroll": 620}, {"wait": 800}, {"hover": "h3:has-text(\"A public booking page\")"}, {"scroll": 560}, {"wait": 600}]},
+    {"say": "When you're ready, scroll back up and click Register your hotel.",
+     "actions": [{"scroll": "top"}, {"click": "a:has-text(\"Register your hotel\")"}, {"waitUrl": "/register-your-hotel"}]},
+    {"say": "Enter your hotel's name. Your booking link is created for you automatically.",
+     "actions": [{"type": ["input[name=\"hotelName\"]", "Sunset Beach Resort"]}, {"hover": "input[name=\"slug\"]"}]},
+    {"say": "Then add the email and phone number guests should use to reach you.",
+     "actions": [{"type": ["input[name=\"email\"]", "hello@sunsetbeach.test"]}, {"type": ["input[name=\"phone\"]", "054 000 0000"]}, {"wait": 500}]}
+  ]
+}

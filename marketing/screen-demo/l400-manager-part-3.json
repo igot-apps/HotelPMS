@@ -1,0 +1,99 @@
+{
+  "name": "l400-level400-manager-part-3",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {
+    "vw": 1600,
+    "vh": 900,
+    "dpr": 1.2,
+    "W": 1920,
+    "H": 1080
+  },
+  "voice": "christopher",
+  "rate": 1,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-manager-auth.json",
+  "pronounce": {
+    "Hideout24": "Hideout twenty four",
+    "GHS": "Ghana cedis"
+  },
+  "brand": {
+    "bg": "#075b49",
+    "accent": "#ffffff"
+  },
+  "steps": [
+    {
+      "say": "Room Inventory shows each room’s status and housekeeping needs. Managers can monitor cleaning and maintenance so the team knows what must be ready next.",
+      "actions": [
+        {
+          "goto": "https://hotelpms-frontend.onrender.com/dashboard"
+        },
+        {
+          "waitFor": "h1:has-text(\"Good afternoon, Level400\")"
+        },
+        {
+          "click": "button:has-text(\"Manager\")"
+        },
+        {
+          "waitFor": "#mgr-overview"
+        },
+        {
+          "click": "a[href=\"/rooms\"]"
+        },
+        {
+          "waitFor": "h1:has-text(\"Room Inventory\")"
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "scroll": 500
+        },
+        {
+          "wait": 1000
+        }
+      ]
+    },
+    {
+      "say": "Review team roles and access. Use Reports for revenue trends and Activity Log to trace bookings, payments, and staff actions.",
+      "actions": [
+        {
+          "click": "a[href=\"/users\"]"
+        },
+        {
+          "waitFor": "h1:has-text(\"Staff Management\")"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "click": "a[href=\"/reports\"]"
+        },
+        {
+          "waitFor": "h1:has-text(\"Analytics & Reports\")"
+        },
+        {
+          "wait": 1300
+        },
+        {
+          "scroll": 480
+        },
+        {
+          "wait": 800
+        },
+        {
+          "click": "a[href=\"/activity\"]"
+        },
+        {
+          "waitFor": "h1:has-text(\"Activity log\")"
+        },
+        {
+          "wait": 1200
+        }
+      ]
+    }
+  ]
+}

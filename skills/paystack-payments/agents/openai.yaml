@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paystack Payments"
+  short_description: "Implement secure Paystack payment workflows"
+  default_prompt: "Use $paystack-payments to implement Paystack payments securely in this project."

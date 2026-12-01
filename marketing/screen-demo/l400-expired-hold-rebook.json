@@ -1,0 +1,46 @@
+{
+  "name": "l400-level400-expired-hold-rebook",
+  "baseUrl": "https://l400.online",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-guest-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "Sometimes a guest does not finish payment before the room hold expires. The system releases that hold, and no payment is recorded. Let’s choose a room again.",
+      "actions": [
+        {"goto": "https://l400.online/public/reservations"},
+        {"waitFor": "text=Payment hold expired"},
+        {"waitFor": "text=No payment was recorded for this booking"},
+        {"wait": 1000},
+        {"click": "a:has-text(\"Hold expired · Choose a room again\")"},
+        {"waitFor": "h1:has-text(\"Level 400\")"},
+        {"wait": 700}
+      ]
+    },
+    {
+      "say": "The rebooking flow returns to room selection. Review the dates, room, total, and payment terms carefully before continuing to payment.",
+      "actions": [
+        {"click": "summary:has-text(\"Check availability\")"},
+        {"waitFor": "#hotel-check-in"},
+        {"type": ["#hotel-check-in", "2026-12-02"]},
+        {"eval": "() => { const e=document.querySelector('#hotel-check-in'); const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-02'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"type": ["#hotel-check-out", "2026-12-03"]},
+        {"eval": "() => { const e=document.querySelector('#hotel-check-out'); const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(e,'2026-12-03'); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }"},
+        {"wait": 500},
+        {"click": "button:has-text(\"Check Availability\")"},
+        {"wait": 1300},
+        {"click": "article:has-text(\"Executive\") button:has-text(\"Book Now\")"},
+        {"waitFor": "h1:has-text(\"Review & pay\")"},
+        {"wait": 1200}
+      ]
+    }
+  ]
+}

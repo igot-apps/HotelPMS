@@ -1,0 +1,29 @@
+{
+  "name": "l400-level400-guest-profile-confirmation",
+  "baseUrl": "https://l400.online",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-guest-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "Before booking, confirm that the guest account has the right name and contact details. The demo account is signed in, so we update its display name to Isaac Agortey and save.",
+      "actions": [
+        {"goto": "/public/profile"},
+        {"waitFor": "h1:has-text(\"My profile\")"},
+        {"type": ["input:not([type])", "Isaac Agortey"]},
+        {"wait": 800},
+        {"click": "button:has-text(\"Save changes\")"},
+        {"waitFor": "text=Profile updated."},
+        {"wait": 1000}
+      ]
+    }
+  ]
+}

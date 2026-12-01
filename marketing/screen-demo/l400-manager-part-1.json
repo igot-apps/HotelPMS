@@ -1,0 +1,69 @@
+{
+  "name": "l400-level400-manager-part-1",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {
+    "vw": 1600,
+    "vh": 900,
+    "dpr": 1.2,
+    "W": 1920,
+    "H": 1080
+  },
+  "voice": "christopher",
+  "rate": 1,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-manager-auth.json",
+  "pronounce": {
+    "Hideout24": "Hideout twenty four",
+    "GHS": "Ghana cedis"
+  },
+  "brand": {
+    "bg": "#075b49",
+    "accent": "#ffffff"
+  },
+  "steps": [
+    {
+      "say": "Now let’s look at the manager view. It brings business performance, staff accountability, and hotel operations together for a quick daily review.",
+      "actions": [
+        {
+          "goto": "https://hotelpms-frontend.onrender.com/dashboard"
+        },
+        {
+          "waitFor": "h1:has-text(\"Good afternoon, Level400\")"
+        },
+        {
+          "click": "button:has-text(\"Manager\")"
+        },
+        {
+          "waitFor": "#mgr-overview"
+        },
+        {
+          "wait": 900
+        }
+      ]
+    },
+    {
+      "say": "Review collections, rooms sold, occupancy, guest balances, and the staff table for the selected period. These figures help you spot changes and follow up quickly.",
+      "actions": [
+        {
+          "waitFor": "#mgr-overview"
+        },
+        {
+          "scroll": 480
+        },
+        {
+          "wait": 900
+        },
+        {
+          "scroll": 360
+        },
+        {
+          "wait": 900
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "name": "l400-level400-receptionist-section",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {
+    "vw": 1600,
+    "vh": 900,
+    "dpr": 1.2,
+    "W": 1920,
+    "H": 1080
+  },
+  "voice": "christopher",
+  "rate": 1,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-receptionist-auth.json",
+  "pronounce": {
+    "Hideout24": "Hideout twenty four",
+    "GHS": "Ghana cedis",
+    "Level 400": "Level four hundred"
+  },
+  "brand": {
+    "bg": "#075b49",
+    "accent": "#ffffff"
+  },
+  "intro": {
+    "title": "A day at Level 400 Hotel",
+    "subtitle": "Hideout Technologies · Hideout24",
+    "say": "Welcome to Hideout Technologies and Hideout twenty four. If you come on board, here is what daily hotel operations can look like."
+  },
+  "steps": [
+    {
+      "say": "We have configured l four hundred dot online for Level 400 Hotel. Staff use this address to enter the hotel's management system.",
+      "actions": [
+        {
+          "goto": "https://l400.online/staff"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "goto": "/dashboard"
+        },
+        {
+          "waitFor": "h1:has-text(\"Abraham\")"
+        },
+        {
+          "wait": 700
+        }
+      ]
+    },
+    {
+      "say": "We are signed in as Abraham at the front desk. This dashboard brings arrivals, departures, occupied rooms, outstanding balances, and today's activity together.",
+      "actions": [
+        {
+          "scroll": 520
+        },
+        {
+          "wait": 700
+        },
+        {
+          "scroll": "top"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "say": "Let's record our first walk-in guest. We open New Booking, choose the stay dates, and review rooms that are available for those dates.",
+      "actions": [
+        {
+          "click": "a:has-text(\"Bookings\")"
+        },
+        {
+          "waitFor": "h1:has-text(\"Bookings\")"
+        },
+        {
+          "click": "button:has-text(\"New Booking\")"
+        },
+        {
+          "waitFor": "input[name=\"checkInDate\"]"
+        },
+        {
+          "click": "button:has-text(\"+ 1 night\")"
+        },
+        {
+          "click": "button:has-text(\"+ 1 night\")"
+        },
+        {
+          "click": "button:has-text(\"Executive\")"
+        },
+        {
+          "wait": 700
+        },
+        {
+          "click": "button:has-text(\"301\")"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "click": ".mobile-dialog-overlay >> button:has-text(\"Next\")"
+        },
+        {
+          "waitFor": "#reservation-guest-phone"
+        }
+      ]
+    },
+    {
+      "say": "For this training example, we use a fictional guest profile. The booking source records that the guest arrived in person, which helps the team understand where reservations come from.",
+      "actions": [
+        {
+          "type": [
+            "#reservation-guest-phone",
+            "0241112234"
+          ]
+        },
+        {
+          "waitFor": "button:has-text(\"Register new guest\")"
+        },
+        {
+          "click": "button:has-text(\"Register new guest\")"
+        },
+        {
+          "type": [
+            "input[placeholder=\"e.g. Kwame Asante\"]",
+            "Ama Mensah"
+          ]
+        },
+        {
+          "type": [
+            "input[placeholder=\"GHA-001\"]",
+            "DEMO-002"
+          ]
+        },
+        {
+          "type": [
+            "input[placeholder=\"guest@email.com\"]",
+            "ama.mensah@example.test"
+          ]
+        },
+        {
+          "wait": 900
+        },
+        {
+          "click": ".mobile-dialog-overlay >> button:has-text(\"Save & Select\")"
+        },
+        {
+          "waitFor": "text=Ama Mensah"
+        },
+        {
+          "click": ".mobile-dialog-overlay >> button:has-text(\"Next\")"
+        },
+        {
+          "waitFor": "input[name=\"amountPaid\"]"
+        }
+      ]
+    },
+    {
+      "say": "Before saving, we confirm the guest, room, dates, and total. We record the example cash payment of seven hundred Ghana cedis, then save the booking for the front desk to manage.",
+      "actions": [
+        {
+          "type": [
+            "input[name=\"amountPaid\"]",
+            "700.00"
+          ]
+        },
+        {
+          "select": [
+            "select[name=\"paymentMethod\"]",
+            "Cash"
+          ]
+        },
+        {
+          "wait": 900
+        },
+        {
+          "click": ".mobile-dialog-overlay >> button:has-text(\"Save booking\")"
+        },
+        {
+          "waitFor": "text=Booking created!"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "click": ".mobile-dialog-overlay >> button:has-text(\"Close\")"
+        },
+        {
+          "wait": 800
+        }
+      ]
+    }
+  ]
+}

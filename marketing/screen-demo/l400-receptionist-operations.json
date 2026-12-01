@@ -1,0 +1,83 @@
+{
+  "name": "l400-level400-receptionist-stay-operations",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-receptionist-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "The guest has arrived. Open the booking, confirm the booking contact is the person staying in the room, then record the check-in.",
+      "actions": [
+        {"goto": "/bookings/8c82aa41-104a-4c88-bc4b-93cf2819c32e"},
+        {"waitFor": "button:has-text(\"Check in\")"},
+        {"click": "button:has-text(\"Check in\")"},
+        {"waitFor": "#room-occupant-title"},
+        {"click": "label:has-text(\"Booking guest is staying in this room\")"},
+        {"wait": 800},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Check in room\")"},
+        {"waitFor": "button:has-text(\"Extend\")"},
+        {"wait": 900}
+      ]
+    },
+    {
+      "say": "Now, let's assume our guest would like to extend their stay by another two nights. Choose the extra nights and confirm the new departure date.",
+      "actions": [
+        {"click": "button:has-text(\"Extend\")"},
+        {"waitFor": "#extend-title"},
+        {"click": "button:has-text(\"+2 nights\")"},
+        {"wait": 900},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Extend stay\")"},
+        {"waitFor": "#confirm-dialog-title"},
+        {"wait": 500},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Confirm\")"},
+        {"waitFor": "text=Stay Extended"},
+        {"wait": 1000}
+      ]
+    },
+    {
+      "say": "The extension adds two nights at the agreed rate. We open Payments, review the updated balance, and record the additional cash received at the desk.",
+      "actions": [
+        {"click": "button:has-text(\"Payments\")"},
+        {"waitFor": "button:has-text(\"Record Payment\")"},
+        {"click": "button:has-text(\"Record Payment\")"},
+        {"waitFor": "#take-payment-title"},
+        {"type": ["input[name=\"amount\"]", "700.00"]},
+        {"select": ["select[name=\"paymentMethod\"]", "Cash"]},
+        {"type": ["input[name=\"notes\"]", "Training example"]},
+        {"wait": 600},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Save payment\")"},
+        {"waitFor": "text=Payment of GHS 700.00 recorded."},
+        {"wait": 1200}
+      ]
+    },
+    {
+      "say": "Let's assume the guest now plans to leave earlier. The hotel's current early-departure policy keeps the original charges, so the system explains that a shortened charge is unavailable.",
+      "actions": [
+        {"click": "button:has-text(\"Shorten\")"},
+        {"waitFor": "text=early-departure policy keeps the original booking charges"},
+        {"wait": 1800},
+        {"click": ".mobile-dialog-overlay button[aria-label=\"Close\"]"},
+        {"wait": 700}
+      ]
+    },
+    {
+      "say": "When the guest is ready to leave, open Check Out Room. Keep the original agreed charges, confirm checkout, and the room returns to operations for the next guest.",
+      "actions": [
+        {"click": "button:has-text(\"Check Out Room\")"},
+        {"waitFor": "#early-checkout-title"},
+        {"wait": 1200},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Check out\")"},
+        {"waitFor": "text=Checked Out"},
+        {"wait": 1200}
+      ]
+    }
+  ]
+}

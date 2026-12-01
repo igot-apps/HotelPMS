@@ -2,6 +2,8 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "backend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "backend", "run", "dev"], "port": 3000 },
-    { "name": "frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev"], "port": 5173 }
+    { "name": "frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev"], "port": 5173 },
+    { "name": "hideout-sim-frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/Legend/AppData/Local/Temp/claude/234c5b3436389dfc/bf9ca7dc-3835-49d3-abeb-c497064a1d31/scratchpad/sim/app/frontend", "run", "dev", "--", "--port", "5180", "--strictPort"], "port": 5180 },
+    { "name": "promo-studio", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/Legend/Desktop/HotelPMS/marketing/promo-video", "run", "studio", "--", "--port", "3123", "--no-open"], "port": 3123 }
   ]
 }

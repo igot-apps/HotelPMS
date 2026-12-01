@@ -1,0 +1,44 @@
+{
+  "name": "l400-level400-receptionist-shortening-and-checkout",
+  "baseUrl": "https://hotelpms-frontend.onrender.com",
+  "orientation": "landscape",
+  "size": {"vw": 1600, "vh": 900, "dpr": 1.2, "W": 1920, "H": 1080},
+  "voice": "christopher",
+  "rate": 1.0,
+  "captions": true,
+  "pace": 0.88,
+  "gap": 0.45,
+  "maxSpeed": 1.35,
+  "storageState": "l400-receptionist-auth.json",
+  "pronounce": {"Hideout24": "Hideout twenty four", "GHS": "Ghana cedis"},
+  "brand": {"bg": "#075b49", "accent": "#ffffff"},
+  "steps": [
+    {
+      "say": "The payment history now shows the extended stay is paid in full. We close the payment panel and review the early-departure option for this guest.",
+      "actions": [
+        {"goto": "/bookings/8c82aa41-104a-4c88-bc4b-93cf2819c32e"},
+        {"click": "button:has-text(\"Payments\")"},
+        {"waitFor": "text=1400.00 GHS"},
+        {"wait": 1000},
+        {"click": "[data-action-dialog] button[aria-label=\"Close\"]"},
+        {"wait": 700},
+        {"click": "button:has-text(\"Shorten\")"},
+        {"waitFor": "text=Your hotel's early-departure policy keeps the original booking charges."},
+        {"wait": 1800}
+      ]
+    },
+    {
+      "say": "Shortening is disabled by Level 400's current policy, which keeps the full agreed charges. The guest can still check out early, and the desk records the departure without changing that policy.",
+      "actions": [
+        {"click": ".mobile-dialog-overlay > section button"},
+        {"wait": 600},
+        {"click": "button:has-text(\"Check out\")"},
+        {"waitFor": "#early-checkout-title"},
+        {"wait": 1400},
+        {"click": ".mobile-dialog-overlay >> button:has-text(\"Check out\")"},
+        {"waitFor": "text=Checked Out"},
+        {"wait": 1400}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "https://l400.online",
+      "localStorage": [
+        {
+          "name": "hotel-pms-auth",
+          "value": "{\"state\":{\"user\":null,\"accessToken\":null,\"refreshToken\":null,\"isAuthenticated\":false,\"permissions\":[]},\"version\":0}"
+        },
+        {
+          "name": "guestToken",
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXBlIjoiaG90ZWxfZ3Vlc3QiLCJwbGF0Zm9ybUd1ZXN0SWQiOjEsInByb3BlcnR5SWQiOjQsImVtYWlsIjoiYWFnb3J0ZXlAZ21haWwuY29tIiwic2Vzc2lvblZlcnNpb24iOjEsImlhdCI6MTc5NjA0MjE3MSwiZXhwIjoxNzk2NjQ2OTcxfQ.v4Bi0tPw36IFXX9FkmAeYPrqNYSvGXSGRWTmShaVOzI"
+        },
+        {
+          "name": "guestInfo",
+          "value": "{\"guestId\":1,\"fullName\":\"Isaac Agortey\",\"phone\":\"0540883880\",\"email\":\"aagortey@gmail.com\"}"
+        }
+      ]
+    }
+  ]
+}
