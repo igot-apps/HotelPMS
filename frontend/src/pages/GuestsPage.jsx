@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getGuests, createGuest, updateGuest, deleteGuest } from '../api/guests';
 import GuestModal from '../components/guests/GuestModal';
 import { Search, Plus, Edit2, Trash2, Users, AlertCircle, ChevronLeft, ChevronRight, Building2, Globe2 } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 
 const phoneKey = (phone) => (phone || '').replace(/\D/g, '').slice(-9);
 
@@ -83,7 +84,7 @@ export default function GuestsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight">Guest Directory</h1>
+          <h1 className="page-title">Guest Directory</h1>
           <p className="text-text-muted text-sm mt-1">Hotel profiles and guests with online reservations at your property.</p>
         </div>
         <button onClick={openAddModal} className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-text-inverted text-sm font-semibold rounded-lg hover:bg-primary-700 transition shadow-sm">
@@ -114,10 +115,7 @@ export default function GuestsPage() {
             <AlertCircle size={24} /> <p className="font-semibold">Failed to load guests</p>
           </div>
         ) : guests.length === 0 ? (
-          <div className="p-12 text-center text-text-muted flex flex-col items-center gap-2">
-            <Users size={24} /> <p className="font-semibold">No guests found</p>
-            <p className="text-xs">Try adjusting your search or add a new guest.</p>
-          </div>
+          <EmptyState icon={Users} title="No guests found">Try adjusting your search or add a new guest. Guests from bookings appear here automatically.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <ResponsiveTable className="w-full text-left">

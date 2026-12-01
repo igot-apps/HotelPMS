@@ -61,7 +61,7 @@ export default function PlatformAccountLinkPage({ mode }) {
     <main className="flex min-h-screen items-center justify-center bg-secondary-900 px-4 py-8 text-text">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-5 shadow-2xl sm:p-8">
         <Link to="/superadmin" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-primary-700"><BrandMark className="h-8 w-8" /> Platform administration</Link>
-        <h1 className="text-2xl font-bold">{copy.title}</h1>
+        <h1 className="page-title">{copy.title}</h1>
         {done ? (
           <div className="mt-5 space-y-4">
             <p role="status" className="text-sm leading-6 text-text-muted">{copy.done}</p>

@@ -28,7 +28,7 @@ export default function UserMenu() {
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu"
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-sm font-bold text-text-inverted hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-sm font-semibold text-text-inverted hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
         {user?.fullName?.charAt(0).toUpperCase() || 'U'}
       </button>
       {open && (

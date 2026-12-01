@@ -11,6 +11,7 @@ import OnlineRoomPermission from '../components/users/OnlineRoomPermission';
 import RequirePermission from '../components/RequirePermission';
 import toast from 'react-hot-toast';
 import { Shield, Plus, Edit2, Trash2, Search, Building2, Sparkles } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 
 import AllowanceHint from '../components/billing/AllowanceHint';
 export default function UsersPage() {
@@ -91,7 +92,7 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight flex items-center gap-2">
+          <h1 className="page-title flex items-center gap-2">
             <Shield size={24} className="text-primary-500" /> Staff Management
           </h1>
           <p className="text-text-muted text-sm mt-1">Manage system users, roles, and property assignments.</p>
@@ -147,7 +148,7 @@ export default function UsersPage() {
               {isLoading ? (
                 <SkeletonTableRows colSpan="5" rows={4} label="Loading staff…" />
               ) : filteredUsers.length === 0 ? (
-                <tr><td colSpan="5" className="p-12 text-center text-text-muted">No staff members found.</td></tr>
+                <tr><td colSpan="5" className="p-0"><EmptyState icon={Shield} title="No staff members found">Add your front desk, housekeeping and managers so each person signs in with their own account.</EmptyState></td></tr>
               ) : (
                 filteredUsers.map((user) => (
                   <tr key={user.userId} className="border-b border-border last:border-0 hover:bg-secondary-50/50 transition">

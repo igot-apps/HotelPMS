@@ -41,6 +41,7 @@ import {
   ChevronLeft, ChevronRight, Eye, X,
   Loader2, Undo2, SlidersHorizontal
 } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 import toast from 'react-hot-toast';
 
 // ─────────────────────────────────────────────────────────────
@@ -459,7 +460,7 @@ export default function ReservationsPage() {
       <BookingPaymentNotice reservation={paymentRecoveryReservation} onDismiss={() => setPaymentRecoveryReservation(null)} />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-text tracking-tight">Bookings</h1>
+          <h1 className="page-title">Bookings</h1>
           <p className="text-text-muted text-sm mt-1">Total matching: <span className="font-bold text-text">{pagination.total}</span></p>
         </div>
         <button onClick={() => setIsModalOpen(true)} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-primary-600 text-text-inverted text-sm font-semibold rounded-lg hover:bg-primary-700 transition shadow-sm">
@@ -546,11 +547,9 @@ export default function ReservationsPage() {
             <button onClick={() => refetch()} className="mt-4 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-semibold">Try again</button>
           </div>
         ) : reservations.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-center text-text-muted">
-            <CalendarDays size={28} className="mx-auto mb-2" />
-            <p className="font-semibold text-text">No bookings found</p>
-            {hasActiveFilters ? <button onClick={clearFilters} className="mt-2 text-sm font-semibold text-primary-600">Clear filters and try again</button> : <p className="mt-1 text-sm">New bookings will show up here</p>}
-          </div>
+          <EmptyState icon={CalendarDays} title="No bookings found" className="card" action={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null}>
+            {!hasActiveFilters && 'New bookings will show up here.'}
+          </EmptyState>
         ) : reservations.map((res) => {
           const id = res.reservationId;
           const isExpanded = expandedId === id;
@@ -662,18 +661,10 @@ export default function ReservationsPage() {
                 </tr>
               ) : reservations.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="p-12 text-center text-text-muted">
-                    <div className="flex flex-col items-center gap-2">
-                      <CalendarDays size={24} />
-                      <p className="font-semibold">No bookings found</p>
-                      {hasActiveFilters ? (
-                        <button onClick={clearFilters} className="text-xs font-semibold text-primary-600 hover:underline">
-                          Clear filters and try again
-                        </button>
-                      ) : (
-                        <p className="text-xs">New bookings will show up here</p>
-                      )}
-                    </div>
+                  <td colSpan="7" className="p-0">
+                    <EmptyState icon={CalendarDays} title="No bookings found" action={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null}>
+                      {!hasActiveFilters && 'New bookings will show up here.'}
+                    </EmptyState>
                   </td>
                 </tr>
               ) : (

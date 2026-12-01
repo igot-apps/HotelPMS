@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, BedDouble, CalendarClock, CheckCircle2, Crown, Gift, Lightbulb, Loader2, Minus, Plus, ShieldCheck, Users } from 'lucide-react';
+import { SkeletonCards, SkeletonLines } from '../components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -116,7 +117,7 @@ export default function BillingPage() {
   const q = quote.isError ? null : quote.data;
 
   if (status.isLoading) {
-    return <div className="flex h-64 items-center justify-center"><Loader2 className="animate-spin text-primary-500" size={32} /></div>;
+    return <SkeletonCards count={3} className="grid gap-4 md:grid-cols-3" cardClassName="h-56" label="Loading plans…" />;
   }
   if (status.isError || !data) {
     return <div className="mx-auto max-w-xl rounded-xl border border-danger-200 bg-danger-50 p-6 text-danger-700">{status.error?.response?.data?.message || 'Could not load billing details.'}</div>;
@@ -152,7 +153,7 @@ export default function BillingPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text sm:text-3xl">Billing & Plan</h1>
+        <h1 className="page-title">Billing & Plan</h1>
         <p className="mt-1 text-text-muted">Every plan includes all HideOut24 features. Plans differ only in rooms and staff accounts.</p>
       </div>
 
@@ -263,7 +264,7 @@ export default function BillingPage() {
           {quoteError ? (
             <p className="flex items-start gap-2 rounded-lg bg-warning-50 p-3 text-sm text-warning-800"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {quoteError}</p>
           ) : !q ? (
-            <div className="flex h-24 items-center justify-center"><Loader2 className="animate-spin text-primary-500" /></div>
+            <SkeletonLines lines={3} className="space-y-2 py-4" label="Loading…" />
           ) : (
             <div className={`space-y-3 text-sm ${quote.isFetching ? 'opacity-60' : ''}`}>
               <div>

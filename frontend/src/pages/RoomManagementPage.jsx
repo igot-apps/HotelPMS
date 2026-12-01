@@ -17,6 +17,7 @@ import AllowanceHint from '../components/billing/AllowanceHint';
 import {
   BedDouble, Layers, Plus, Edit2, Trash2, Loader2, Sparkles, AlertCircle, X, Tag, CheckCircle2, ArrowRight
 } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 
 export default function RoomManagementPage() {
   const user = useAuthStore((state) => state.user);
@@ -128,7 +129,7 @@ export default function RoomManagementPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-text tracking-tight">Room Management</h1>
+        <h1 className="page-title">Room Management</h1>
         <p className="text-text-muted text-sm mt-1">Set up your room types (with nightly prices), then add each room in the hotel.</p>
         <div className="mt-1"><AllowanceHint kind="rooms" /></div>
       </div>
@@ -215,7 +216,7 @@ export default function RoomManagementPage() {
 
       {roomTypeToDelete && (
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="presentation">
-          <form onSubmit={confirmDeleteType} role="dialog" aria-modal="true" aria-labelledby="delete-room-type-title" className="bg-surface w-full max-w-lg rounded-2xl shadow-xl border border-border overflow-hidden">
+          <form onSubmit={confirmDeleteType} role="dialog" aria-modal="true" aria-labelledby="delete-room-type-title" className="bg-surface w-full max-w-lg rounded-xl shadow-xl border border-border overflow-hidden">
             <div className="p-6 border-b border-border flex items-start gap-4">
               <div className="p-3 rounded-full bg-danger-50 text-danger-600"><AlertCircle size={22} /></div>
               <div className="flex-1">
@@ -308,8 +309,8 @@ function RoomsTab({ rooms, isLoading, onAdd, onEdit, onDelete, onStatusChange, r
               <SkeletonTableRows colSpan="5" label="Loading rooms…" />
             ) : rooms.length === 0 ? (
               <tr> 
-                <td colSpan="5" className="p-12 text-center text-text-muted">
-                  {hasRoomTypes ? 'No rooms yet. Click "Add New Room" and enter each room number (e.g. 101), choosing its room type.' : 'Rooms need a room type first. Create one in "1. Room types & prices".'}
+                <td colSpan="5" className="p-0">
+                  <EmptyState icon={BedDouble} title={hasRoomTypes ? 'No rooms yet' : 'Add a room type first'}>{hasRoomTypes ? 'Click "Add New Room" and enter each room number (e.g. 101), choosing its room type.' : 'Rooms need a room type first. Create one in "1. Room types & prices".'}</EmptyState>
                 </td> 
               </tr>
             ) : (
@@ -462,7 +463,7 @@ function RoomModal({ room, roomTypes, propertyId, onClose, onSave, isLoading }) 
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-surface w-full max-w-lg rounded-2xl shadow-xl border border-border overflow-hidden">
+      <div className="bg-surface w-full max-w-lg rounded-xl shadow-xl border border-border overflow-hidden">
         <div className="p-6 border-b border-border flex justify-between items-center">
           <h2 className="text-xl font-bold text-text">{room ? 'Edit Room' : 'Add New Room'}</h2>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-secondary-100 text-text-muted"> <X size={20} /> </button>

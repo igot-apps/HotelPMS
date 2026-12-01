@@ -38,7 +38,7 @@ export default function UserModal({ isOpen, onClose, onSubmit, isLoading, editin
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-surface w-full max-w-lg rounded-2xl shadow-xl border border-border overflow-hidden">
+      <div className="bg-surface w-full max-w-lg rounded-xl shadow-xl border border-border overflow-hidden">
         <div className="p-6 border-b border-border flex justify-between items-center">
           <h2 className="text-xl font-bold text-text">{editingUser ? 'Edit Staff Member' : 'Invite staff member'}</h2>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-secondary-100 text-text-muted"><X size={20} /></button>

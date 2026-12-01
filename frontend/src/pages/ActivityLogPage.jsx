@@ -45,7 +45,7 @@ export default function ActivityLogPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-text"><History size={22} className="text-primary-600" /> Activity log</h1>
+        <h1 className="page-title flex items-center gap-2"><History size={22} className="text-primary-600" /> Activity log</h1>
         <p className="mt-1 text-sm text-text-muted">Everything staff did in this hotel, newest first: bookings, check-ins and checkouts, payments, refunds, corrections and settings.</p>
       </div>
 

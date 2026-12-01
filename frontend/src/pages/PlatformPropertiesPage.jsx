@@ -134,7 +134,7 @@ export default function PlatformPropertiesPage() {
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-primary-100 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
             <ShieldCheck size={14} /> Platform administration
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">All properties</h1>
+          <h1 className="page-title">All properties</h1>
           <p className="mt-1 text-sm text-text-muted">Manage properties across the HideOut24 platform.</p>
         </div>
         <div className="flex flex-wrap gap-2">

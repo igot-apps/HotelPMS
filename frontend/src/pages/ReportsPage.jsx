@@ -73,7 +73,7 @@ const currentPropertyName = user?.propertyName || 'All Properties';
       {/* Header & Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight flex items-center gap-2 flex-wrap">
+          <h1 className="page-title flex items-center gap-2 flex-wrap">
             Analytics & Reports
             {/* 🚨 SHOW PROPERTY NAME IF SPECIFIC */}
             {isPropertySpecific && (

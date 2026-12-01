@@ -73,7 +73,7 @@ export default function AmenityManagementModal({ isOpen, onClose }) {
   const suggestions = amenitySuggestions(amenities);
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4">
-      <section ref={panel} role="dialog" aria-modal="true" aria-labelledby="amenity-title" className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
+      <section ref={panel} role="dialog" aria-modal="true" aria-labelledby="amenity-title" className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
         <header className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
           <div><h2 id="amenity-title" className="flex items-center gap-2 text-xl font-bold text-text"><Tag size={21} className="shrink-0 text-primary-600" /> Amenity library</h2><p className="mt-1 text-sm text-text-muted">Create reusable room amenities, then assign them in Room Types & Rates.</p></div>
           <button ref={closeButton} type="button" disabled={busy} onClick={dismiss} className={`${buttonClass} shrink-0`} aria-label="Close amenity library"><X size={20} /></button>

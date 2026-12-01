@@ -117,7 +117,7 @@ export default function Sidebar({ isOpen, onClose }) {
           aria-label="Hotel PMS dashboard"
           className="group rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <h1 className="flex items-center gap-2 text-xl font-bold text-white transition-colors group-hover:text-primary-100"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><BrandMark className="h-8 w-8" /></span>Hotel PMS</h1>
+          <h1 className="flex items-center gap-2 font-display text-xl font-semibold text-white transition-colors group-hover:text-primary-100"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><BrandMark className="h-8 w-8" /></span>Hotel PMS</h1>
           <p className="text-xs text-primary-200 mt-1">Management System</p>
         </NavLink>
         <button aria-label="Close navigation" onClick={onClose} className="p-2 rounded-lg hover:bg-white/10 text-primary-100 transition md:hidden">

@@ -24,7 +24,7 @@ export default function DeleteBranchDialog({ property, deleting, error, onCancel
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleting) onCancel(); }}>
-      <section role="alertdialog" aria-modal="true" aria-labelledby="delete-branch-title" aria-describedby="delete-branch-body" className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-border bg-surface shadow-xl">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="delete-branch-title" aria-describedby="delete-branch-body" className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl sm:rounded-xl border border-border bg-surface shadow-xl">
         <header className="flex items-start justify-between gap-3 px-4 pt-4">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-50 text-danger-600"><AlertTriangle size={20} /></span>

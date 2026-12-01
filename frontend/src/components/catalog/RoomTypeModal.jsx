@@ -135,7 +135,7 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto py-10">
       
       {/* 🌟 FIX: Removed overflow-hidden and max-h so the dropdown can escape the box */}
-      <div className="bg-surface w-full max-w-lg rounded-2xl shadow-xl border border-border">
+      <div className="bg-surface w-full max-w-lg rounded-xl shadow-xl border border-border">
         
         <div className="p-6 border-b border-border flex justify-between items-center">
           <h2 className="text-xl font-bold text-text">

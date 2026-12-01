@@ -375,7 +375,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   if (createdReservation) {
     return (
       <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div className="bg-surface w-full max-w-md rounded-2xl shadow-xl border border-border overflow-hidden">
+        <div className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border overflow-hidden">
           <div className="p-8 text-center">
             <div className="w-16 h-16 bg-success-50 rounded-full flex items-center justify-center mx-auto mb-4">
               <Check size={32} className="text-success-600" />
@@ -421,7 +421,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-surface w-full max-w-4xl rounded-2xl shadow-xl border border-border overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-surface w-full max-w-4xl rounded-xl shadow-xl border border-border overflow-hidden max-h-[90vh] flex flex-col">
         <div className="p-6 border-b border-border">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold text-text">New booking</h2>
@@ -601,7 +601,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                               type="button"
                               onClick={confirmPhoneGuest}
                               disabled={isResolvingPhoneGuest}
-                              className="rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-text-inverted hover:bg-primary-700 disabled:opacity-50"
+                              className="rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-text-inverted hover:bg-primary-700 disabled:opacity-50"
                             >
                               Reactivate
                             </button>
@@ -630,7 +630,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                         type="button"
                         onClick={confirmPhoneGuest}
                         disabled={isResolvingPhoneGuest || !matchedGuestName.trim()}
-                        className="rounded-md bg-primary-600 px-2.5 py-2 text-xs font-semibold text-text-inverted hover:bg-primary-700 disabled:opacity-50"
+                        className="rounded-lg bg-primary-600 px-2.5 py-2 text-xs font-semibold text-text-inverted hover:bg-primary-700 disabled:opacity-50"
                       >
                         {isResolvingPhoneGuest && <Loader2 size={14} className="animate-spin" />}
                         {phoneLookupResult.isActive === false ? 'Save & reactivate' : 'Save'}
@@ -810,7 +810,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       {/* Nested Quick Add Guest Modal */}
       {isAddGuestOpen && (
         <div className="mobile-dialog-overlay fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-surface w-full max-w-md rounded-2xl shadow-2xl border border-border overflow-hidden">
+          <div className="bg-surface w-full max-w-md rounded-xl shadow-2xl border border-border overflow-hidden">
             <div className="p-5 border-b border-border flex justify-between items-center bg-primary-50/30">
               <h3 className="text-lg font-bold text-text flex items-center gap-2">
                 <UserPlus size={20} className="text-primary-600" /> Register new guest

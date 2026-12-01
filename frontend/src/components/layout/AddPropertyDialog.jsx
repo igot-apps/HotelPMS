@@ -60,7 +60,7 @@ export default function AddPropertyDialog({ onClose, onAdded }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-      <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="add-property-title" className="outline-none flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-border bg-surface shadow-xl">
+      <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="add-property-title" className="outline-none flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:rounded-xl border border-border bg-surface shadow-xl">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <h2 id="add-property-title" className="text-lg font-bold text-text">Add a property</h2>

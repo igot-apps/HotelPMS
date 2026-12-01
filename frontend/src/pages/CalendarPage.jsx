@@ -73,7 +73,7 @@ export default function CalendarPage() {
       {/* Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight flex items-center gap-2"><CalendarDays size={24} /> Calendar View</h1>
+          <h1 className="page-title flex items-center gap-2"><CalendarDays size={24} /> Calendar View</h1>
           <p className="text-text-muted text-sm mt-1">Visual overview of bookings for the month.</p>
         </div>
         <div className="flex items-center gap-2 bg-surface p-1 rounded-xl border border-border shadow-sm">

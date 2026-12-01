@@ -87,7 +87,7 @@ export default function PropertiesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight">Property settings</h1>
+          <h1 className="page-title">Property settings</h1>
           <p className="text-text-muted text-sm mt-1">Manage the details and settings for your property.</p>
         </div>
         {user?.canAddProperty && (

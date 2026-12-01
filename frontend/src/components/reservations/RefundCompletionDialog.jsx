@@ -28,7 +28,7 @@ export default function RefundCompletionDialog({ request, onClose, onCompleted, 
       ref={dialogRef}
       aria-labelledby="refund-completion-title"
       onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-text shadow-2xl backdrop:bg-slate-950/60 sm:p-6"
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-text shadow-2xl backdrop:bg-secondary-950/60 sm:p-6"
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>

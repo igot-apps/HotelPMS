@@ -174,7 +174,7 @@ export default function AvailabilityPage() {
       
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-text tracking-tight flex items-center gap-2">
+        <h1 className="page-title flex items-center gap-2">
           <Search size={24} className="text-primary-500" /> Check Availability
         </h1>
         <p className="text-text-muted text-sm mt-1">

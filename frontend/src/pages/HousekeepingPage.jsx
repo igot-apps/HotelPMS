@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import useManualRefresh from '../hooks/useManualRefresh';
 import { Sparkles, CheckCircle2, Wrench, BedDouble, RefreshCw, LogOut, LogIn, CalendarDays, Info, AlertTriangle, Timer } from 'lucide-react';
+import { SkeletonCards } from '../components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import { getHousekeepingOverview, setCleaningStatus, startCleaning, releaseCleaning, reportRoomIssue } from '../api/housekeeping';
 import { useAuthStore } from '../store/authStore';
@@ -207,13 +208,13 @@ export default function HousekeepingPage() {
 
   return <div className="mx-auto max-w-6xl space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-2xl font-bold text-text sm:text-3xl">{view === 'schedule' ? 'Housekeeping schedule' : 'Housekeeping'}</h1><p className="mt-1 text-sm text-text-muted">{data?.date ? longDate(data.date) : `Room readiness for ${user?.propertyName || 'your property'}`}</p></div>
+      <div><h1 className="page-title">{view === 'schedule' ? 'Housekeeping schedule' : 'Housekeeping'}</h1><p className="mt-1 text-sm text-text-muted">{data?.date ? longDate(data.date) : `Room readiness for ${user?.propertyName || 'your property'}`}</p></div>
       <button type="button" onClick={refresh} disabled={!user?.housekeepingEnabled || refreshing} aria-busy={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text disabled:opacity-50"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>
     </div>
     {!user?.housekeepingEnabled ? <div className={`${card} p-6`}><h2 className="font-semibold text-text">Housekeeping is off</h2><p className="mt-2 text-sm text-text-muted">A manager can turn it on in Staff Management. Reception can still update room readiness in Rooms & Inventory.</p></div> : <>
       <div className="hidden grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 md:grid md:max-w-xs" role="group" aria-label="Housekeeping view">{[['rooms', 'Rooms'], ['schedule', 'Schedule']].map(([id, label]) => <button type="button" key={id} onClick={() => setView(id)} aria-pressed={view === id} className={`min-h-10 rounded-lg text-sm font-semibold ${view === id ? 'bg-primary-600 text-white' : 'text-text'}`}>{label}</button>)}</div>
       {error ? <div role="alert" className="rounded-xl border border-danger-200 bg-danger-50 p-5 text-sm text-danger-700">Could not load housekeeping. Please refresh.</div>
-        : isPending ? <div className={`${card} p-8 text-center text-text-muted`}>Loading rooms…</div>
+        : isPending ? <SkeletonCards count={6} cardClassName="h-36" label="Loading rooms…" />
           : view === 'schedule' ? <ScheduleView data={data} range={range} setRange={next => setView('schedule', next)} />
             : <RoomsView data={data} tab={tab} setTab={setTab} onMark={onMark} onWork={(room, action) => work.mutate({ roomId: room.roomId, action })} onReport={setReportRoom} pendingRoomId={pendingRoomId} setView={setView} userId={user?.userId} />}
     </>}

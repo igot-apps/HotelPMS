@@ -85,7 +85,7 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
   const title = checkin ? `Check in rooms · ${code}` : `Check out rooms · ${code}`;
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="bulk-rooms-title">
-      <form onSubmit={submit} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
+      <form onSubmit={submit} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 id="bulk-rooms-title" className="flex items-center gap-2 text-lg font-bold text-text">{checkin ? <LogIn size={20} className="text-success-600" /> : <LogOut size={20} className="text-primary-600" />} {title}</h2>

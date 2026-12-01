@@ -1,10 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,500..800&display=swap');
 @tailwind base;
 @tailwind components;
+
+/* Shared staff-app building blocks: one look for titles, buttons and cards on every screen. */
+@layer components {
+  .page-title { @apply font-display text-2xl font-semibold tracking-tight text-text sm:text-3xl; font-optical-sizing: auto; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-primary-600 text-white hover:bg-primary-700; }
+  .btn-secondary { @apply btn border border-border bg-surface text-text hover:bg-secondary-50; }
+  .btn-danger { @apply btn bg-danger-600 text-white hover:bg-danger-700; }
+  .card { @apply rounded-xl border border-border bg-surface; }
+}
 @tailwind utilities;
 
 /* Custom global styles */
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-background text-text antialiased;
 }
 
 /* Feel like a native app: no grey tap flash, no double-tap zoom delay, no font inflation. */

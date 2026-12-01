@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import RoomCard from '../components/rooms/RoomCard';
 import RoomIssuesPanel from '../components/rooms/RoomIssuesPanel';
 import { BedDouble, AlertCircle, CheckCircle2, Wrench, Sparkles, LayoutGrid, Search, Settings } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 import { Link } from 'react-router-dom';
 import RequirePermission from '../components/RequirePermission';
 import { updateGuestPresence } from '../api/reservations';
@@ -129,7 +130,7 @@ export default function RoomsPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-text tracking-tight">Room Inventory</h1>
+          <h1 className="page-title">Room Inventory</h1>
           <p className="text-text-muted mt-1">Manage room status, housekeeping, and availability in real-time.</p>
         </div>
         <RequirePermission permission="CanCreateRoom">
@@ -191,11 +192,7 @@ export default function RoomsPage() {
           </div>
         </div>
       ) : filteredRooms.length === 0 ? (
-        <div className="bg-surface border border-border rounded-2xl p-16 text-center">
-          <BedDouble className="mx-auto text-text-muted mb-4" size={48} />
-          <h3 className="text-lg font-bold text-text">No rooms found</h3>
-          <p className="text-text-muted mt-1">{searchText ? 'No room matches this search.' : 'Try adjusting your filters to see more rooms.'}</p>
-        </div>
+        <EmptyState icon={BedDouble} title="No rooms found" className="card">{searchText ? 'No room matches this search.' : 'Try adjusting your filters to see more rooms.'}</EmptyState>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredRooms.map(room => (

@@ -73,7 +73,7 @@ export default function LoginPage() {
             <span className="text-2xl font-bold tracking-tight">HotelPMS</span>
           </div>
 
-          <h1 className="text-4xl xl:text-5xl font-bold leading-tight mb-6">
+          <h1 className="font-display text-4xl xl:text-5xl font-semibold leading-tight mb-6">
             The operating system for <span className="text-primary-400">modern hotels.</span>
           </h1>
           <p className="text-lg text-secondary-300 max-w-md mb-10">
@@ -125,7 +125,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <h2 className="text-3xl font-bold text-text tracking-tight">Welcome back</h2>
+            <h2 className="font-display text-3xl font-semibold text-text tracking-tight">Welcome back</h2>
             <p className="text-text-muted mt-2">Sign in to your hotel's management dashboard.</p>
             {hotelName && (
               <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1.5 text-sm font-semibold text-primary-700 ring-1 ring-primary-600/20">

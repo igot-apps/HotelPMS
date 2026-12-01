@@ -33,9 +33,9 @@ export default function StaffPasswordResetPage() {
   }
 
   return <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-text">
-    <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+    <section className="w-full max-w-md rounded-xl border border-border bg-surface p-5 shadow-sm sm:p-8">
       <Link to="/hotel/login" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-primary-700"><BrandMark className="h-8 w-8" /> Hotel staff sign in</Link>
-      <h1 className="text-2xl font-bold">{token ? 'Set a new password' : 'Forgot your password?'}</h1>
+      <h1 className="page-title">{token ? 'Set a new password' : 'Forgot your password?'}</h1>
       {done ? <div className="mt-5 space-y-4">
         <p role="status" className="text-sm leading-6 text-text-muted">{token ? 'Your password has been changed. Sign in with your new password.' : 'If an active hotel staff account uses this email, we’ll send a reset link. Check your inbox and spam folder.'}</p>
         <Link to="/hotel/login" className="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">Back to sign in</Link>

@@ -22,7 +22,7 @@ export default function BookingSearch() {
           placeholder="Find a booking: code (e.g. RES-4501), guest name, phone or room"
           className="min-w-0 flex-1 bg-transparent py-2 text-base text-text outline-none placeholder:text-text-muted" />
       </label>
-      <button type="submit" disabled={!query.trim()} className="min-h-12 w-full shrink-0 rounded-xl bg-primary-600 px-5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50 sm:w-auto">Search</button>
+      <button type="submit" disabled={!query.trim()} className="min-h-12 w-full shrink-0 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50 sm:w-auto">Search</button>
     </form>
   );
 }

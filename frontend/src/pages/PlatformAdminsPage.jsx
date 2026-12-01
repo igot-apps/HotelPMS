@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, Plus, Power, PowerOff, RefreshCw, Trash2 } from 'lucide-react';
+import { SkeletonTableRows, SkeletonLines } from '../components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import {
   deactivatePlatformAdmin, getPlatformAdminActivity, removePlatformAdmin, getPlatformAdmins, invitePlatformAdmin, reactivatePlatformAdmin, resendPlatformInvite,
@@ -55,7 +56,7 @@ export default function PlatformAdminsPage({ currentUserId }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-bold">Administrators</h1><p className="text-sm text-text-muted">People who can manage every hotel on the platform. Every change is recorded below.</p></div>
+        <div><h1 className="page-title">Administrators</h1><p className="text-sm text-text-muted">People who can manage every hotel on the platform. Every change is recorded below.</p></div>
         <button onClick={() => setInviteOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700"><Plus size={16} /> Invite administrator</button>
       </div>
 
@@ -72,7 +73,7 @@ export default function PlatformAdminsPage({ currentUserId }) {
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-secondary-50 text-left text-xs uppercase tracking-wide text-text-muted"><tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Last sign-in</th><th className="p-3 text-right">Actions</th></tr></thead>
           <tbody>
-            {admins.isLoading && <tr><td colSpan={5} className="p-4 text-text-muted">Loading…</td></tr>}
+            {admins.isLoading && <SkeletonTableRows colSpan={5} rows={3} label="Loading administrators…" />}
             {admins.data?.map((admin) => {
               const s = status(admin);
               const self = admin.userId === currentUserId;
@@ -108,7 +109,7 @@ export default function PlatformAdminsPage({ currentUserId }) {
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-text-muted">{activity.isLoading ? 'Loading…' : 'No administrator activity yet.'}</p>}
+        ) : activity.isLoading ? <SkeletonLines lines={3} label="Loading activity…" /> : <p className="text-sm text-text-muted">No administrator activity yet.</p>}
       </section>
     </div>
   );

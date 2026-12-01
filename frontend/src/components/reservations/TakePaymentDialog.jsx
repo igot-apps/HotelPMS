@@ -25,7 +25,7 @@ export default function TakePaymentDialog({ reservation, onClose }) {
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="take-payment-title">
-      <form onSubmit={(event) => { event.preventDefault(); if (!mutation.isPending) mutation.mutate(); }} className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
+      <form onSubmit={(event) => { event.preventDefault(); if (!mutation.isPending) mutation.mutate(); }} className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 id="take-payment-title" className="flex items-center gap-2 text-xl font-bold text-text"><Wallet size={20} className="text-primary-600" /> Take payment</h2>

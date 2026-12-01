@@ -152,7 +152,7 @@ export default function RoomCard({ room, onToggleHousekeeping, onToggleOperation
               <div className="mt-2 flex flex-wrap items-start gap-2 border-t border-primary-100 pt-2">
                 {/* Checkout uses the normal checkout (early-departure, balance and late-departure checks), then comes back here. */}
                 {canCheckOut && reservation?.reservationId && (
-                  <Link to={`${bookingLink(reservation, 'checkout', activeStay.reservationRoomId)}&back=rooms`} className="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
+                  <Link to={`${bookingLink(reservation, 'checkout', activeStay.reservationRoomId)}&back=rooms`} className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
                     <LogOut size={13} /> Check out
                   </Link>
                 )}

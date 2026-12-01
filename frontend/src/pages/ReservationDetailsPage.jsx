@@ -256,7 +256,7 @@ export default function ReservationDetailsPage() {
         <div className="min-w-0 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
           <BackButton fallback="/bookings" label="Back" />
           <div>
-            <h1 className="text-2xl font-bold text-text">Booking {resData.confirmationCode || `#${resData.reservationId.slice(0, 8).toUpperCase()}`}</h1>
+            <h1 className="page-title">Booking {resData.confirmationCode || `#${resData.reservationId.slice(0, 8).toUpperCase()}`}</h1>
             <p className="text-sm text-text-muted flex items-center gap-2 mt-1">
               <CalendarDays size={14} />
               {new Date(resData.checkInDate).toLocaleDateString()} → {new Date(resData.checkOutDate).toLocaleDateString()}
@@ -483,7 +483,7 @@ export default function ReservationDetailsPage() {
       {/* ========================================== */}
       {isPaymentModalOpen && (
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-surface w-full max-w-md rounded-2xl shadow-xl border border-border overflow-hidden">
+          <div className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b border-border">
               <div>
                 <h2 className="text-xl font-bold text-text">Record Payment</h2>
@@ -534,7 +534,7 @@ export default function ReservationDetailsPage() {
       {/* ========================================== */}
       {isEditModalOpen && (
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-surface w-full max-w-md rounded-2xl shadow-xl border border-border overflow-hidden">
+          <div className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-xl font-bold text-text">Edit booking</h2>
               <button onClick={() => setIsEditModalOpen(false)} className="p-2 rounded-lg hover:bg-secondary-100 text-text-muted"><X size={20} /></button>
@@ -631,7 +631,7 @@ function ActionDialog({ icon: Icon, title, subtitle, onClose, children }) {
   }, [onClose]);
   return (
     <div data-action-dialog className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[92vh] w-full min-w-0 flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:max-w-3xl sm:rounded-2xl">
+      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[92vh] w-full min-w-0 flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:max-w-3xl sm:rounded-xl">
         <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:px-6">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-lg font-bold text-text"><Icon size={20} className="shrink-0 text-primary-600" /> {title}</h2>

@@ -38,7 +38,7 @@ export default function CheckoutOwingDialog({ roomNumber, guestName, code, balan
 
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="owing-checkout-title">
-      <form onSubmit={submit} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
+      <form onSubmit={submit} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 id="owing-checkout-title" className="flex items-center gap-2 text-xl font-bold text-text"><LogOut size={20} className="text-primary-600" /> Check out Room {roomNumber}</h2>
