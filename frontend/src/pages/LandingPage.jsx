@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ArrowUpRight, BadgeCheck, BedDouble, Check, CircleDollarSign, MessageCircle, Smartphone } from 'lucide-react';
 import PublicNavbar from '../components/public/PublicNavbar';
+import OwnerStory from '../components/public/OwnerStory';
 import api from '../lib/axios';
 import './landing.css';
 import useReveal from '../hooks/useReveal';
@@ -116,11 +117,14 @@ export default function LandingPage() {
           </div>
         </div>
 
+        {/* OWNER STORY VIDEO */}
+        <OwnerStory />
+
         {/* WALKTHROUGH */}
         <Walkthrough />
 
         {/* MONEY */}
-        <section className="bg-[var(--paper-2)]">
+        <section className="overflow-x-clip bg-[var(--paper-2)]">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 md:py-28 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div className="lp-reveal">
               <p className="lp-mono text-xs font-semibold uppercase text-[var(--leaf)]">Getting paid</p>
