@@ -36,8 +36,10 @@ async function requirePassword(userId: number, passwordHash: string, password: u
   attempts.delete(userId);
 }
 
-async function isPaused() {
-  return (await prisma.payoutSettings.findUnique({ where: { id: 1 } }))?.paused ?? true;
+async function payoutSwitches(db: any = prisma) {
+  const settings = await db.payoutSettings.findUnique({ where: { id: 1 } });
+  const liveEnabled: boolean = settings?.liveEnabled ?? false;
+  return { paused: (settings?.paused ?? true) as boolean, liveEnabled, allowed: payoutsAllowed(liveEnabled) };
 }
 
 async function usesPlatformWallet(propertyId: number) {
@@ -50,18 +52,18 @@ async function usesPlatformWallet(propertyId: number) {
 export async function getWallet(userId: number, propertyId: number) {
   await requireManager(userId, propertyId);
   const mode = payoutMode();
-  const [balance, account, entries, withdrawals, paused, platformWallet] = await Promise.all([
+  const [balance, account, entries, withdrawals, switches, platformWallet] = await Promise.all([
     walletBalance(prisma, propertyId, mode),
     prisma.hotelPayoutAccount.findUnique({ where: { propertyId } }),
     prisma.hotelWalletEntry.findMany({ where: { propertyId, mode }, orderBy: { entryId: 'desc' }, take: 50 }),
     prisma.hotelWithdrawal.findMany({ where: { propertyId, mode }, orderBy: { withdrawalId: 'desc' }, take: 50 }),
-    isPaused(),
+    payoutSwitches(),
     usesPlatformWallet(propertyId),
   ]);
   const people = await prisma.user.findMany({ where: { userId: { in: [...new Set(withdrawals.map(w => w.requestedBy))] } }, select: { userId: true, fullName: true } });
   const nameOf = new Map(people.map(p => [p.userId, p.fullName]));
   return {
-    mode, balance, paused, available: payoutsAllowed(), platformWallet, feePercent: payoutFeePercent(), minimum: MIN_WITHDRAWAL,
+    mode, balance, paused: switches.paused, available: switches.allowed, platformWallet, feePercent: payoutFeePercent(), minimum: MIN_WITHDRAWAL,
     account: account && { channel: account.channel, receiver: maskNumber(account.receiver), holderName: account.holderName, usableFrom: account.usableFrom, usable: account.usableFrom <= new Date() },
     entries: entries.map(e => ({ entryId: e.entryId, type: e.type, amount: Number(e.amount), note: e.note, createdAt: e.createdAt })),
     withdrawals: withdrawals.map(w => ({
@@ -129,7 +131,7 @@ export async function requestWithdrawal(userId: number, propertyId: number, inpu
   const user = await requireManager(userId, propertyId);
   const amount = Number(input?.amount);
   if (!Number.isFinite(amount) || amount < MIN_WITHDRAWAL || amount > 99_999_999 || !twoDecimals(amount)) throw failure(`Enter an amount of at least GHS ${MIN_WITHDRAWAL}, with no more than 2 decimals.`);
-  if (!payoutsAllowed()) throw failure('Withdrawals are not switched on yet. Contact HideOut24 support.', 503);
+  if (!(await payoutSwitches()).allowed) throw failure('Withdrawals are not switched on yet. Contact HideOut24 support.', 503);
   await requirePassword(userId, user.passwordHash, input?.password);
   const config = requireConfig();
   const mode = payoutMode();
@@ -141,7 +143,8 @@ export async function requestWithdrawal(userId: number, propertyId: number, inpu
   try {
     withdrawal = await prisma.$transaction(async tx => {
       await lockWallet(tx, propertyId);
-      if ((await tx.payoutSettings.findUnique({ where: { id: 1 } }))?.paused ?? true) throw failure('Withdrawals are paused for now. Your balance is safe.', 503);
+      const switches = await payoutSwitches(tx);
+      if (switches.paused || !switches.allowed) throw failure('Withdrawals are paused for now. Your balance is safe.', 503);
       const account = await tx.hotelPayoutAccount.findUnique({ where: { propertyId } });
       if (!account) throw failure('Add your mobile money number first.');
       if (account.usableFrom > new Date()) throw failure('Your new withdrawal number can be used 24 hours after it was changed.');
@@ -244,11 +247,11 @@ export async function refreshOpenWithdrawals() {
 export async function getPayoutOverview() {
   const mode = payoutMode();
   const config = payoutConfig();
-  const [sums, recent, open, paused, balanceAtMoolre] = await Promise.all([
+  const [sums, recent, open, switches, balanceAtMoolre] = await Promise.all([
     prisma.hotelWalletEntry.groupBy({ by: ['propertyId'], where: { mode }, _sum: { amount: true } }),
     prisma.hotelWithdrawal.findMany({ where: { mode, status: { not: 'Pending' } }, orderBy: { withdrawalId: 'desc' }, take: 100 }),
     prisma.hotelWithdrawal.findMany({ where: { mode, status: 'Pending' }, orderBy: { withdrawalId: 'asc' } }),
-    isPaused(),
+    payoutSwitches(),
     config ? moolreBalance(config) : null,
   ]);
   const shown = [...open, ...recent];
@@ -257,9 +260,9 @@ export async function getPayoutOverview() {
   const nameOf = (id: number) => properties.find(p => p.propertyId === id)?.propertyName || `Deleted hotel #${id}`;
   const owed = round2(sums.reduce((total, s) => total + Math.max(0, Number(s._sum.amount || 0)), 0));
   return {
-    mode, paused, owed, moolreBalance: balanceAtMoolre,
+    mode, paused: switches.paused, liveEnabled: switches.liveEnabled, owed, moolreBalance: balanceAtMoolre,
     shortfall: balanceAtMoolre !== null && balanceAtMoolre < owed ? round2(owed - balanceAtMoolre) : 0,
-    setup: { privateKey: Boolean(config), proxy: Boolean(process.env.PAYOUT_PROXY_URL?.trim()), switchedOn: payoutsAllowed() },
+    setup: { privateKey: Boolean(config), proxy: Boolean(process.env.PAYOUT_PROXY_URL?.trim()) },
     hotels: sums.map(s => ({ propertyId: s.propertyId, name: nameOf(s.propertyId), balance: round2(Number(s._sum.amount || 0)) })).sort((a, b) => b.balance - a.balance),
     withdrawals: shown.map(w => ({ withdrawalId: w.withdrawalId, hotel: nameOf(w.propertyId), amount: Number(w.amount), channel: w.channel, receiver: maskNumber(w.receiver), holderName: w.holderName, status: w.status, code: w.providerCode, reference: w.reference, createdAt: w.createdAt })),
   };
@@ -272,6 +275,21 @@ export async function setPayoutsPaused(adminId: number, paused: unknown) {
     await tx.auditLog.create({ data: { userId: adminId, entityType: 'PayoutSettings', action: paused ? 'PayoutsPaused' : 'PayoutsResumed', newData: { paused } } });
   });
   return { paused };
+}
+
+/** Real money may leave the wallet. Turning it on needs the admin's password; turning it off never does. */
+export async function setLivePayouts(adminId: number, input: any) {
+  const enabled = input?.enabled;
+  if (typeof enabled !== 'boolean') throw failure('Choose on or off.');
+  if (enabled) {
+    const admin = await prisma.user.findUniqueOrThrow({ where: { userId: adminId }, select: { passwordHash: true } });
+    await requirePassword(adminId, admin.passwordHash, input?.password);
+  }
+  await prisma.$transaction(async tx => {
+    await tx.payoutSettings.upsert({ where: { id: 1 }, create: { id: 1, liveEnabled: enabled, updatedBy: adminId }, update: { liveEnabled: enabled, updatedBy: adminId } });
+    await tx.auditLog.create({ data: { userId: adminId, entityType: 'PayoutSettings', action: enabled ? 'LivePayoutsEnabled' : 'LivePayoutsDisabled', newData: { enabled } } });
+  });
+  return getPayoutOverview();
 }
 
 /** Opening balances, and money already paid to a hotel outside the app. */
@@ -311,7 +329,8 @@ export async function adminCheck(adminId: number, id: unknown) {
 export async function adminResend(adminId: number, id: unknown) {
   const w = await withdrawalById(id);
   if (w.status !== 'Pending') throw failure('Only a pending withdrawal can be sent again.', 409);
-  if (!payoutsAllowed() || await isPaused()) throw failure('Withdrawals are paused or not switched on.', 409);
+  const switches = await payoutSwitches();
+  if (!switches.allowed || switches.paused) throw failure('Withdrawals are paused or not switched on.', 409);
   if (Date.now() - w.createdAt.getTime() < 2 * 60 * 1000) throw failure('Wait 2 minutes before sending this again.', 409);
   const config = requireConfig();
   if ((await checkPayout(config, w.reference)).status !== 'not_found') {

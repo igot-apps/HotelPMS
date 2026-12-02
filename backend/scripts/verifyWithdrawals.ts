@@ -82,6 +82,15 @@ async function main() {
     assert.equal((await last()).status, 'Reversed'); assert.equal(await balance(), 89.5); console.log('reversal returned once ok');
     status = 'paid'; await w.refreshWithdrawal(ref); assert.equal((await last()).status, 'Paid'); assert.equal(await balance(), 79); console.log('late success re-debited ok');
 
+    // Live switch: needs the password, blocks live withdrawals while off, and turns off without one.
+    await assert.rejects(w.setLivePayouts(u, { enabled: true, password: 'wrong' }), /password/);
+    await w.setLivePayouts(u, { enabled: false });
+    process.env.MOOLRE_ENV = 'live'; const sent = sends;
+    await assert.rejects(go(5), /not switched on/); assert.equal(sends, sent);
+    process.env.MOOLRE_ENV = 'sandbox';
+    await w.setLivePayouts(u, { enabled: true, password }); assert.equal((await w.getPayoutOverview()).liveEnabled, true);
+    await w.setLivePayouts(u, { enabled: false }); assert.equal((await w.getPayoutOverview()).liveEnabled, false); console.log('live switch ok');
+
     // Changed number waits 24 hours; pause stops everything.
     await w.savePayoutAccount(u, id, { ...account, phone: '0240000222' });
     mode = 'paid'; await assert.rejects(go(5), /24 hours/);
@@ -95,7 +104,7 @@ async function main() {
     await prisma.hotelWithdrawal.deleteMany({ where: { propertyId: id } });
     await prisma.hotelPayoutAccount.deleteMany({ where: { propertyId: id } });
     await prisma.auditLog.deleteMany({ where: { OR: [{ propertyId: id }, { userId: u }] } });
-    if (before) await prisma.payoutSettings.update({ where: { id: 1 }, data: { paused: before.paused, updatedBy: before.updatedBy } });
+    if (before) await prisma.payoutSettings.update({ where: { id: 1 }, data: { paused: before.paused, liveEnabled: before.liveEnabled, updatedBy: before.updatedBy } });
     else await prisma.payoutSettings.deleteMany({ where: { id: 1 } });
     await prisma.user.delete({ where: { userId: u } });
     await prisma.property.delete({ where: { propertyId: id } });

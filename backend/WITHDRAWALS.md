@@ -9,12 +9,11 @@ withdraws the balance to mobile money under **Wallet**; Super Admin controls it 
 | `MOOLRE_PRIVATE_KEY` | Private key of the platform wallet's API Service. Can send money. |
 | `PAYOUT_PROXY_URL` | Fixed-IP proxy URL (Fixie). Use the `https://…:443` form. Only the transfer call uses it. |
 | `MOOLRE_PAYOUT_FEE_PERCENT` | Held for the transfer fee until Moolre reports the real one. Default 1. |
-| `MOOLRE_LIVE_PAYOUTS` | Must be `true` before live payouts work. Leave unset otherwise. |
 
 1. Whitelist the proxy IPs: Moolre → API Service → Security → Whitelist IP for Disbursement.
 2. Wallet webhook (not the collection callback): `/api/payments/webhooks/moolre`, same wallet secret. A timer
    also checks open withdrawals every minute, so a missed webhook is not fatal.
-3. Super Admin → Withdrawals → Turn withdrawals on (paused by default).
+3. Super Admin → Withdrawals → Turn withdrawals on (paused by default). In live mode, also turn on **Live withdrawals** (password needed).
 
 `MOOLRE_ENV` switches **all** Moolre payments. Never set it to sandbox on the live service. Sandbox and live
 balances are kept apart.

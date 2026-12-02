@@ -967,6 +967,7 @@ model HotelWithdrawal {
 model PayoutSettings {
   id        Int      @id @default(1)
   paused    Boolean  @default(true)
+  liveEnabled Boolean @default(false) // real money may leave the wallet (Super Admin switch, live mode only)
   updatedBy Int?
   updatedAt DateTime @updatedAt
 

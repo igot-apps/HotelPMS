@@ -30,6 +30,7 @@ export const platformPayoutRoutes = Router();
 platformPayoutRoutes.use(authenticate, requirePlatformAdmin, hidePassword, idempotency);
 platformPayoutRoutes.get('/', handle(() => withdrawals.getPayoutOverview()));
 platformPayoutRoutes.put('/paused', handle(req => withdrawals.setPayoutsPaused(req.user!.userId, req.body?.paused)));
+platformPayoutRoutes.put('/live', handle(req => withdrawals.setLivePayouts(req.user!.userId, bodyOf(req))));
 platformPayoutRoutes.post('/adjustments', handle(req => withdrawals.adjustWallet(req.user!.userId, bodyOf(req))));
 platformPayoutRoutes.post('/:id/check', handle(req => withdrawals.adminCheck(req.user!.userId, req.params.id)));
 platformPayoutRoutes.post('/:id/resend', handle(req => withdrawals.adminResend(req.user!.userId, req.params.id)));

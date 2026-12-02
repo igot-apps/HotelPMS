@@ -16,8 +16,8 @@ export function payoutConfig(): PayoutConfig | null {
   return user && key && account ? { user, key, account } : null;
 }
 
-/** Live payouts stay off until explicitly switched on in the environment. */
-export const payoutsAllowed = () => Boolean(payoutConfig()) && (payoutMode() !== 'live' || process.env.MOOLRE_LIVE_PAYOUTS === 'true');
+/** Live payouts stay off until a Super Admin switches them on. */
+export const payoutsAllowed = (liveEnabled: boolean) => Boolean(payoutConfig()) && (payoutMode() !== 'live' || liveEnabled);
 
 /** Share of a withdrawal set aside for Moolre's transfer fee until the real fee is known. */
 export function payoutFeePercent(): number {

@@ -5,14 +5,14 @@ import { creditGuestPayment } from '../src/modules/payment/hotel-wallet.service'
 
 jest.mock('axios', () => ({ __esModule: true, default: { post: jest.fn() } }));
 const post = axios.post as any;
-const names = ['MOOLRE_ENV', 'MOOLRE_USER', 'MOOLRE_PUBKEY', 'MOOLRE_ACCOUNT', 'MOOLRE_PRIVATE_KEY', 'PAYOUT_PROXY_URL', 'MOOLRE_LIVE_PAYOUTS'];
+const names = ['MOOLRE_ENV', 'MOOLRE_USER', 'MOOLRE_PUBKEY', 'MOOLRE_ACCOUNT', 'MOOLRE_PRIVATE_KEY', 'PAYOUT_PROXY_URL'];
 const saved = names.map(name => [name, process.env[name]] as const);
 const config = { user: 'u', key: 'private', account: '10203040' };
 const reply = (code: string, status: number, data?: any) => ({ status, code, message: code, data });
 beforeEach(() => {
   post.mockReset();
   Object.assign(process.env, { MOOLRE_ENV: 'sandbox', MOOLRE_USER: 'u', MOOLRE_PUBKEY: 'p', MOOLRE_ACCOUNT: '10203040', MOOLRE_PRIVATE_KEY: 'private' });
-  delete process.env.PAYOUT_PROXY_URL; delete process.env.MOOLRE_LIVE_PAYOUTS;
+  delete process.env.PAYOUT_PROXY_URL;
 });
 afterAll(() => { for (const [name, value] of saved) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } });
 
@@ -44,11 +44,12 @@ describe('payout replies', () => {
     expect(post.mock.calls[1][2].httpsAgent).toBeUndefined();
   });
   it('keeps live payouts off until switched on', () => {
-    expect(payoutsAllowed()).toBe(true);
+    expect(payoutsAllowed(false)).toBe(true); // sandbox
     process.env.MOOLRE_ENV = 'live';
-    expect(payoutsAllowed()).toBe(false);
-    process.env.MOOLRE_LIVE_PAYOUTS = 'true';
-    expect(payoutsAllowed()).toBe(true);
+    expect(payoutsAllowed(false)).toBe(false);
+    expect(payoutsAllowed(true)).toBe(true);
+    delete process.env.MOOLRE_PRIVATE_KEY;
+    expect(payoutsAllowed(true)).toBe(false);
   });
 });
 

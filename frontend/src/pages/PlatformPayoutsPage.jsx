@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { adjustHotelWallet, checkWithdrawal, fetchPayoutOverview, resendWithdrawal, setPayoutsPaused } from '../api/payouts';
+import { adjustHotelWallet, checkWithdrawal, fetchPayoutOverview, resendWithdrawal, setLivePayouts, setPayoutsPaused } from '../api/payouts';
 import { getPlatformProperties } from '../api/platformProperties';
 import { SkeletonCards } from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
@@ -42,6 +42,34 @@ function AdjustForm({ onDone }) {
   );
 }
 
+function LiveSwitch({ data, onDone }) {
+  const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const save = async (enabled) => {
+    setBusy(true); setError('');
+    try { await setLivePayouts({ enabled, password: enabled ? password : undefined }); toast.success(enabled ? 'Live withdrawals are on.' : 'Live withdrawals are off.'); setAsking(false); setPassword(''); onDone(); }
+    catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  return (
+    <section className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-semibold text-text">Live withdrawals: {data.liveEnabled ? 'On' : 'Off'}</h2>
+          <p className="text-sm text-text-muted">{data.mode === 'live' ? 'Lets real money be sent to hotels.' : 'Has no effect in sandbox. Once payments are live, it lets real money be sent to hotels.'}</p></div>
+        {data.liveEnabled ? <button disabled={busy} onClick={() => save(false)} className="btn-danger min-h-11">Turn live off</button>
+          : !asking && <button onClick={() => setAsking(true)} className="btn-secondary min-h-11">Turn live on</button>}
+      </div>
+      {asking && !data.liveEnabled && <form onSubmit={(e) => { e.preventDefault(); save(true); }} className="mt-4 space-y-3">
+        <label className="block text-sm font-medium text-text">Your password<input required type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} /></label>
+        <div className="flex flex-wrap gap-2"><button disabled={busy} className="btn-primary min-h-11">{busy ? 'Saving…' : 'Allow real withdrawals'}</button><button type="button" onClick={() => { setAsking(false); setPassword(''); setError(''); }} className="btn-secondary min-h-11">Cancel</button></div>
+      </form>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger-700">{error}</p>}
+    </section>
+  );
+}
+
 export default function PlatformPayoutsPage() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -53,7 +81,7 @@ export default function PlatformPayoutsPage() {
   };
   if (isLoading) return <SkeletonCards count={3} className="grid gap-4 md:grid-cols-3" cardClassName="h-28" label="Loading withdrawals…" />;
   if (!data) return <p className="text-danger-700">{message(error)}</p>;
-  const missing = [!data.setup.privateKey && 'the Moolre private key', data.setup.privateKey && !data.setup.switchedOn && 'the live withdrawals switch', !data.setup.proxy && 'the fixed-IP proxy'].filter(Boolean);
+  const missing = [!data.setup.privateKey && 'the Moolre private key', !data.setup.proxy && 'the fixed-IP proxy'].filter(Boolean);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -62,6 +90,7 @@ export default function PlatformPayoutsPage() {
       </div>
       {missing.length > 0 && <p className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">Not set on the server: {missing.join(', ')}.</p>}
       {data.shortfall > 0 && <p role="alert" className="rounded-xl border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">The Moolre wallet is {money(data.shortfall)} short of what hotels are owed. Check it before letting hotels withdraw.</p>}
+      <LiveSwitch data={data} onDone={() => queryClient.invalidateQueries({ queryKey: ['platform-payouts'] })} />
       <div className="grid gap-4 sm:grid-cols-3">
         {[['Owed to hotels', money(data.owed)], ['Moolre wallet', data.moolreBalance === null ? 'Not available' : money(data.moolreBalance)], ['Status', data.paused ? 'Paused' : 'On']].map(([label, value]) => <div key={label} className="card p-5"><p className="text-sm text-text-muted">{label}</p><p className="mt-1 text-xl font-semibold text-text">{value}</p></div>)}
       </div>
