@@ -27,6 +27,7 @@ const LABELS: Record<string, string> = {
   CorrectionPermissionsChanged: 'Staff permissions changed', OnlineRoomPermissionChanged: 'Online room permission changed',
   RefundSimulationSettingChanged: 'Refund simulation setting changed', SmsSimulationSettingChanged: 'SMS simulation setting changed',
   PropertyDeactivated: 'Hotel deactivated', PropertyReactivated: 'Hotel reactivated',
+  WithdrawalRequested: 'Withdrawal requested', WithdrawalPaid: 'Withdrawal paid', WithdrawalFailed: 'Withdrawal failed', WithdrawalReversed: 'Withdrawal reversed', PayoutAccountChanged: 'Withdrawal number changed',
   BookingCreated: 'Booking created', PaymentReceived: 'Payment received',
   RoomMaintenanceStarted: 'Room put in maintenance', RoomMaintenanceEnded: 'Room back from maintenance', RoomMaintenanceUpdated: 'Maintenance reason changed',
 };
@@ -35,7 +36,7 @@ export const kindOf = (action: string): Kind => {
   if (action.startsWith('Correction') || action === 'CreditCheckoutApproved') return 'corrections';
   if (['CheckedIn', 'CheckedOut', 'GuestMarkedOut', 'GuestMarkedReturned', 'DepartureVerified', 'RoomNoShow', 'ReservationNoShow', 'HousekeepingStatusChanged', 'CleaningStarted', 'CleaningReleased', 'RoomIssueReported', 'RoomIssueResolved', 'RoomMaintenanceStarted', 'RoomMaintenanceEnded', 'RoomMaintenanceUpdated'].includes(action)) return 'stays';
   if (['BookingCreated', 'ReservationCancelled'].includes(action)) return 'bookings';
-  if (action.startsWith('Refund') || action.startsWith('SimulatedRefund') || ['PaymentReceived', 'CashCountRecorded'].includes(action)) return 'money';
+  if (action.startsWith('Refund') || action.startsWith('SimulatedRefund') || action.startsWith('Withdrawal') || action === 'PayoutAccountChanged' || ['PaymentReceived', 'CashCountRecorded'].includes(action)) return 'money';
   return 'settings';
 };
 

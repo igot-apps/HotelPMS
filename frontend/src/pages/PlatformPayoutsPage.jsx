@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Wallet } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { adjustHotelWallet, checkWithdrawal, fetchPayoutOverview, resendWithdrawal, setPayoutsPaused } from '../api/payouts';
+import { getPlatformProperties } from '../api/platformProperties';
+import { SkeletonCards } from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
+
+const money = (n) => `GHS ${Number(n || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const when = (v) => new Date(v).toLocaleString('en-GH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Accra' });
+const message = (e) => e.response?.data?.message || 'Could not reach the server. Refresh to see the latest status.';
+const field = 'mt-1 w-full min-h-11 rounded-lg border border-border bg-background px-3 text-text';
+
+function AdjustForm({ onDone }) {
+  const empty = { propertyId: '', amount: '', reason: '', password: '' };
+  const [form, setForm] = useState(empty);
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const hotels = useQuery({ queryKey: ['payout-hotels', search], queryFn: async () => (await getPlatformProperties({ limit: 100, search })).data.data });
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const submit = async (event) => {
+    event.preventDefault(); setBusy(true); setError('');
+    try { await adjustHotelWallet({ ...form, propertyId: Number(form.propertyId), amount: Number(form.amount) }); toast.success('Balance updated.'); setForm(empty); onDone(); }
+    catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={submit} className="card space-y-4 p-5">
+      <div><h2 className="font-semibold text-text">Adjust a hotel balance</h2><p className="text-sm text-text-muted">For opening balances, or money already paid to a hotel outside the app. Use a minus sign to reduce a balance.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm font-medium text-text">Find hotel<input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setForm((f) => ({ ...f, propertyId: '' })); }} className={field} /></label>
+        <label className="text-sm font-medium text-text">Hotel<select required value={form.propertyId} onChange={set('propertyId')} className={field}><option value="">Choose a hotel</option>{(hotels.data || []).map((h) => <option key={h.propertyId} value={h.propertyId}>{h.propertyName}</option>)}</select></label>
+        <label className="text-sm font-medium text-text">Amount (GHS)<input required type="number" step="0.01" value={form.amount} onChange={set('amount')} className={field} /></label>
+        <label className="text-sm font-medium text-text">Reason<input required name="adjustment-reason" autoComplete="off" minLength={5} maxLength={300} value={form.reason} onChange={set('reason')} className={field} /></label>
+        <label className="text-sm font-medium text-text">Your password<input required type="password" autoComplete="new-password" value={form.password} onChange={set('password')} className={field} /></label>
+      </div>
+      {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
+      <button disabled={busy} className="btn-primary min-h-11">{busy ? 'Saving…' : 'Save adjustment'}</button>
+    </form>
+  );
+}
+
+export default function PlatformPayoutsPage() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const { data, isLoading, error } = useQuery({ queryKey: ['platform-payouts'], queryFn: fetchPayoutOverview });
+  const run = async (work, done) => {
+    setBusy(true);
+    try { await work(); toast.success(done); } catch (e) { toast.error(message(e)); }
+    setBusy(false); queryClient.invalidateQueries({ queryKey: ['platform-payouts'] });
+  };
+  if (isLoading) return <SkeletonCards count={3} className="grid gap-4 md:grid-cols-3" cardClassName="h-28" label="Loading withdrawals…" />;
+  if (!data) return <p className="text-danger-700">{message(error)}</p>;
+  const missing = [!data.setup.privateKey && 'the Moolre private key', data.setup.privateKey && !data.setup.switchedOn && 'the live withdrawals switch', !data.setup.proxy && 'the fixed-IP proxy'].filter(Boolean);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="page-title">Withdrawals</h1><p className="text-sm text-text-muted">{data.mode === 'live' ? 'Live: real money moves.' : 'Sandbox: no real money moves.'}</p></div>
+        <button disabled={busy} onClick={() => (data.paused ? window.confirm('Let hotels withdraw money?') : true) && run(() => setPayoutsPaused(!data.paused), data.paused ? 'Withdrawals are on.' : 'Withdrawals are paused.')} className={`${data.paused ? 'btn-primary' : 'btn-danger'} min-h-11`}>{data.paused ? 'Turn withdrawals on' : 'Pause all withdrawals'}</button>
+      </div>
+      {missing.length > 0 && <p className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">Not set on the server: {missing.join(', ')}.</p>}
+      {data.shortfall > 0 && <p role="alert" className="rounded-xl border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">The Moolre wallet is {money(data.shortfall)} short of what hotels are owed. Check it before letting hotels withdraw.</p>}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[['Owed to hotels', money(data.owed)], ['Moolre wallet', data.moolreBalance === null ? 'Not available' : money(data.moolreBalance)], ['Status', data.paused ? 'Paused' : 'On']].map(([label, value]) => <div key={label} className="card p-5"><p className="text-sm text-text-muted">{label}</p><p className="mt-1 text-xl font-semibold text-text">{value}</p></div>)}
+      </div>
+      <section className="card p-5">
+        <h2 className="mb-3 font-semibold text-text">Recent withdrawals</h2>
+        {data.withdrawals.length === 0 ? <EmptyState icon={Wallet} title="No withdrawals yet">Hotel withdrawals will show here.</EmptyState> : <ul className="divide-y divide-border">{data.withdrawals.map((w) => (
+          <li key={w.withdrawalId} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+            <div className="min-w-0"><p className="font-semibold text-text">{w.hotel} · {money(w.amount)}</p><p className="break-all text-text-muted">{when(w.createdAt)} · {w.holderName} ({w.channel} {w.receiver}) · {w.reference}</p></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-secondary-100 px-3 py-1 text-xs font-semibold text-text">{w.status}{w.code ? ` · ${w.code}` : ''}</span>
+              {w.status === 'Pending' && <><button disabled={busy} onClick={() => run(() => checkWithdrawal(w.withdrawalId), 'Checked with Moolre.')} className="btn-secondary min-h-11">Check</button>
+                {w.code === 'SS07' && <button disabled={busy} onClick={() => window.confirm(`Send ${money(w.amount)} again with the same reference?`) && run(() => resendWithdrawal(w.withdrawalId), 'Sent again.')} className="btn-secondary min-h-11">Send again</button>}</>}
+            </div>
+          </li>))}</ul>}
+      </section>
+      <section className="card p-5">
+        <h2 className="mb-3 font-semibold text-text">Hotel balances</h2>
+        {data.hotels.length === 0 ? <p className="text-sm text-text-muted">No online payments recorded yet.</p> : <ul className="divide-y divide-border">{data.hotels.map((h) => <li key={h.propertyId} className="flex justify-between gap-3 py-2 text-sm"><span className="min-w-0 text-text">{h.name}</span><b className="shrink-0 text-text">{money(h.balance)}</b></li>)}</ul>}
+      </section>
+      <AdjustForm onDone={() => queryClient.invalidateQueries({ queryKey: ['platform-payouts'] })} />
+    </div>
+  );
+}

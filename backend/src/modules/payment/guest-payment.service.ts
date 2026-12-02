@@ -3,6 +3,7 @@ import { prisma } from '../../shared/utils/prisma';
 import { isExpiredOnlineHold } from '../reservation/online-hold.service';
 import { restoreLatePaymentAllocation } from './late-payment-allocation';
 import { recordSimulatedSms } from '../notifications/simulated-sms.service';
+import { creditGuestPayment } from './hotel-wallet.service';
 import { checkPaymentStatus, MoolreConfig, platformMoolreConfig } from './moolre.client';
 
 const failure = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -101,6 +102,7 @@ export async function verifyGuestPayment(propertyCode: string, reference: string
       verifiedProvider: 'Moolre', verifiedAt: new Date(), // confirmed by Moolre: never editable
       notes: 'Online mobile money payment verified with Moolre.',
     } });
+    await creditGuestPayment(tx, { propertyId: property.propertyId, account: moolre.account, amount, reference, providerData: provider.data });
     await tx.reservation.update({ where: { reservationId }, data: {
       amountPaid: { increment: amount },
       ...(restored ? { status: 'Confirmed' as const } : late ? { status: 'Expired' as const } : reservation.status === 'Pending' ? { status: 'Confirmed' as const } : {}),

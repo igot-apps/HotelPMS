@@ -1,5 +1,6 @@
 import { prisma } from '../../shared/utils/prisma';
 import { moolreConfigFor, verifyGuestPayment } from './guest-payment.service';
+import { refreshWithdrawal } from './withdrawal.service';
 import { platformMoolreConfig, verifyMoolreSignature } from './moolre.client';
 import * as subscriptionService from './subscription.service';
 
@@ -15,6 +16,16 @@ export async function processMoolreWebhook(rawBody: unknown, signature: string |
   let event: any;
   try { event = JSON.parse(rawBody.toString('utf8')); }
   catch { throw failure('Invalid webhook payload.'); }
+  // Account webhooks (payouts) carry a list of hooks instead of one reference.
+  if (Array.isArray(event?.data?.hooks)) {
+    if (!verifyMoolreSignature(rawBody, signature, platformMoolreConfig()?.webhookSecret)) throw failure('Invalid Moolre webhook signature.', 401);
+    let handled = false;
+    for (const hook of event.data.hooks) {
+      const ref = hook?.externalref;
+      if (typeof ref === 'string' && ref.length <= 100 && ref.toUpperCase().startsWith('WD-')) handled = (await refreshWithdrawal(ref)) || handled;
+    }
+    return { handled };
+  }
   const reference = event?.data?.externalref;
   if (typeof reference !== 'string' || !reference || reference.length > 200) return { handled: false };
 

@@ -80,6 +80,7 @@ export const authenticate = async (
   // Let expired properties start a renewal payment; other writes remain locked.
   // Owners can always leave an expired property, add another (that one has its own subscription) or delete an unsubscribed branch.
   const isSubscriptionPaymentInitialization = req.originalUrl === '/api/payments/initialize' || req.originalUrl === '/api/payments/otp'
+    || req.originalUrl.startsWith('/api/payouts/') // a hotel can always withdraw its own money
     || req.originalUrl === '/api/auth/switch-property' || req.originalUrl === '/api/auth/properties'
     || (req.method === 'DELETE' && /^\/api\/auth\/properties\/\d+$/.test(req.originalUrl));
   // Only block WRITE requests (POST, PUT, DELETE, PATCH). Allow GET (reading) so they can see the billing page.

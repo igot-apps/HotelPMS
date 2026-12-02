@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Search, BedDouble, Users, CalendarDays, BarChart3, Sparkles,
-  LogOut, Settings, Building2, X, Shield, Crown, HandCoins, History, CalendarRange, UserRound
+  LogOut, Settings, Building2, X, Shield, Crown, HandCoins, History, CalendarRange, UserRound, Wallet
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { disablePushOnSignOut } from '../../lib/push';
@@ -34,6 +34,7 @@ const configItems = [
 // 🌟 NEW: Account / SaaS Items
 const accountItems = [
   // ✅ CHANGED: Now checks for the dedicated Billing permission
+  { to: '/wallet', icon: Wallet, label: 'Wallet', permission: 'CanManageBilling', managerOnly: true },
   { to: '/billing', icon: Crown, label: 'Billing & Plan', permission: 'CanManageBilling' }, 
   { to: '/profile', icon: UserRound, label: 'My profile' },
 ];

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, ShieldCheck, UserCog, Users } from 'lucide-react';
+import { AlertTriangle, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, ShieldCheck, UserCog, Users, Wallet } from 'lucide-react';
 import BrandMark from '../components/ui/BrandMark';
 import toast from 'react-hot-toast';
 import { getPlatformPaymentStatus, platformLogin } from '../api/platformAdmins';
@@ -9,10 +9,12 @@ import PlatformPropertiesPage from './PlatformPropertiesPage';
 import PlatformAdminsPage from './PlatformAdminsPage';
 import PlatformAccountPage from './PlatformAccountPage';
 import PlatformAiPage from './PlatformAiPage';
+import PlatformPayoutsPage from './PlatformPayoutsPage';
 import { usePlatformAuthStore } from '../store/platformAuthStore';
 
 const TABS = [
   { id: 'hotels', label: 'Hotels', icon: Building2 },
+  { id: 'payouts', label: 'Withdrawals', icon: Wallet },
   { id: 'admins', label: 'Administrators', icon: Users },
   { id: 'account', label: 'My account', icon: UserCog },
   { id: 'ai', label: 'AI assistants', icon: ShieldCheck },
@@ -107,6 +109,7 @@ export default function SuperAdminPage() {
             </div>
           )}
           {tab === 'hotels' && <PlatformPropertiesPage />}
+          {tab === 'payouts' && <PlatformPayoutsPage />}
           {tab === 'admins' && <PlatformAdminsPage currentUserId={user.userId} />}
           {tab === 'account' && <PlatformAccountPage />}
           {tab === 'ai' && <PlatformAiPage />}

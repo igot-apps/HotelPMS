@@ -907,3 +907,68 @@ model RoomIssue {
   @@index([roomId])
   @@map("room_issues")
 }
+
+// Hotel wallet: what the platform owes each hotel for online guest payments collected into the platform's
+// Moolre wallet. Rows are never edited or deleted, so they deliberately have no cascading relations.
+model HotelWalletEntry {
+  entryId    Int      @id @default(autoincrement())
+  propertyId Int
+  mode       String   @db.VarChar(10) // sandbox or live: test money can never be withdrawn as real money
+  type       String   @db.VarChar(30) // GuestPayment, CollectionFee, Withdrawal, WithdrawalFee, WithdrawalReturned, FeeCorrection, Adjustment
+  amount     Decimal  @db.Decimal(12, 2) // positive adds to the balance, negative takes from it
+  reference  String   @db.VarChar(200)
+  note       String?  @db.Text
+  createdBy  Int?
+  createdAt  DateTime @default(now())
+
+  @@unique([type, reference])
+  @@index([propertyId, mode, createdAt])
+  @@map("hotel_wallet_entries")
+}
+
+model HotelPayoutAccount {
+  propertyId Int       @id
+  channel    String    @db.VarChar(10)
+  receiver   String    @db.VarChar(20)
+  holderName String    @db.VarChar(200)
+  usableFrom DateTime
+  updatedBy  Int
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("hotel_payout_accounts")
+}
+
+model HotelWithdrawal {
+  withdrawalId  Int       @id @default(autoincrement())
+  propertyId    Int
+  mode          String    @db.VarChar(10)
+  reference     String    @unique @db.VarChar(100)
+  amount        Decimal   @db.Decimal(12, 2)
+  feeReserved   Decimal   @default(0) @db.Decimal(12, 2)
+  feeCharged    Decimal?  @db.Decimal(12, 2)
+  channel       String    @db.VarChar(10)
+  receiver      String    @db.VarChar(20)
+  holderName    String    @db.VarChar(200)
+  status        String    @default("Pending") @db.VarChar(20) // Pending, Paid, Failed, Reversed
+  activeKey     String?   @unique @db.VarChar(60) // set only while Pending: one open withdrawal per hotel
+  providerCode  String?   @db.VarChar(30)
+  providerTxId  String?   @db.VarChar(100)
+  requestedBy   Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+
+  @@index([propertyId, mode, createdAt])
+  @@index([status])
+  @@map("hotel_withdrawals")
+}
+
+model PayoutSettings {
+  id        Int      @id @default(1)
+  paused    Boolean  @default(true)
+  updatedBy Int?
+  updatedAt DateTime @updatedAt
+
+  @@map("payout_settings")
+}

@@ -23,6 +23,8 @@ import notificationsRoutes from './modules/notifications/notifications.routes';
 import guestRoutes from './modules/guest/guest.routes';
 import reservationRoutes from './modules/reservation/reservation.routes';
 import paymentRoutes from './modules/payment/payment.routes';
+import { payoutRoutes, platformPayoutRoutes } from './modules/payment/payout.routes';
+import { refreshOpenWithdrawals } from './modules/payment/withdrawal.service';
 import { moolreBaseUrl, moolreMode } from './modules/payment/moolre.client';
 import reportRoutes from './modules/reports/report.routes';
 import userRoutes from './modules/user/user.routes';
@@ -111,6 +113,8 @@ app.use('/api/push', pushRoutes);
 app.use('/api/guests', guestRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/payouts', payoutRoutes);
+app.use('/api/platform/payouts', platformPayoutRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/dashboard', dashboardRoutes);
@@ -153,6 +157,9 @@ if (require.main === module) {
   // Housekeepers: urgent rooms (guest arriving today) and the morning checkout/check-in summary.
   const checkHousekeeping = () => runHousekeepingAlerts().catch(() => console.warn('Could not check housekeeping notifications.'));
   setInterval(checkHousekeeping, 5 * 60 * 1000).unref();
+  // Withdrawals without a final answer are checked with Moolre until they have one.
+  const checkWithdrawals = () => refreshOpenWithdrawals().catch(() => console.warn('Could not check open withdrawals.'));
+  setInterval(checkWithdrawals, 60 * 1000).unref();
   const remindManagers = () => sendSubscriptionReminders().catch(() => console.warn('Could not check subscription reminders.'));
   void remindManagers();
   setInterval(remindManagers, 30 * 60 * 1000).unref();

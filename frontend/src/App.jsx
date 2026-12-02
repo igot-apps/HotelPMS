@@ -46,6 +46,7 @@ const CalendarPage = lazyPage(() => import('./pages/CalendarPage'));
 const AvailabilityPage = lazyPage(() => import('./pages/AvailabilityPage'));
 const RoomManagementPage = lazyPage(() => import('./pages/RoomManagementPage'));
 const UsersPage = lazyPage(() => import('./pages/UsersPage'));
+const WalletPage = lazyPage(() => import('./pages/WalletPage'));
 const BillingPage = lazyPage(() => import('./pages/BillingPage'));
 const MyProfilePage = lazyPage(() => import('./pages/MyProfilePage'));
 const GuestProfilePage = lazyPage(() => import('./pages/GuestProfilePage'));
@@ -153,6 +154,7 @@ function App() {
           <Route path="/rate-plans" element={<Navigate to="/room-management" replace />} />
           <Route path="/properties" element={<PropertiesPage />} />
           <Route path="/users" element={<UsersPage />} />
+          <Route path="/wallet" element={<WalletPage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/profile" element={<MyProfilePage />} />
         </Route>

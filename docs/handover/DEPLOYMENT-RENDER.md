@@ -29,6 +29,7 @@ unrelated old projects — ignore them.
 - `FRONTEND_URL` — used for links in emails and payment returns
 - `MOOLRE_ENV` (`sandbox`|`live`), `MOOLRE_USER`, `MOOLRE_PUBKEY`, `MOOLRE_ACCOUNT`, `MOOLRE_WEBHOOK_SECRET` — platform Moolre wallet (subscriptions, and guest bookings for hotels without their own keys). Callback URL: `/api/payments/webhooks/moolre` (see `backend/GUEST-PAYMENT-WEBHOOKS.md`)
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `GUEST_EMAIL_FROM`, `STAFF_EMAIL_MODE`
+- `MOOLRE_PRIVATE_KEY`, `PAYOUT_PROXY_URL`, `MOOLRE_PAYOUT_FEE_PERCENT`, `MOOLRE_LIVE_PAYOUTS` — hotel withdrawals (see `backend/WITHDRAWALS.md`)
 - `MOOLRE_SMS_VAS_KEY` — live SMS; without it SMS is only simulated (logged in-app)
 - `RENDER_API_KEY`, `RENDER_FRONTEND_SERVICE_ID`, `RENDER_FRONTEND_HOST`,
   `RENDER_CUSTOM_DOMAIN_LIMIT` — adding hotel custom domains to the frontend service
