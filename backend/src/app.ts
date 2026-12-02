@@ -41,6 +41,7 @@ import { runHousekeepingAlerts } from './modules/notifications/housekeeping-aler
 import { expireOnlineHolds } from './modules/reservation/online-hold.service';
 import { expireUnarrivedStays } from './modules/reservation/recovery.service';
 import { activateReadyWebsiteDomains } from './modules/property/domain-auto-activation.service';
+import { loadPaymentMode } from './modules/payment/payment-mode.service';
 import { sendSubscriptionReminders } from './modules/payment/subscription-reminder.service';
 
 // Load environment variables
@@ -60,7 +61,6 @@ app.use(safeErrorResponses);
 
 // ⚠️ CRITICAL: Moolre webhooks need the raw body for the signature check.
 app.use('/api/payments/webhooks/moolre', express.raw({ type: 'application/json' }));
-console.log(`💳 Moolre payments: ${moolreMode().toUpperCase()} (${moolreBaseUrl()})`);
 
 // Standard JSON parsing for everything else
 app.use(express.json({ limit: '2mb' }));
@@ -169,10 +169,20 @@ if (require.main === module) {
   }, 5 * 60 * 1000).unref();
   // The default Super Admin (PLATFORM_DEFAULT_ADMIN_EMAIL) always exists, so its password can be reset by email.
   void ensureDefaultAdmin().catch(error => console.error('Could not ensure the default platform administrator:', error instanceof Error ? error.message : error));
-  app.listen(PORT, () => {
+  // The payment mode must be known before any request: without it the server does not start.
+  const start = async () => {
+    for (let tries = 1; ; tries++) {
+      try { await loadPaymentMode(); break; }
+      catch (error) { if (tries >= 5) throw error; await new Promise(resolve => setTimeout(resolve, 3000)); }
+    }
+    console.log(`💳 Moolre payments: ${moolreMode().toUpperCase()} (${moolreBaseUrl()})`);
+    setInterval(() => loadPaymentMode().catch(() => console.warn('Could not reload the payment mode.')), 15000).unref();
+    app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}\n`);
     console.log(`📊 Environment: ${process.env.NODE_ENV}\n`);
-  });
+    });
+  };
+  start().catch(error => { console.error('Could not start the server:', error); process.exit(1); });
 }
 
 export default app;

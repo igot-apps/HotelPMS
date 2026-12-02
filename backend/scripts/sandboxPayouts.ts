@@ -23,16 +23,16 @@ async function main() {
     console.log(`\n== ${label} ${receiver}`);
     console.log('   name', await lookupHolder(config, 'MTN', receiver).catch(e => `error: ${e.message}`));
     const before = await balance();
-    const send = await sendPayout(config, { channel: 'MTN', receiver, amount: 10, reference });
+    const send = await sendPayout(config, { channel: 'MTN', receiver, amount: 10, reference, mode: 'sandbox' });
     console.log('   send ->', send.outcome, send.code, 'fee', send.fee);
-    console.log('   check ->', (await checkPayout(config, reference)).status, '| balance change', Math.round(((await balance())! - before!) * 100) / 100);
+    console.log('   check ->', (await checkPayout(config, reference, 'sandbox')).status, '| balance change', Math.round(((await balance())! - before!) * 100) / 100);
     if (receiver.endsWith('111')) {
       const b = await balance();
-      console.log('   again ->', (await sendPayout(config, { channel: 'MTN', receiver, amount: 10, reference })).outcome, '| balance change', (await balance())! - b!);
+      console.log('   again ->', (await sendPayout(config, { channel: 'MTN', receiver, amount: 10, reference, mode: 'sandbox' })).outcome, '| balance change', (await balance())! - b!);
     }
   }
   console.log('\nwaiting 75s for delayed results'); await new Promise(r => setTimeout(r, 75000));
-  for (const n of ['222', '444', '555', '666']) console.log(n, (await checkPayout(config, `WD-TEST-${run}-${n}`)).status);
-  console.log('unknown reference ->', (await checkPayout(config, `WD-NONE-${run}`)).status);
+  for (const n of ['222', '444', '555', '666']) console.log(n, (await checkPayout(config, `WD-TEST-${run}-${n}`, 'sandbox')).status);
+  console.log('unknown reference ->', (await checkPayout(config, `WD-NONE-${run}`, 'sandbox')).status);
 }
 main().catch(e => { console.error(e.message); process.exit(1); });

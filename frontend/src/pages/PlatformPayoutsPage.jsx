@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { adjustHotelWallet, checkWithdrawal, fetchPayoutOverview, resendWithdrawal, setLivePayouts, setPayoutsPaused } from '../api/payouts';
+import { adjustHotelWallet, checkWithdrawal, fetchPaymentMode, fetchPayoutOverview, resendWithdrawal, setLivePayouts, setPaymentMode, setPayoutsPaused } from '../api/payouts';
 import { getPlatformProperties } from '../api/platformProperties';
 import { SkeletonCards } from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
@@ -39,6 +39,66 @@ function AdjustForm({ onDone }) {
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       <button disabled={busy} className="btn-primary min-h-11">{busy ? 'Saving…' : 'Save adjustment'}</button>
     </form>
+  );
+}
+
+const MODE_WARNINGS = {
+  live: [
+    'Guest bookings and hotel subscriptions will charge real money, for every hotel.',
+    'This includes hotels that use their own Moolre keys.',
+    'Test bookings and subscriptions already marked paid stay as they are. Check and clear them first.',
+    'Test balances are hidden. Live balances start separately.',
+    'Live withdrawals are turned off. You turn them on again as a separate step.',
+    'Make sure Moolre has whitelisted your fixed IPs and allowed you to hold money for several hotels.',
+  ],
+  sandbox: [
+    'Nobody can pay you. Bookings and subscriptions can be marked paid without any money arriving.',
+    'Anyone can book a room for free using the test number.',
+    'A real payment that has not been confirmed yet may not be recorded until you go back to live.',
+    'Live balances are hidden and stay safe until you go back to live.',
+  ],
+};
+
+function PaymentModeSwitch({ onDone }) {
+  const { data, error: loadError } = useQuery({ queryKey: ['payment-mode'], queryFn: fetchPaymentMode });
+  const empty = { confirm: '', password: '' };
+  const [asking, setAsking] = useState(false);
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const close = () => { setAsking(false); setForm(empty); setError(''); };
+  if (loadError) return <p role="alert" className="text-sm text-danger-700">{message(loadError)}</p>;
+  if (!data) return <SkeletonCards count={1} className="grid" cardClassName="h-24" label="Loading payment mode…" />;
+  const live = data.mode === 'live';
+  const next = live ? 'sandbox' : 'live';
+  const word = live ? 'TEST' : 'LIVE';
+  const save = async (event) => {
+    event.preventDefault(); setBusy(true); setError('');
+    try { await setPaymentMode({ mode: next, ...form }); toast.success(next === 'live' ? 'Payments are live.' : 'Payments are in test mode.'); close(); onDone(); }
+    catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  return (
+    <section className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0"><h2 className="font-semibold text-text">Payment mode: {live ? 'Live (real money)' : 'Test (sandbox)'}</h2>
+          <p className="text-sm text-text-muted">Controls every Moolre payment: guest bookings, hotel subscriptions and withdrawals.</p>
+          {!live && !data.liveAllowedHere && <p className="text-sm text-text-muted">Live mode is only available on the online server.</p>}</div>
+        {!asking && (live || data.liveAllowedHere) && <button onClick={() => setAsking(true)} className={`${live ? 'btn-danger' : 'btn-secondary'} min-h-11`}>{live ? 'Switch to test' : 'Go live'}</button>}
+      </div>
+      {asking && <form onSubmit={save} className="mt-4 space-y-4">
+        <div role="alert" className={`rounded-xl border p-3 text-sm ${live ? 'border-danger-200 bg-danger-50 text-danger-700' : 'border-warning-200 bg-warning-50 text-warning-800'}`}>
+          <p className="font-semibold">Before you switch to {live ? 'test mode' : 'live'}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">{MODE_WARNINGS[next].map((text) => <li key={text}>{text}</li>)}</ul>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-medium text-text">Type {word} to confirm<input required name="mode-confirm" autoComplete="off" value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))} className={field} /></label>
+          <label className="text-sm font-medium text-text">Your password<input required type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className={field} /></label>
+        </div>
+        {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
+        <div className="flex flex-wrap gap-2"><button disabled={busy || form.confirm !== word} className={`${live ? 'btn-danger' : 'btn-primary'} min-h-11`}>{busy ? 'Checking…' : live ? 'Switch to test mode' : 'Go live with real money'}</button><button type="button" onClick={close} className="btn-secondary min-h-11">Cancel</button></div>
+      </form>}
+    </section>
   );
 }
 
@@ -90,6 +150,7 @@ export default function PlatformPayoutsPage() {
       </div>
       {missing.length > 0 && <p className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">Not set on the server: {missing.join(', ')}.</p>}
       {data.shortfall > 0 && <p role="alert" className="rounded-xl border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">The Moolre wallet is {money(data.shortfall)} short of what hotels are owed. Check it before letting hotels withdraw.</p>}
+      <PaymentModeSwitch onDone={() => queryClient.invalidateQueries()} />
       <LiveSwitch data={data} onDone={() => queryClient.invalidateQueries({ queryKey: ['platform-payouts'] })} />
       <div className="grid gap-4 sm:grid-cols-3">
         {[['Owed to hotels', money(data.owed)], ['Moolre wallet', data.moolreBalance === null ? 'Not available' : money(data.moolreBalance)], ['Status', data.paused ? 'Paused' : 'On']].map(([label, value]) => <div key={label} className="card p-5"><p className="text-sm text-text-muted">{label}</p><p className="mt-1 text-xl font-semibold text-text">{value}</p></div>)}

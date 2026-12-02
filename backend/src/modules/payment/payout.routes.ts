@@ -1,6 +1,7 @@
 import { NextFunction, Router, Response } from 'express';
 import { authenticate, AuthRequest, requirePermission, requirePlatformAdmin } from '../../shared/middleware/auth.middleware';
 import { idempotency } from '../../shared/middleware/idempotency';
+import { getPaymentMode, setPaymentMode } from './payment-mode.service';
 import * as withdrawals from './withdrawal.service';
 
 // The idempotency record keeps a fast hash of the body: take the password out of it first.
@@ -30,6 +31,8 @@ export const platformPayoutRoutes = Router();
 platformPayoutRoutes.use(authenticate, requirePlatformAdmin, hidePassword, idempotency);
 platformPayoutRoutes.get('/', handle(() => withdrawals.getPayoutOverview()));
 platformPayoutRoutes.put('/paused', handle(req => withdrawals.setPayoutsPaused(req.user!.userId, req.body?.paused)));
+platformPayoutRoutes.get('/mode', handle(() => getPaymentMode()));
+platformPayoutRoutes.put('/mode', handle(req => setPaymentMode(req.user!.userId, bodyOf(req))));
 platformPayoutRoutes.put('/live', handle(req => withdrawals.setLivePayouts(req.user!.userId, bodyOf(req))));
 platformPayoutRoutes.post('/adjustments', handle(req => withdrawals.adjustWallet(req.user!.userId, bodyOf(req))));
 platformPayoutRoutes.post('/:id/check', handle(req => withdrawals.adminCheck(req.user!.userId, req.params.id)));

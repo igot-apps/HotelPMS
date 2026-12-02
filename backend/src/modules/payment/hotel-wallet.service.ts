@@ -9,10 +9,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Records an online guest payment that landed in the PLATFORM wallet. Called inside the same transaction
  * that records the payment. Payments into a hotel's own Moolre wallet are never added.
  */
-export async function creditGuestPayment(tx: any, p: { propertyId: number; account: string; amount: number; reference: string; providerData?: any }) {
+export async function creditGuestPayment(tx: any, p: { propertyId: number; account: string; amount: number; reference: string; providerData?: any; mode?: 'live' | 'sandbox' }) {
   const platform = platformMoolreConfig();
   if (!platform || String(p.account) !== String(platform.account)) return;
-  const mode = moolreMode();
+  const mode = p.mode ?? moolreMode(); // the Moolre that confirmed it
   await tx.hotelWalletEntry.create({ data: { propertyId: p.propertyId, mode, type: 'GuestPayment', amount: round2(p.amount), reference: p.reference } });
   // Moolre's reported collection fee is passed on to the hotel as its own visible line.
   const raw = p.providerData?.fee;

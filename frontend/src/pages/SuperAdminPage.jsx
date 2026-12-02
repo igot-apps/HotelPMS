@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, ShieldCheck, UserCog, Users, Wallet } from 'lucide-react';
 import BrandMark from '../components/ui/BrandMark';
@@ -50,7 +50,11 @@ export default function SuperAdminPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [accessError, setAccessError] = useState('');
-  const [tab, setTab] = useState('hotels');
+  // The open tab lives in the address (?tab=...) so a refresh or Back keeps it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab = TABS.some(({ id }) => id === requestedTab) ? requestedTab : 'hotels';
+  const setTab = (id) => { if (id !== tab) setSearchParams(id === 'hotels' ? {} : { tab: id }); };
 
   const signIn = useMutation({
     mutationFn: ({ email, password: pw }) => platformLogin(email, pw),

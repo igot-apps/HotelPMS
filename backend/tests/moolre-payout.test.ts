@@ -29,7 +29,7 @@ describe('payout replies', () => {
   });
   it('a lost reply is pending, and the same reference is the idempotency key', async () => {
     post.mockRejectedValueOnce(new Error('timeout'));
-    const p = { channel: 'MTN', receiver: '0240000111', amount: 5, reference: 'WD-1' };
+    const p = { channel: 'MTN', receiver: '0240000111', amount: 5, reference: 'WD-1', mode: 'sandbox' as const };
     expect((await sendPayout(config, p)).outcome).toBe('pending');
     expect(post.mock.calls[0][1]).toMatchObject({ amount: '5.00', externalref: 'WD-1' });
     expect(post.mock.calls[0][2].headers).toMatchObject({ 'X-API-KEY': 'private', 'Idempotency-Key': 'WD-1' });
@@ -38,7 +38,7 @@ describe('payout replies', () => {
   it('sends only the payout call through the fixed-IP proxy', async () => {
     process.env.PAYOUT_PROXY_URL = 'https://user:pass@proxy.test:443';
     post.mockResolvedValueOnce({ data: reply('OBGH01', 1, {}) }).mockResolvedValueOnce({ data: reply('AVD01', 1, 'AMA MENSAH') });
-    await sendPayout(config, { channel: 'MTN', receiver: '0240000111', amount: 5, reference: 'WD-1' });
+    await sendPayout(config, { channel: 'MTN', receiver: '0240000111', amount: 5, reference: 'WD-1', mode: 'sandbox' });
     expect(await lookupHolder(config, 'MTN', '0240000111')).toBe('AMA MENSAH');
     expect(post.mock.calls[0][2].httpsAgent).toBeDefined();
     expect(post.mock.calls[1][2].httpsAgent).toBeUndefined();

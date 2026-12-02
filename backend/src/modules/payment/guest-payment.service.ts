@@ -102,7 +102,7 @@ export async function verifyGuestPayment(propertyCode: string, reference: string
       verifiedProvider: 'Moolre', verifiedAt: new Date(), // confirmed by Moolre: never editable
       notes: 'Online mobile money payment verified with Moolre.',
     } });
-    await creditGuestPayment(tx, { propertyId: property.propertyId, account: moolre.account, amount, reference, providerData: provider.data });
+    await creditGuestPayment(tx, { propertyId: property.propertyId, account: moolre.account, amount, reference, providerData: provider.data, mode: provider.mode });
     await tx.reservation.update({ where: { reservationId }, data: {
       amountPaid: { increment: amount },
       ...(restored ? { status: 'Confirmed' as const } : late ? { status: 'Expired' as const } : reservation.status === 'Pending' ? { status: 'Confirmed' as const } : {}),

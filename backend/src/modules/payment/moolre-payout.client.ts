@@ -28,11 +28,11 @@ export function payoutFeePercent(): number {
 
 type Reply = { status: number; code: string; message: string; data?: any };
 
-async function call(config: PayoutConfig, path: string, body: object, options: { idempotencyKey?: string; proxy?: boolean } = {}): Promise<Reply> {
+async function call(config: PayoutConfig, path: string, body: object, options: { idempotencyKey?: string; proxy?: boolean; mode?: PayoutMode } = {}): Promise<Reply> {
   const proxyUrl = options.proxy ? process.env.PAYOUT_PROXY_URL?.trim() : undefined;
   let response;
   try {
-    response = await axios.post(moolreBaseUrl() + path, body, {
+    response = await axios.post(moolreBaseUrl(options.mode) + path, body, {
       headers: { 'Content-Type': 'application/json', 'X-API-USER': config.user, 'X-API-KEY': config.key, ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}) },
       timeout: 25000,
       validateStatus: () => true,
@@ -72,13 +72,13 @@ export function interpretPayout(reply: Reply, reference: string): PayoutResult {
 }
 
 /** Sends money. A lost reply is 'pending': the same reference is checked, never replaced. */
-export async function sendPayout(config: PayoutConfig, p: { channel: string; receiver: string; amount: number; reference: string }): Promise<PayoutResult> {
+export async function sendPayout(config: PayoutConfig, p: { channel: string; receiver: string; amount: number; reference: string; mode: PayoutMode }): Promise<PayoutResult> {
   const body = {
     type: 1, channel: p.channel, currency: 'GHS', amount: p.amount.toFixed(2), receiver: p.receiver,
     externalref: p.reference, reference: 'Hotel withdrawal', accountnumber: config.account,
   };
   try {
-    return interpretPayout(await call(config, '/open/transact/transfer', body, { idempotencyKey: p.reference, proxy: true }), p.reference);
+    return interpretPayout(await call(config, '/open/transact/transfer', body, { idempotencyKey: p.reference, proxy: true, mode: p.mode }), p.reference);
   } catch {
     return { outcome: 'pending', code: 'NETWORK', transactionId: null, fee: null };
   }
@@ -86,8 +86,8 @@ export async function sendPayout(config: PayoutConfig, p: { channel: string; rec
 
 export type PayoutStatus = { status: 'paid' | 'failed' | 'pending' | 'not_found'; code: string; transactionId: string | null; fee: number | null; amount: number | null };
 
-export async function checkPayout(config: PayoutConfig, reference: string): Promise<PayoutStatus> {
-  const reply = await call(config, '/open/transact/status', { type: 1, idtype: '1', id: reference, accountnumber: config.account });
+export async function checkPayout(config: PayoutConfig, reference: string, mode: PayoutMode): Promise<PayoutStatus> {
+  const reply = await call(config, '/open/transact/status', { type: 1, idtype: '1', id: reference, accountnumber: config.account }, { mode });
   const data = reply.data && typeof reply.data === 'object' ? reply.data : {};
   const result = {
     code: reply.code, transactionId: data.transactionid ? String(data.transactionid).slice(0, 100) : null,

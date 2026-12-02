@@ -967,6 +967,7 @@ model HotelWithdrawal {
 model PayoutSettings {
   id        Int      @id @default(1)
   paused    Boolean  @default(true)
+  paymentMode String? @db.VarChar(10) // live | sandbox for ALL Moolre payments; empty = MOOLRE_ENV
   liveEnabled Boolean @default(false) // real money may leave the wallet (Super Admin switch, live mode only)
   updatedBy Int?
   updatedAt DateTime @updatedAt

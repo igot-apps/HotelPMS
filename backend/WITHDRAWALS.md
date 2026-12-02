@@ -15,7 +15,8 @@ withdraws the balance to mobile money under **Wallet**; Super Admin controls it 
    also checks open withdrawals every minute, so a missed webhook is not fatal.
 3. Super Admin → Withdrawals → Turn withdrawals on (paused by default). In live mode, also turn on **Live withdrawals** (password needed).
 
-`MOOLRE_ENV` switches **all** Moolre payments. Never set it to sandbox on the live service. Sandbox and live
+Super Admin → Withdrawals → **Payment mode** switches **all** Moolre payments. `MOOLRE_ENV` only applies until a mode
+has been chosen there. Never go back to test mode once real hotels take payments. Live needs the online server. Sandbox and live
 balances are kept apart.
 
 ## Rules

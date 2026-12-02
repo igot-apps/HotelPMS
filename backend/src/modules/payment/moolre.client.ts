@@ -6,8 +6,17 @@ export type MoolreConfig = { user: string; pubkey: string; account: string; webh
 export type MoolreChannel = 'MTN' | 'TELECEL' | 'AT';
 
 export const MOOLRE_CHANNELS: MoolreChannel[] = ['MTN', 'TELECEL', 'AT'];
-export const moolreMode = () => (process.env.MOOLRE_ENV === 'live' ? 'live' : 'sandbox');
-export const moolreBaseUrl = () => (moolreMode() === 'live' ? 'https://api.moolre.com' : 'https://sandbox.moolre.com');
+export type MoolreMode = 'live' | 'sandbox';
+// The Super Admin's choice (saved in the database). MOOLRE_ENV is only used until one is made.
+let modeOverride: MoolreMode | null = null;
+export const setMoolreModeOverride = (mode: unknown) => { modeOverride = mode === 'live' || mode === 'sandbox' ? mode : null; };
+/** A copy of the live database on a developer's computer must never charge real money. */
+export const liveAllowedHere = () => process.env.RENDER === 'true' || process.env.NODE_ENV === 'production';
+export const moolreMode = (): MoolreMode => {
+  if (modeOverride === 'live') return liveAllowedHere() ? 'live' : 'sandbox';
+  return modeOverride ?? (process.env.MOOLRE_ENV === 'live' ? 'live' : 'sandbox');
+};
+export const moolreBaseUrl = (mode: MoolreMode = moolreMode()) => (mode === 'live' ? 'https://api.moolre.com' : 'https://sandbox.moolre.com');
 
 export function platformMoolreConfig(): MoolreConfig | null {
   const user = process.env.MOOLRE_USER?.trim();
@@ -37,8 +46,8 @@ export function normalizeChannel(channel: unknown): MoolreChannel | null {
 
 type MoolreReply = { status: number; code: string; message: string; data?: any };
 
-async function call(config: MoolreConfig, path: string, body: object, extraHeaders: Record<string, string> = {}): Promise<MoolreReply> {
-  const response = await axios.post(moolreBaseUrl() + path, body, {
+async function call(config: MoolreConfig, path: string, body: object, extraHeaders: Record<string, string> = {}, mode: MoolreMode = moolreMode()): Promise<MoolreReply> {
+  const response = await axios.post(moolreBaseUrl(mode) + path, body, {
     headers: { 'Content-Type': 'application/json', 'X-API-USER': config.user, 'X-API-PUBKEY': config.pubkey, ...extraHeaders },
     timeout: 20000,
     validateStatus: () => true,
@@ -73,9 +82,10 @@ export async function initiatePayment(config: MoolreConfig, p: { channel: string
     amount: amount.toFixed(2), externalref: p.externalref, accountnumber: String(config.account),
   };
   if (p.otpcode) body.otpcode = p.otpcode;
-  if (moolreMode() !== 'live' && process.env.MOOLRE_SKIP_OTP === 'true') body.skipotp = true;
+  const mode = moolreMode();
+  if (mode !== 'live' && process.env.MOOLRE_SKIP_OTP === 'true') body.skipotp = true;
   try {
-    const reply = await call(config, '/open/transact/payment', body, p.idempotencyKey ? { 'Idempotency-Key': p.idempotencyKey } : {});
+    const reply = await call(config, '/open/transact/payment', body, p.idempotencyKey ? { 'Idempotency-Key': p.idempotencyKey } : {}, mode);
     if (UNKNOWN_CODES.has(reply.code)) return { outcome: 'unknown', code: reply.code, message: String(reply.message || '') };
     return interpretInitiate(reply);
   } catch (error: any) {
@@ -83,16 +93,16 @@ export async function initiatePayment(config: MoolreConfig, p: { channel: string
   }
 }
 
-export type StatusResult = { status: 'success' | 'failed' | 'pending' | 'not_found'; code: string; amount: number | null; externalref: string | null; data: any };
+export type StatusResult = { status: 'success' | 'failed' | 'pending' | 'not_found'; code: string; amount: number | null; externalref: string | null; data: any; mode?: MoolreMode };
 
 /** Checks a collection by externalref. Throws on auth/config errors so callers treat the result as uncertain. */
-export async function checkPaymentStatus(config: MoolreConfig, externalref: string): Promise<StatusResult> {
-  const reply = await call(config, '/open/transact/status', { type: 1, idtype: '1', id: externalref, accountnumber: String(config.account) });
+export async function checkPaymentStatus(config: MoolreConfig, externalref: string, mode: MoolreMode = moolreMode()): Promise<StatusResult> {
+  const reply = await call(config, '/open/transact/status', { type: 1, idtype: '1', id: externalref, accountnumber: String(config.account) }, {}, mode);
   const data = reply.data && typeof reply.data === 'object' ? reply.data : null;
   const tx = data ? Number(data.txstatus) : NaN;
   const amount = data && data.amount !== undefined && data.amount !== null ? Number(data.amount) : null;
   const ref = data?.externalref ? String(data.externalref) : null;
-  if (reply.status === 1 && tx === 1) return { status: 'success', code: reply.code, amount, externalref: ref, data };
+  if (reply.status === 1 && tx === 1) return { status: 'success', code: reply.code, amount, externalref: ref, data, mode };
   if (tx === 2 || reply.code === 'SS02') return { status: 'failed', code: reply.code, amount, externalref: ref, data };
   if (reply.code === 'SS07') return { status: 'not_found', code: reply.code, amount, externalref: ref, data };
   if (reply.code === 'SS08' || tx === 0 || UNKNOWN_CODES.has(reply.code)) return { status: 'pending', code: reply.code, amount, externalref: ref, data };

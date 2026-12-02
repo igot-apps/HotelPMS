@@ -6,7 +6,7 @@ import { notifyStaffLater } from '../notifications/push.service';
 import { normalizeChannel, normalizePayer, platformMoolreConfig } from './moolre.client';
 import { moolreConfigFor } from './guest-payment.service';
 import { walletBalance } from './hotel-wallet.service';
-import { checkPayout, lookupHolder, moolreBalance, payoutConfig, payoutFeePercent, payoutMode, payoutsAllowed, sendPayout } from './moolre-payout.client';
+import { checkPayout, lookupHolder, moolreBalance, payoutConfig, payoutFeePercent, payoutMode, payoutsAllowed, PayoutMode, sendPayout } from './moolre-payout.client';
 
 const failure = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -25,7 +25,7 @@ async function requireManager(userId: number, propertyId: number) {
 }
 
 const attempts = new Map<number, { count: number; until: number }>();
-async function requirePassword(userId: number, passwordHash: string, password: unknown) {
+export async function requirePassword(userId: number, passwordHash: string, password: unknown) {
   const now = Date.now();
   const current = attempts.get(userId);
   const entry = current && current.until > now ? current : { count: 0, until: now + 10 * 60 * 1000 };
@@ -144,9 +144,10 @@ export async function requestWithdrawal(userId: number, propertyId: number, inpu
     withdrawal = await prisma.$transaction(async tx => {
       await lockWallet(tx, propertyId);
       const switches = await payoutSwitches(tx);
-      if (switches.paused || !switches.allowed) throw failure('Withdrawals are paused for now. Your balance is safe.', 503);
+      if (switches.paused || !switches.allowed || payoutMode() !== mode) throw failure('Withdrawals are paused for now. Your balance is safe.', 503);
       const account = await tx.hotelPayoutAccount.findUnique({ where: { propertyId } });
       if (!account) throw failure('Add your mobile money number first.');
+      if (mode === 'live' && /^SANDBOX/i.test(account.holderName)) throw failure('Your saved number is a test number. Change it to your own mobile money number.');
       if (account.usableFrom > new Date()) throw failure('Your new withdrawal number can be used 24 hours after it was changed.');
       if (await tx.hotelWithdrawal.findFirst({ where: { propertyId, mode, status: 'Pending' } })) throw failure('Another withdrawal is still being processed. Wait for it to finish.', 409);
       const balance = await walletBalance(tx, propertyId, mode);
@@ -163,7 +164,7 @@ export async function requestWithdrawal(userId: number, propertyId: number, inpu
     throw error;
   }
 
-  const result = await sendPayout(config, { channel: withdrawal.channel, receiver: withdrawal.receiver, amount, reference });
+  const result = await sendPayout(config, { channel: withdrawal.channel, receiver: withdrawal.receiver, amount, reference, mode });
   await recordSend(reference, result, true);
   // Moolre answers a failed send with txstatus 3; its status API then gives the final result straight away.
   if (result.outcome === 'pending' && result.code !== 'NETWORK') await refreshWithdrawal(reference).catch(() => {});
@@ -218,8 +219,9 @@ async function settle(reference: string, answer: 'Paid' | 'Failed', info: Final,
 /** Asks Moolre for the truth about one withdrawal. Used by the webhook, the timer and the admin. */
 export async function refreshWithdrawal(rawReference: string, actorId?: number): Promise<boolean> {
   const w = await prisma.hotelWithdrawal.findFirst({ where: { reference: { equals: rawReference, mode: 'insensitive' } } });
-  if (!w || w.mode !== payoutMode()) return false;
-  const status = await checkPayout(requireConfig(), w.reference);
+  if (!w) return false;
+  // Asked at the Moolre it was sent to, even after the mode was switched.
+  const status = await checkPayout(requireConfig(), w.reference, w.mode as PayoutMode);
   if (status.status === 'paid') {
     if (status.amount !== null && Math.round(status.amount * 100) !== Math.round(Number(w.amount) * 100)) {
       console.error('[withdrawals] amount from Moolre does not match', { reference: w.reference });
@@ -236,7 +238,7 @@ export async function refreshWithdrawal(rawReference: string, actorId?: number):
 
 export async function refreshOpenWithdrawals() {
   if (!payoutConfig()) return;
-  const open = await prisma.hotelWithdrawal.findMany({ where: { status: 'Pending', mode: payoutMode(), createdAt: { lt: new Date(Date.now() - 30_000) } }, orderBy: { updatedAt: 'asc' }, take: 20, select: { reference: true } });
+  const open = await prisma.hotelWithdrawal.findMany({ where: { status: 'Pending', createdAt: { lt: new Date(Date.now() - 30_000) } }, orderBy: { updatedAt: 'asc' }, take: 20, select: { reference: true } });
   for (const { reference } of open) {
     try { await refreshWithdrawal(reference); } catch { console.warn('[withdrawals] status check failed; will retry', { reference }); }
   }
@@ -333,12 +335,12 @@ export async function adminResend(adminId: number, id: unknown) {
   if (!switches.allowed || switches.paused) throw failure('Withdrawals are paused or not switched on.', 409);
   if (Date.now() - w.createdAt.getTime() < 2 * 60 * 1000) throw failure('Wait 2 minutes before sending this again.', 409);
   const config = requireConfig();
-  if ((await checkPayout(config, w.reference)).status !== 'not_found') {
+  if ((await checkPayout(config, w.reference, w.mode as PayoutMode)).status !== 'not_found') {
     await refreshWithdrawal(w.reference, adminId);
     return getPayoutOverview();
   }
   await prisma.auditLog.create({ data: { userId: adminId, propertyId: w.propertyId, entityType: 'Withdrawal', entityId: w.withdrawalId, action: 'WithdrawalResent', newData: { reference: w.reference, amount: Number(w.amount) } } });
-  const result = await sendPayout(config, { channel: w.channel, receiver: w.receiver, amount: Number(w.amount), reference: w.reference });
+  const result = await sendPayout(config, { channel: w.channel, receiver: w.receiver, amount: Number(w.amount), reference: w.reference, mode: w.mode as PayoutMode });
   await recordSend(w.reference, result, false, adminId);
   return getPayoutOverview();
 }
