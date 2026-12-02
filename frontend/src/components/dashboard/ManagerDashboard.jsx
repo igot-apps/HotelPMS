@@ -91,17 +91,6 @@ export default function ManagerDashboard() {
             value={report.isError ? '—' : `${summary.occupancyRate || 0}% full`}
             hint={report.data ? `${summary.actualOccupiedNights || 0} of ${summary.totalAvailableNights || 0} room-nights · avg ${cash(summary.adr)} per night sold · ${cash(summary.revpar)} per room` : ''} />
         </div>
-
-        {/* Current state — not affected by the period */}
-        <div className="rounded-xl border border-border bg-background p-3">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">Right now</p>
-          <div className="flex flex-wrap gap-2">
-            <NowChip to="/reservations?status=InHouse" icon={Wallet} tone={owedInHouse > 0 ? 'danger' : 'neutral'} text={`Owed by guests still here: ${cash(owedInHouse)}`} />
-            <NowChip onClick={() => setOwedOpen(true)} icon={Receipt} tone={owedAfterTotal > 0 ? 'danger' : 'neutral'} text={`Owed after checkout · last 3 days: ${cash(owedAfterTotal)} (${owedAfterCount})`} />
-            <NowChip to="/rooms" icon={BedDouble} tone="neutral" text={glance.data ? `Rooms taken tonight: ${glance.data.rooms.occupiedTonight} of ${glance.data.rooms.total}` : 'Rooms taken tonight: —'} />
-            {todo.map(({ to: link, icon, text }) => <NowChip key={text} to={link} icon={icon} tone="warning" text={text} />)}
-          </div>
-        </div>
       </section>
 
       {/* Staff accountability — the selected period */}
@@ -189,6 +178,17 @@ export default function ManagerDashboard() {
           </>
         )}
       </section>
+
+      {/* Current state — not affected by the period */}
+      <div className="rounded-xl border border-border bg-background p-3">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">Right now</p>
+        <div className="flex flex-wrap gap-2">
+          <NowChip to="/reservations?status=InHouse" icon={Wallet} tone={owedInHouse > 0 ? 'danger' : 'neutral'} text={`Owed by guests still here: ${cash(owedInHouse)}`} />
+          <NowChip onClick={() => setOwedOpen(true)} icon={Receipt} tone={owedAfterTotal > 0 ? 'danger' : 'neutral'} text={`Owed after checkout · last 3 days: ${cash(owedAfterTotal)} (${owedAfterCount})`} />
+          <NowChip to="/rooms" icon={BedDouble} tone="neutral" text={glance.data ? `Rooms taken tonight: ${glance.data.rooms.occupiedTonight} of ${glance.data.rooms.total}` : 'Rooms taken tonight: —'} />
+          {todo.map(({ to: link, icon, text }) => <NowChip key={text} to={link} icon={icon} tone="warning" text={text} />)}
+        </div>
+      </div>
 
       {/* Business trend — only for periods longer than a day */}
       {!single && (
