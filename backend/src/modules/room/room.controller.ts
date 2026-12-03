@@ -121,8 +121,21 @@ export const updateRoom = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ success: false, message: 'You do not have access to this room' });
     }
 
+    delete req.body?.propertyId; // a room never moves to another hotel
     const updated = await roomService.updateRoom(roomId, req.body, { userId: req.user!.userId, propertyId: room.propertyId });
     return res.status(200).json({ success: true, data: updated });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// Bookings that would be affected by taking this room out of use (a warning only; maintenance is never blocked).
+export const getUpcomingBookings = async (req: AuthRequest, res: Response) => {
+  try {
+    const roomId = getParamId(req);
+    const room = await roomService.getRoomById(roomId);
+    if (!req.user?.propertyId || room.propertyId !== req.user.propertyId) return res.status(403).json({ success: false, message: 'You do not have access to this room' });
+    return res.status(200).json({ success: true, data: await roomService.upcomingBookings(roomId, req.user.propertyId) });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.message });
   }

@@ -24,11 +24,11 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
     (new Date(room.checkOutDate || reservation.checkOutDate) - new Date(room.checkInDate || reservation.checkInDate))
       / (1000 * 60 * 60 * 24)
   ));
-  const latestCheckOutDate = reservation.reservationRooms?.reduce((latest, room) => {
+  const latestCheckOutDate = reservation.reservationRooms?.filter(room => !room.removedAt).reduce((latest, room) => {
     const roomCheckOut = new Date(room.checkOutDate || reservation.checkOutDate);
     return roomCheckOut > latest ? roomCheckOut : latest;
   }, new Date(reservation.checkOutDate)) || new Date(reservation.checkOutDate);
-  const nights = reservation.reservationRooms?.reduce((maximum, room) => Math.max(maximum, getRoomNights(room)), 0)
+  const nights = reservation.reservationRooms?.filter(room => !room.removedAt).reduce((maximum, room) => Math.max(maximum, getRoomNights(room)), 0)
     || Math.max(0, Math.ceil((latestCheckOutDate - new Date(reservation.checkInDate)) / (1000 * 60 * 60 * 24)));
 
   return (
@@ -120,6 +120,7 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
                 </thead>
                 <tbody>
                   {reservation.reservationRooms?.map((rr) => {
+                    if (rr.removedAt) return penaltyOf(rr) > 0 ? <tr key={rr.reservationRoomId} className="border-b border-gray-100"><td className="py-2 text-gray-700" colSpan={3}>Cancelled room {rr.roomNumberSnapshot} (kept)</td><td className="text-right py-2 font-semibold text-gray-900">{formatCurrency(penaltyOf(rr))}</td></tr> : null;
                     const rate = parseFloat(rr.agreedPricePerNight || 0);
                     const roomNights = getRoomNights(rr);
                     const subtotal = rate * roomNights;
@@ -143,6 +144,7 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
                       </Fragment>
                     );
                   })}
+                  {reservation.charges?.map((charge) => <tr key={`c${charge.chargeId}`} className="border-b border-gray-100"><td className="py-2 text-gray-700" colSpan={3}>{charge.description}</td><td className="text-right py-2 font-semibold text-gray-900">{formatCurrency(charge.amount)}</td></tr>)}
                 </tbody>
               </table>
             </div>

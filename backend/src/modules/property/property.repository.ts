@@ -131,13 +131,25 @@ export const findAllActiveProperties = async (propertyId?: number) => {
   });
 };
 
+// Payment keys and photos are recorded only as "changed"; their values never reach the audit log.
+const HIDDEN_SETTINGS = ['moolreUsername', 'moolrePublicKey', 'moolreAccountNumber', 'moolreWebhookSecret', 'paystackSecretKey', 'coverImage', 'galleryImages'];
+
 export const updateProperty = async (
   propertyId: number,
-  data: any
+  data: any,
+  actorUserId?: number
 ) => {
-  return prisma.property.update({
-    where: { propertyId },
-    data,
+  if (!actorUserId) return prisma.property.update({ where: { propertyId }, data });
+  return prisma.$transaction(async tx => {
+    const before: any = await tx.property.findUnique({ where: { propertyId } });
+    const after: any = await tx.property.update({ where: { propertyId }, data });
+    const same = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const changed = Object.keys(data).filter(field => !same(before?.[field], after[field]));
+    if (changed.length) {
+      const pick = (row: any) => Object.fromEntries(changed.map(field => [field, HIDDEN_SETTINGS.includes(field) ? 'changed' : row?.[field] ?? null]));
+      await tx.auditLog.create({ data: { propertyId, userId: actorUserId, entityType: 'Property', entityId: propertyId, action: 'HotelSettingsChanged', oldData: JSON.parse(JSON.stringify(pick(before))), newData: JSON.parse(JSON.stringify({ changed, ...pick(after) })) } });
+    }
+    return after;
   });
 };
 
@@ -190,6 +202,8 @@ export const resetPropertyData = async (propertyId: number, confirmationCode: st
     }
 
     await tx.refund.deleteMany({ where: { propertyId } });
+    await tx.cashMovement.deleteMany({ where: { propertyId } });
+    await tx.shiftNote.deleteMany({ where: { propertyId } });
     await tx.cashCountIssue.deleteMany({ where: { propertyId } });
     await tx.cashCount.deleteMany({ where: { propertyId } });
     await tx.payment.deleteMany({ where: { OR: [{ propertyId }, { reservation: { propertyId } }] } });

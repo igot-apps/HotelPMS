@@ -24,7 +24,7 @@ export async function cancelGuestReservation(reservationId: string, guestId: num
     await tx.reservationRoom.updateMany({ where: { reservationId, status: 'Reserved' }, data: { status: 'Cancelled' } });
     const { refundDue, refundStatus, refundPolicy } = cancellationRefund(paidAtHotel(booking), await hotelIsNonRefundable(tx, booking.propertyId));
     await tx.reservation.update({ where: { reservationId }, data: { status: 'Cancelled', cancellationDate: new Date(), refundDue, refundStatus } });
-    await tx.auditLog.create({ data: { entityType: 'Reservation', action: 'GuestCancelledReservation',
+    await tx.auditLog.create({ data: { propertyId: booking.propertyId, entityType: 'Reservation', action: 'GuestCancelledReservation',
       oldData: { reservationId, status: booking.status },
       newData: { reservationId, propertyId: booking.propertyId, guestId, reason, status: 'Cancelled', refundDue, refundPolicy, amountPaid: paid },
     } });

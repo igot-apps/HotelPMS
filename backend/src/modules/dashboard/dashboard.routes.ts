@@ -7,6 +7,7 @@ import { idempotency } from '../../shared/middleware/idempotency';
    import { getOwedAfterCheckout } from './owed-after-checkout.service';
    import { getMyDay } from './my-day.service';
    import { cashReconciliation, cashReconciliationRange, recordCashCount, recordCashCountIssue, cancelCashCount } from '../reports/cash-reconciliation.service';
+   import * as cashDesk from '../reports/cash-desk.service';
    import { notifyCashCountIssue } from '../notifications/push-events';
    import * as dashboardController from './dashboard.controller';
 
@@ -91,5 +92,16 @@ import { idempotency } from '../../shared/middleware/idempotency';
        return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Could not record the pending cash count.' });
      }
    });
+
+   // Cash taken from the desk (with linked reversals) and notes between shifts.
+   const desk = (work: (actor: { userId: number; propertyId: number }, req: AuthRequest) => Promise<unknown>, status = 200) => async (req: AuthRequest, res: any) => {
+     try { return res.status(status).json({ success: true, data: await work({ userId: req.user!.userId, propertyId: req.user!.propertyId }, req) }); }
+     catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.statusCode ? error.message : 'Could not save. Try again.' }); }
+   };
+   router.post('/cash-paid-outs', desk((actor, req) => cashDesk.payOutCash(actor, req.body), 201));
+   router.post('/cash-paid-outs/:id/reverse', desk((actor, req) => cashDesk.reverseCashPaidOut(actor, req.params.id, req.body), 201));
+   router.get('/shift-notes', desk(actor => cashDesk.listShiftNotes(actor)));
+   router.post('/shift-notes', desk((actor, req) => cashDesk.addShiftNote(actor, req.body), 201));
+   router.post('/shift-notes/:id/acknowledge', desk((actor, req) => cashDesk.acknowledgeShiftNote(actor, req.params.id)));
 
    export default router;

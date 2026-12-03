@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { Banknote, Loader2, PencilLine } from 'lucide-react';
 import api from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
+import CashPaidOut from './CashPaidOut';
 import { countStatusLabel, isOldCount } from '../../lib/cashCountStatus';
 
 const cash = (value) => `GHS ${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -61,8 +62,8 @@ export default function MyCashCard() {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-1 text-sm">
             <p className="text-text-muted">Cash you should have</p>
-            <p className="text-2xl font-bold text-text">{cash(mine?.expectedCash)}</p>
-            <p className="text-xs text-text-muted">{cash(mine?.cashTaken)} cash taken − {cash(mine?.cashRefunded)} cash refunds. Mobile Money, card and online payments are not counted here.</p>
+            {mine?.expectedHidden ? <p className="text-sm text-text">Count your cash first. The expected amount is shown after you save the count.</p> : <p className="text-2xl font-bold text-text">{cash(mine?.expectedCash)}</p>}
+            <p className="text-xs text-text-muted">{!mine?.expectedHidden && <>{cash(mine?.cashTaken)} cash taken − {cash(mine?.cashRefunded)} cash refunds − {cash(mine?.cashPaidOut)} paid out. </>}Mobile Money, card and online payments are not counted here.</p>
             {!latest && (mine?.pendingIssue ? <p className="mt-2 rounded-lg bg-warning-50 p-2 text-sm text-warning-800">Count pending · {mine.pendingIssue.reason}</p> : <p className="mt-2 text-xs text-text-muted">Not counted yet today.</p>)}
             {olderCounts.length > 0 && (
               <div className="mt-3">
@@ -94,7 +95,7 @@ export default function MyCashCard() {
             {showForm && (
               <form onSubmit={(event) => { event.preventDefault(); if (valid && !save.isPending) save.mutate(); }} className="space-y-2">
                 <label className="block text-sm font-semibold text-text">{correcting ? 'Correct amount (GHS)' : 'Cash you counted (GHS)'}
-                  <input value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" autoFocus={correcting} placeholder={Number(mine?.expectedCash || 0).toFixed(2)}
+                  <input value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" autoFocus={correcting} placeholder="0.00"
                     className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base text-text" />
                 </label>
                 <label className="block text-sm font-semibold text-text">Note <span className="font-normal text-text-muted">(optional)</span>
@@ -122,6 +123,7 @@ export default function MyCashCard() {
           </div>
         </div>
       )}
+      {!isLoading && <CashPaidOut movements={data?.movements} userId={user?.userId} />}
     </section>
   );
 }

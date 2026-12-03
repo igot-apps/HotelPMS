@@ -4,10 +4,13 @@ import { recordSimulatedSms } from '../notifications/simulated-sms.service';
 import { notifyRoomsNeedCleaning } from '../notifications/housekeeping-alerts';
 import { canCorrect } from './correction-policy';
 import { occupantDetails, confirmOccupant } from './occupant.service';
-import { netPaid } from './refund.service';
+import { netPaid, refundedNet, refundState } from './refund.service';
 import { FINANCIAL_ACTIONS, financialDecision } from './financial-delegation';
 import { checkoutDueAt, minutesLate } from './stay-timing';
-import { hotelDate } from '../reports/daily-overview.service';
+import { dayBounds, hotelDate } from '../reports/daily-overview.service';
+import { correctDepartureTime } from './late-entry.service';
+import { repriceStays } from './stay-pricing';
+import { BOOKING_CHANGES, changeBooking } from './booking-changes';
 import { cancellationRefund, hotelIsNonRefundable, paidAtHotel } from './refund-policy';
 
 export type Actor = { userId: number; propertyId: number };
@@ -49,8 +52,8 @@ export async function booking(tx: any, id: string, actor: Actor) {
   return { res, user };
 }
 // actor null = done automatically by the system (e.g. reservation expiry).
-export async function audit(tx: any, actor: Actor | null, id: string, action: string, reason: string, before: unknown, after: unknown) {
-  await tx.auditLog.create({ data: { propertyId: actor?.propertyId ?? null, userId: actor?.userId ?? null, entityType: 'Reservation', action,
+export async function audit(tx: any, actor: Actor | null, id: string, action: string, reason: string, before: unknown, after: unknown, propertyId?: number) {
+  await tx.auditLog.create({ data: { propertyId: actor?.propertyId ?? propertyId ?? null, userId: actor?.userId ?? null, entityType: 'Reservation', action,
     oldData: snapshot({ reservationId: id, value: before }),
     newData: snapshot({ reservationId: id, reason, value: after }),
   } });
@@ -114,24 +117,7 @@ export async function availableInventory(tx: any, roomId: number | null, propert
 // Kept penalties are stored per room (earlyDeparturePenalty) and counted as charges, so a later
 // repricing keeps them as they are instead of treating them as part of the tax multiplier.
 export function repriceDeparture(res: any, selected: any[], date: Date, penaltyPercent = 0) {
-  const nights = (r: any) => Math.ceil((r.checkOutDate.getTime() - r.checkInDate.getTime()) / 86400000);
-  const charge = (r: any) => Number(r.agreedPricePerNight) * nights(r) + Number(r.earlyDeparturePenalty || 0);
-  const base = (rooms: any[]) => rooms.filter(r => r.status !== 'Cancelled').reduce((sum, r) => sum + charge(r), 0);
-  const oldBase = base(res.reservationRooms);
-  if (oldBase <= 0) throw new Error('This booking needs financial reconciliation before repricing.');
-  const pct = Math.min(100, Math.max(0, Number(penaltyPercent) || 0)) / 100;
-  let kept = 0;
-  const revised = res.reservationRooms.map((r: any) => {
-    if (!selected.some(stay => stay.reservationRoomId === r.reservationRoomId)) return r;
-    const removedNights = r.status !== 'Cancelled' && date < r.checkOutDate ? nights(r) - nights({ ...r, checkOutDate: date }) : 0;
-    const roomKept = Math.round(Number(r.agreedPricePerNight) * removedNights * pct * 100) / 100;
-    kept += roomKept;
-    return { ...r, checkOutDate: date, earlyDeparturePenalty: Math.round((Number(r.earlyDeparturePenalty || 0) + roomKept) * 100) / 100 };
-  });
-  const scale = Number(res.totalAmount) / oldBase;
-  const totalAmount = money(base(revised) * scale);
-  const credit = Math.max(0, money(Number(res.amountPaid) - totalAmount));
-  return { revised, totalAmount, credit, penaltyKept: money(kept * scale) };
+  return repriceStays(res, new Map(selected.map(stay => [stay.reservationRoomId, { checkOutDate: date }])), penaltyPercent);
 }
 
 export async function derive(tx: any, id: string) {
@@ -180,6 +166,7 @@ export async function cancelSafely(id: string, actor: Actor, reason = 'Staff can
       const why: Record<string, string> = { Completed: 'the guest has already checked out', Cancelled: 'it is already cancelled', NoShow: 'it has expired (the guest never arrived)', Expired: 'it expired without payment' };
       throw new Error(`This booking can't be cancelled because ${why[res.status] || `its status is ${res.status}`}.`);
     }
+    if (Number(res.extrasTotal || 0) > 0) throw new Error('This booking has extra charges. Reverse them first, or keep the booking.');
     wasConfirmed = res.status === 'Confirmed';
     await lockRooms(tx, res.reservationRooms.map((r: any) => r.roomId).filter((id: any) => id !== null));
     await tx.reservationRoom.updateMany({ where: { reservationId: id }, data: { status: 'Cancelled' } });
@@ -284,6 +271,7 @@ export async function checkinBooking(id: string, actor: Actor) {
     if (res.status !== 'Confirmed' || !res.reservationRooms.length) throw new Error('Reservation must be confirmed and have assigned rooms.');
     await lockRooms(tx, res.reservationRooms.map((r: any) => r.roomId).filter((id: any) => id !== null));
     for (const stay of res.reservationRooms) {
+      if (stay.status === 'Cancelled' && stay.removedAt) continue; // cancelled on its own
       if (stay.status !== 'Reserved') throw new Error('Use individual room actions for a partially processed stay.');
       await arrivalDue(tx, actor.propertyId, stay);
       if (!stay.occupantName?.trim()) throw new Error('Confirm the actual occupant for each room. Open the room assignments and check in each room separately.');
@@ -322,21 +310,28 @@ export async function correctBooking(id: string, actor: Actor, input: any) {
 // Shared by direct corrections and approvals so request completion and correction commit together.
 export async function correctBookingInTransaction(tx: any, id: string, actor: Actor, input: any, requestPreview = false) {
   const reason = reasonText(input.reason);
+    // Moving a payment touches two bookings: lock both in a fixed order so two staff can never block each other.
+    const targetBooking = input.action === 'correct-payment' && input.targetConfirmationCode
+      ? await tx.reservation.findFirst({ where: { propertyId: actor.propertyId, confirmationCode: { equals: String(input.targetConfirmationCode).trim(), mode: 'insensitive' } }, select: { reservationId: true } }) : null;
+    if (input.action === 'correct-payment' && input.targetConfirmationCode && !targetBooking) throw new Error('No booking with that code was found in this hotel.');
+    if (targetBooking && targetBooking.reservationId < id) await booking(tx, targetBooking.reservationId, actor);
     const { res, user } = await booking(tx, id, actor);
-    if (['NoShow', 'Expired'].includes(res.status)) throw expiredError();
+    const target = targetBooking && targetBooking.reservationId !== id ? (await booking(tx, targetBooking.reservationId, actor)).res : null;
+    // An expired booking stays closed, but money on it can still be corrected or moved to the right booking.
+    if (res.status === 'Expired' || (res.status === 'NoShow' && input.action !== 'correct-payment')) throw expiredError();
     if (!canCorrect(user, input.action) && !(requestPreview && input.preview === true && user.role.roleName === 'Receptionist')) throw new Error('Manager approval is required for this correction.');
-    const multi = ['undo-checkin', 'undo-checkout', 'correct-date', 'credit-checkout'].includes(input.action);
+    const multi = ['undo-checkin', 'undo-checkout', 'correct-date', 'credit-checkout', 'change-arrival'].includes(input.action);
     let selected: any[] = [];
-    if (multi || input.action === 'transfer') {
+    if (multi || ['transfer', 'correct-price', 'cancel-room', 'actual-departure'].includes(input.action)) {
       const ids = input.stayIds !== undefined ? input.stayIds : [Number(input.stayId)];
-      if (!Array.isArray(ids) || !ids.length || ids.length > res.reservationRooms.length || ids.some((value: any) => !Number.isSafeInteger(value) || value < 1) || new Set(ids).size !== ids.length || (!multi && ids.length !== 1)) throw new Error('Select valid room stays for this action. Transfers require one room at a time.');
+      if (!Array.isArray(ids) || !ids.length || ids.length > res.reservationRooms.length || ids.some((value: any) => !Number.isSafeInteger(value) || value < 1) || new Set(ids).size !== ids.length || (!multi && ids.length !== 1)) throw new Error('Select valid room stays for this action. Room moves, prices and cancelling a room are done one room at a time.');
       selected = ids.map((value: number) => res.reservationRooms.find((room: any) => room.reservationRoomId === value));
       if (selected.some(room => !room)) throw new Error('Every selected room must belong to this reservation.');
       selected.sort((a, b) => a.reservationRoomId - b.reservationRoomId);
     }
     const stay = selected[0];
     const preview = input.preview === true;
-    const version = correctionVersion(res);
+    const version = correctionVersion(res) + (target ? `>${correctionVersion(target)}` : '');
     if (!preview && input.expectedVersion !== version) throw new Error('The reservation changed after the preview. Preview the correction again before confirming.');
     const roomLabels = await Promise.all(selected.map(async room => `Room ${room.roomNumberSnapshot || (await tx.room.findUnique({ where: { roomId: room.roomId || 0 } }))?.roomNumber || 'removed'}`));
     const result: any = { action: input.action, reservationId: id, reason, version, roomLabels, roomLabel: roomLabels.join(', '), stayIds: selected.map(room => room.reservationRoomId) };
@@ -348,13 +343,15 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
     };
     if (input.action === 'restore') {
       if (res.status !== 'Cancelled') throw new Error('Only cancelled reservations can be restored.');
-      if (res.payments.some((p: any) => p.status === 'Refunded') || res.refundStatus === 'Processed' || await tx.refund.count({ where: { reservationId: id } })) throw new Error('Payments have already been refunded. Create a new booking instead.');
+      if (res.payments.some((p: any) => p.status === 'Refunded') || res.refundStatus === 'Processed' || await refundedNet(tx, { reservationId: id }) > 0) throw new Error('Payments have already been refunded. Create a new booking instead.');
       const recordedPaid = res.payments.filter((p: any) => p.status === 'Completed').reduce((sum: number, p: any) => sum + Number(p.amount), 0);
       if (Math.abs(recordedPaid - Number(res.amountPaid)) > 0.01) throw new Error('Payment history and balance differ. Reconcile before restoring.');
-      if (!res.reservationRooms.length) throw new Error('This reservation has no room allocations.');
-      await lockRooms(tx, res.reservationRooms.map((r: any) => r.roomId).filter((id: any) => id !== null));
+      // Rooms that were cancelled on their own before the booking was cancelled stay cancelled.
+      const restoring = res.reservationRooms.filter((r: any) => !r.removedAt);
+      if (!restoring.length) throw new Error('This reservation has no room allocations.');
+      await lockRooms(tx, restoring.map((r: any) => r.roomId).filter((id: any) => id !== null));
       const today = await hotelToday(tx, actor.propertyId);
-      for (const room of res.reservationRooms) {
+      for (const room of restoring) {
         const from = restoreFrom(room, today, `Room ${room.roomNumberSnapshot || '—'}`);
         await availableInventory(tx, room.roomId, actor.propertyId);
         await noConflict(tx, room.roomId, room.reservationRoomId, from, room.checkOutDate);
@@ -362,7 +359,7 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
       }
       result.message = 'Restore reservation and all room allocations; retain existing payments and clear the unprocessed cancellation refund.';
       if (preview) return result;
-      await tx.reservationRoom.updateMany({ where: { reservationId: id }, data: { status: 'Reserved' } });
+      await tx.reservationRoom.updateMany({ where: { reservationId: id, removedAt: null }, data: { status: 'Reserved' } });
       await tx.reservation.update({ where: { reservationId: id }, data: { status: 'Confirmed', cancellationDate: null, refundDue: 0, refundStatus: 'None' } });
     } else if (input.action === 'undo-checkin') {
       await lockRooms(tx, selected.map(room => room.roomId).filter(roomId => roomId !== null));
@@ -436,26 +433,32 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
       const latest = new Date(Math.max(...revised.map((r: any) => r.checkOutDate.getTime())));
       await tx.reservation.update({ where: { reservationId: id }, data: { checkOutDate: latest, totalAmount, refundDue: credit, refundStatus: credit > 0 ? 'Pending' : 'None' } });
     } else if (input.action === 'transfer') {
-      if (!stay || stay.status !== 'CheckedIn' || res.status !== 'InHouse') throw new Error('Only a checked-in guest can be transferred.');
+      // A guest in the room, or a booked room before arrival. Unpaid website holds (Pending) are never moved.
+      const booked = stay?.status === 'Reserved' && ['Confirmed', 'InHouse'].includes(res.status);
+      if (!stay || (!booked && (stay.status !== 'CheckedIn' || res.status !== 'InHouse'))) throw new Error('Only a checked-in guest or a booked room can be moved.');
+      const today = await hotelToday(tx, actor.propertyId);
+      if (booked && dateOnly(stay.checkOutDate) <= today) throw expiredError();
       const targetId = Number(input.targetRoomId);
       if (!Number.isSafeInteger(targetId) || targetId < 1 || targetId === stay.roomId) throw new Error('Choose a different room.');
       await lockRooms(tx, [stay.roomId, targetId].filter((id: any) => id !== null));
       const target = await availableInventory(tx, targetId, actor.propertyId);
-      if (target.operationalStatus !== 'Available') throw new Error('Target room is not available.');
-      const targetNeedsCleaning = !['Clean', 'Inspected'].includes(target.housekeepingStatus);
+      if (!booked && target.operationalStatus !== 'Available') throw new Error('Target room is not available.');
+      // Before arrival only the room assignment changes: cleaning and occupancy are checked at check-in.
+      const targetNeedsCleaning = !booked && !['Clean', 'Inspected'].includes(target.housekeepingStatus);
       if (targetNeedsCleaning && input.uncleanRoomConfirmed !== true) {
         throw Object.assign(new Error(`Room ${target.roomNumber} needs cleaning. Confirm that you checked the room and it is ready before moving the guest.`), {
           statusCode: 409, code: 'ROOM_NOT_CLEAN', details: { roomNumber: target.roomNumber, housekeepingStatus: target.housekeepingStatus },
         });
       }
       if (res.reservationRooms.some((r: any) => r.roomId === targetId)) throw new Error('This room is already assigned to this reservation.');
-      await noConflict(tx, targetId, stay.reservationRoomId, stay.checkInDate, stay.checkOutDate, true);
-      result.message = `Move to Room ${target.roomNumber}. Keep the agreed nightly price. The original assignment is preserved in correction history; the old room is marked as needing cleaning.${targetNeedsCleaning ? ' Staff confirmation marks the new room clean.' : ''}`;
+      await noConflict(tx, targetId, stay.reservationRoomId, booked ? new Date(Math.max(stay.checkInDate.getTime(), new Date(`${today}T00:00:00.000Z`).getTime())) : stay.checkInDate, stay.checkOutDate, !booked);
+      result.summary = `${roomLabels[0]} to Room ${target.roomNumber}${booked ? ' (before arrival)' : ''}`;
+      result.message = booked ? `Change the booked room to Room ${target.roomNumber}. The dates, agreed nightly price and payments stay the same. No room status changes.` : `Move to Room ${target.roomNumber}. Keep the agreed nightly price. The original assignment is preserved in correction history; the old room is marked as needing cleaning.${targetNeedsCleaning ? ' Staff confirmation marks the new room clean.' : ''}`;
       result.targetRoomLabel = `Room ${target.roomNumber}`;
       result.targetMarkedClean = targetNeedsCleaning;
       if (preview) return result;
-      await releaseOccupiedRoom(tx, stay);
-      await tx.room.update({ where: { roomId: targetId }, data: { operationalStatus: 'Occupied', ...(targetNeedsCleaning ? { housekeepingStatus: 'Clean' } : {}) } });
+      if (!booked) await releaseOccupiedRoom(tx, stay);
+      if (!booked) await tx.room.update({ where: { roomId: targetId }, data: { operationalStatus: 'Occupied', ...(targetNeedsCleaning ? { housekeepingStatus: 'Clean' } : {}) } });
       if (targetNeedsCleaning) await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Room', action: 'HousekeepingStatusChanged',
         oldData: { roomId: targetId, status: target.housekeepingStatus },
         newData: { roomId: targetId, propertyId: actor.propertyId, status: 'Clean', reason: 'Staff confirmed the room was ready during guest transfer', reservationId: id },
@@ -475,26 +478,75 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
       await derive(tx, id);
     } else if (input.action === 'correct-payment') {
       const payment = res.payments.find((p: any) => p.paymentId === Number(input.paymentId));
-      const amount = Number(input.newAmount);
-      if (!payment || payment.status !== 'Completed' || res.status === 'Cancelled' || res.refundStatus !== 'None') throw new Error('Choose a completed payment on a booking without a cancellation or pending refund.');
+      if (!payment || payment.status !== 'Completed') throw new Error('Choose a completed payment on this booking.');
       // Payments confirmed by the provider are immutable for everyone, managers included.
       if (payment.verifiedProvider) throw new Error('Verified online payments cannot be edited. Use the provider refund and reconciliation process.');
-      if (await tx.refund.count({ where: { paymentId: payment.paymentId } })) throw new Error('This payment has linked refund records and cannot be replaced or voided.');
+      if (await refundedNet(tx, { paymentId: payment.paymentId }) !== 0) throw new Error('This payment has linked refund records. Reverse those refund entries first.');
+      if (await tx.correctionRequest.findFirst({ where: { reservationId: id, action: 'refund', status: { in: ['Pending', 'Approved'] } } })) throw new Error('This booking has an open refund request. Complete or withdraw it first.');
+      const unchanged = input.newAmount === undefined && (input.newMethod || input.newPaymentDate || target);
+      const amount = unchanged ? Number(payment.amount) : Number(input.newAmount);
       if (input.newAmount === '' || input.newAmount === null || !Number.isFinite(amount) || amount < 0 || amount > 99999999.99 || money(amount) !== amount) throw new Error('Enter a non-negative amount with at most two decimal places. Use zero to void the incorrect entry.');
+      const method = input.newMethod || payment.paymentMethod;
+      if (input.newMethod && !['Cash', 'Card', 'MobileMoney'].includes(method)) throw new Error('Choose Cash, Card or Mobile Money.');
+      // The day the money was taken, on the hotel's calendar. The time of day is kept.
+      let paymentDate = payment.paymentDate;
+      if (input.newPaymentDate) {
+        const zone = (await tx.property.findUnique({ where: { propertyId: actor.propertyId }, select: { timezone: true } }))?.timezone || 'Africa/Accra';
+        const original = hotelDate(payment.paymentDate, zone);
+        if (original !== input.newPaymentDate) {
+          paymentDate = new Date(dayBounds(String(input.newPaymentDate), zone).gte.getTime() + (payment.paymentDate.getTime() - dayBounds(original, zone).gte.getTime()));
+          if (hotelDate(paymentDate, zone) > hotelDate(new Date(), zone)) throw new Error('The payment date cannot be in the future.');
+          if (paymentDate.getTime() > Date.now()) paymentDate = new Date();
+          if (Math.abs(paymentDate.getTime() - payment.paymentDate.getTime()) > 62 * 86400000) throw new Error('The payment date can be corrected by at most two months.');
+        }
+      }
+      if (target && amount === 0) throw new Error('To cancel the entry, use zero without another booking.');
+      if (target && !['Confirmed', 'InHouse', 'Completed'].includes(target.status)) throw new Error('Money can only be moved to a confirmed, in-house or completed booking.');
+      if (targetBooking && !target) throw new Error('Choose a different booking to move the payment to.');
       const paid = await netPaid(tx, id);
       if (Math.abs(paid - Number(res.amountPaid)) > 0.01) throw new Error('The payment ledger and booking balance differ. Reconcile before correcting.');
-      const newPaid = money(paid - Number(payment.amount) + amount);
+      const newPaid = money(paid - Number(payment.amount) + (target ? 0 : amount));
+      if (newPaid < 0) throw new Error('More has been refunded than would remain paid. Reverse the refund entries first.');
       await checkDelegation({ payment, newAmount: amount });
-      if (newPaid > Number(res.totalAmount) + 0.01) throw new Error('The corrected payment exceeds the reservation total.');
-      if (amount === Number(payment.amount)) throw new Error('The amount is unchanged.');
-      Object.assign(result, { paymentId: payment.paymentId, paymentMethod: payment.paymentMethod, originalReceivedBy: payment.receivedBy, oldAmount: money(payment.amount), newAmount: amount, newPaid, message: 'Void the mistaken entry without deleting its original amount, and record a linked replacement. This corrects bookkeeping only; it does not move money.' });
+      const closed = ['Cancelled', 'Expired', 'NoShow'].includes(res.status); // a closed booking owes nothing, so there is no total to exceed
+      const overpaid = (total: unknown, sum: number) => {
+        const extra = money(sum - Number(total));
+        if (extra > 0.01 && input.overpaymentConfirmed !== true) throw Object.assign(new Error(`The corrected payment exceeds the reservation total by GHS ${extra.toFixed(2)}. Confirm to keep the extra as money to refund.`), { code: 'OVERPAYMENT', details: { extra } });
+      };
+      if (!target && !closed && amount > Number(payment.amount)) overpaid(res.totalAmount, newPaid);
+      const targetPaid = target ? await netPaid(tx, target.reservationId) : 0;
+      if (target) {
+        if (Math.abs(targetPaid - Number(target.amountPaid)) > 0.01) throw new Error('The other booking needs its payments reconciled first.');
+        overpaid(target.totalAmount, targetPaid + amount);
+      }
+      if (!target && amount === Number(payment.amount) && method === payment.paymentMethod && paymentDate.getTime() === payment.paymentDate.getTime()) throw new Error(input.newMethod || input.newPaymentDate ? 'Nothing is different from the payment already recorded.' : 'The amount is unchanged.');
+      const changes = [amount !== Number(payment.amount) && `amount GHS ${money(payment.amount).toFixed(2)} to ${amount.toFixed(2)}`, method !== payment.paymentMethod && `method ${payment.paymentMethod} to ${method}`, paymentDate.getTime() !== payment.paymentDate.getTime() && `date to ${dateOnly(paymentDate)}`, target && `moved to booking ${target.confirmationCode}`].filter(Boolean).join(', ');
+      Object.assign(result, { paymentId: payment.paymentId, paymentMethod: payment.paymentMethod, newMethod: method, newPaymentDate: paymentDate, originalReceivedBy: payment.receivedBy, oldAmount: money(payment.amount), newAmount: amount, newPaid, summary: changes,
+        ...(target ? { targetReservationId: target.reservationId, targetConfirmationCode: target.confirmationCode, targetGuest: target.guestNameSnapshot, targetNewPaid: money(targetPaid + amount) } : {}),
+        message: target ? `Move this payment to booking ${target.confirmationCode} (${target.guestNameSnapshot || 'guest'}). The mistaken entry is voided, never deleted, and a linked entry is recorded there. This corrects bookkeeping only; it does not move money.`
+          : 'Void the mistaken entry without deleting its original amount, and record a linked replacement. This corrects bookkeeping only; it does not move money.' });
       if (preview) return result;
       await tx.payment.update({ where: { paymentId: payment.paymentId }, data: { status: 'Voided' } });
-      // The replacement stays with whoever took the money and on the day it was taken, so each person's
-      // cash and that day's totals reflect the correction. Who made the correction is in the audit log.
-      const replacement = amount > 0 ? await tx.payment.create({ data: { reservationId: id, propertyId: actor.propertyId, amount, paymentMethod: payment.paymentMethod, gatewayReference: payment.gatewayReference, paymentDate: payment.paymentDate, receivedBy: payment.receivedBy ?? actor.userId, status: 'Completed', notes: `Correction of payment #${payment.paymentId}: ${reason}` } }) : null;
-      await tx.reservation.update({ where: { reservationId: id }, data: { amountPaid: newPaid } });
+      // The replacement stays with whoever took the money and, unless the day itself was wrong, on the day it was
+      // taken, so each person's cash and that day's totals reflect the correction. Who corrected it is in the audit log.
+      const replacement = amount > 0 ? await tx.payment.create({ data: { reservationId: target ? target.reservationId : id, propertyId: actor.propertyId, amount, paymentMethod: method, gatewayReference: payment.gatewayReference, paymentDate, receivedBy: payment.receivedBy ?? actor.userId, status: 'Completed', replacesPaymentId: payment.paymentId, notes: `Correction of payment #${payment.paymentId}: ${reason}` } }) : null;
+      const settle = async (bookingId: string, amountPaid: number) => {
+        const now = await tx.reservation.findUniqueOrThrow({ where: { reservationId: bookingId }, include: { payments: true, refunds: true } });
+        await tx.reservation.update({ where: { reservationId: bookingId }, data: { amountPaid, ...(await refundState(tx, now, actor.propertyId)) } });
+      };
+      await settle(id, newPaid);
+      if (target) {
+        await settle(target.reservationId, money(targetPaid + amount));
+        const moved = await tx.reservation.findUnique({ where: { reservationId: target.reservationId }, include: { reservationRooms: true, payments: true } });
+        await audit(tx, actor, target.reservationId, 'PaymentMovedIn', reason, target, { summary: `GHS ${amount.toFixed(2)} ${method} moved from booking ${res.confirmationCode}`, fromReservationId: id, paymentId: replacement?.paymentId, reservation: moved });
+      }
       result.replacementPaymentId = replacement?.paymentId || null;
+    } else if (input.action === 'actual-departure') {
+      await correctDepartureTime(tx, actor, stay, input, result, preview);
+      if (preview) return result;
+    } else if (BOOKING_CHANGES.includes(input.action)) {
+      await changeBooking(tx, actor, res, input, selected, result, preview);
+      if (preview) return result;
     } else throw new Error('Unknown correction action.');
     const after = await tx.reservation.findUnique({ where: { reservationId: id }, include: { reservationRooms: true, payments: true } });
     await audit(tx, actor, id, `Correction:${input.action}`, reason, res, { result, reservation: after });
@@ -549,11 +601,11 @@ async function expireBooking(id: string) {
     const balanceDue = Math.max(0, money(money(res.totalAmount) - money(res.amountPaid)));
     await audit(tx, null, id, 'RoomExpired', 'Guest did not arrive before the departure date; reservation expired automatically',
       { status: res.status, rooms: stays.map((s: any) => ({ reservationRoomId: s.reservationRoomId, status: s.status })) },
-      { status: after.status, rooms: labels, stayIds: ids, amountPaid: money(res.amountPaid), balanceDue });
+      { status: after.status, rooms: labels, stayIds: ids, amountPaid: money(res.amountPaid), balanceDue }, res.propertyId);
     // Everyone else has left, so the booking is now checked out with money still owed: record it like a
     // checkout with a balance, so it appears under "Owed after checkout".
     if (after.status === 'Completed' && balanceDue > 0.009) {
-      await audit(tx, null, id, 'CreditCheckoutApproved', 'Room expired (guest never arrived); balance remains owed', { status: res.status }, { status: after.status, via: 'expiry', rooms: labels, balanceDue });
+      await audit(tx, null, id, 'CreditCheckoutApproved', 'Room expired (guest never arrived); balance remains owed', { status: res.status }, { status: after.status, via: 'expiry', rooms: labels, balanceDue }, res.propertyId);
     }
     return stays.length;
   });

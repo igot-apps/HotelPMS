@@ -113,7 +113,7 @@ export const updateProperty = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ success: false, message: 'You do not have access to this property' });
     }
 
-    const updated = await propertyService.updateProperty(propertyId, req.body);
+    const updated = await propertyService.updateProperty(propertyId, req.body, req.user?.userId);
     return res.status(200).json({ success: true, data: toClientProperty(updated) });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.message });

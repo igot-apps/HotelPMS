@@ -3,10 +3,10 @@
 Change these only when the owner asks. Code locations are given so you can verify.
 
 ## Roles and permissions
-- **Manager**: everything in their hotel; approves requests; sets receptionist limits.
-- **Receptionist**: front desk. Per-user extras set by a manager on Users → receptionist →
-  Approval: correction permissions, financial limits (`financialDelegation`), and
-  "Hide rooms from online booking" (`canManageOnlineRooms`).
+- **Manager**: everything in their hotel, including hotel settings (only managers can change them).
+- **Receptionist**: front desk. Applies every booking, payment and cash correction directly with a reason (no
+  approvals); everything is audited and shown to the manager. "Hide rooms from online booking"
+  (`canManageOnlineRooms`) is still set per user.
 - **Housekeeper**: housekeeping screens only.
 - **Platform Admin**: all hotels, subscriptions, free access, domains (`/superadmin`).
   Several Super Admins, each with their own email + password (min 12 chars). They sign in only at
@@ -40,29 +40,58 @@ Change these only when the owner asks. Code locations are given so you can verif
 - SMS status "Accepted" = Moolre accepted it; delivery is checked separately (Check status).
 
 ## Refunds (`reservation/refund.service.ts`, `backend/REFUNDS.md`)
-- Receptionist **requests** a refund → manager approves → staff record money returned.
-- Manager can **record a refund directly** in one step (details + how money was returned).
+- Managers and receptionists **record a refund directly** in one step. No approval. Requests made by older versions can still be completed.
+- A refund recorded by mistake is **reversed** (`POST /reservations/refunds/:id/reverse`): a linked negative entry on the
+  original day, optionally with a replacement of the right amount/method. The original is never changed or deleted.
+- An expired booking (stored `NoShow`) can still have its desk money returned.
 - MoMo refunds can run in simulation mode (no real money).
 
-## Corrections and approvals (`reservation/recovery.service.ts`, `correction-approval.service.ts`)
-- Actions: undo check-in/checkout, restore cancelled, transfer room, correct departure date
-  (extend/shorten), correct payment, checkout with balance owing, record actual departure.
-- Every correction is previewed, then confirmed with a version check; if the booking changed
-  in between, preview again. All corrections are audited.
-- Receptionist outside their limit → creates a **request**; the booking is unchanged until a
-  manager approves. One pending request per receptionist per booking.
-- **Extend** at the agreed rate: managers and receptionists apply directly (Extend button or
-  Corrections panel). **Shorten**: receptionist needs a `correct-date` limit covering the
-  reduction, else manager approval. Shortening that creates overpayment marks refund pending;
-  money is returned only through the refund process.
-- **Early checkout** (Check Out Room before the departure date) shows a choice: keep original
-  charges (default) or shorten stay and recalculate (uses the rules above).
-- **Checkout with balance owing** is blocked unless a manager approves with a reason (or a
-  receptionist within their `credit-checkout` limit). Credit owed to the guest does not block.
+## Corrections (`reservation/recovery.service.ts`, `booking-changes.ts`, `late-entry.service.ts`)
+- Staff apply every correction directly: preview, then confirm with a version check (if the booking changed, preview
+  again). A reason is required and the before/after is audited. There are no approval requests.
+- Actions: undo check-in/checkout, restore, transfer (also a **booked room before arrival**), departure date, **arrival
+  date** (keep nights or keep departure; not in the past), **room price**, **cancel one room**, **add a room**, payment,
+  checkout with balance owing, **actual departure time** (no charge change).
+- All repricing is in `stay-pricing.ts`: rooms keep the booking's original tax/adjustment ratio; extra charges are added
+  on top and never scaled.
+- **Agreed price**: staff may book at another price; a reason is required, the hotel price is kept
+  (`listPricePerNight`) and the manager sees it under "Needs a look". Zero prices are refused. A price correction is for
+  one room's whole stay, only before checkout.
+- **Cancel one room** (`removedAt`): reserved rooms only; the last room means cancelling the booking. A non-refundable
+  hotel keeps money already paid for it but never charges what was not paid. Restoring a booking leaves such rooms
+  cancelled. Rooms cancelled this way are not counted as occupied in reports.
+- **Payment correction**: amount, method, day (max two months) or moving it to another booking of the hotel. The entry is
+  voided and a linked replacement (`replacesPaymentId`) is created. Verified online payments are never editable.
+- Recording a payment asks once when it looks like a **double entry** (same amount and method within 10 minutes) or is
+  **above the balance** (the extra becomes money to refund, audited).
+- Reasons are required for cancelling and extending. **Extend** and **shorten** are direct; shortening follows the hotel's
+  early-departure policy (so does a later arrival that keeps the departure date).
+- **Checkout with balance owing** needs a reason and stays visible as owed. Credit owed to the guest does not block.
+
+## Late entry (`reservation/late-entry.service.ts`)
+- Bookings start today or later on the **hotel's** calendar. A guest who arrived yesterday or after midnight (until 06:00)
+  is entered with **Late entry** on the Bookings page: one hotel day back at most, departure today or later.
+- Booking, check-in, optional payment and (for a guest who already left) checkout are saved in one transaction. Money
+  counts on the day it is entered. Rooms in use at that time are refused. Same-day use (arrive and leave today) is not supported.
+- Audited as `LateArrivalEntered` / `LateStayEntered`; `enteredLate` marks backdated bookings.
+
+## Cash desk and shift notes (`reports/cash-desk.service.ts`, `cash-reconciliation.service.ts`)
+- Expected cash = cash taken − cash refunds − **cash paid out**, the same in the day view, the period view and saved counts.
+- A receptionist records cash paid out from their own desk money; mistakes are reversed with a linked entry that counts
+  on the original day. A receptionist sees the expected amount only **after** saving a count; managers always see it.
+- **Shift notes** cannot be changed or removed; a colleague marks them as read.
+
+## Extra charges (`reservation/charges.service.ts`)
+- Included in the booking total (`extrasTotal`), no tax added. Allowed once a guest has checked in, also after checkout
+  (shown as owed). Reversed with a linked negative entry. A booking with extra charges cannot be cancelled until they are reversed.
+
+## What the manager sees
+- Activity log: every action above, by staff, system and online guests. **Needs a look** lists exceptions (payments
+  corrected, refunds, agreed prices, cash taken or counts changed, late entries, late undos, settings changed…).
 
 ## Stays, checkout and consumed nights
 Code: `reservation/stay-timing.ts`, `reservation/checkout-alerts.service.ts`,
-`recovery.service.ts` (`record-departure`, `transitionStay`), tests in `tests/stay-management.test.ts`.
+`recovery.service.ts` (`transitionStay`), tests in `tests/stay-management.test.ts`.
 - **Nights are calendar nights** (stay dates are date-only). Monday 23:00 in → Tuesday 02:00 out
   = 1 night. Crossing midnight never adds a night. Actual check-in/out timestamps are kept
   separately and only used for display, lateness and evidence.
@@ -81,14 +110,8 @@ Code: `reservation/stay-timing.ts`, `reservation/checkout-alerts.service.ts`,
   is marked "cannot be found". Alerts persist until checkout or extension. No SMS.
 - **Verify** (from a reminder): still here / has left / cannot be found (note required).
   Recorded as audit action `DepartureVerified`; "has left" also sets guest presence to Out.
-- **Forgotten checkout = correction action `record-departure`** ("Record departure" on a
-  checked-in room, or Verify → has left → left earlier). Manager applies; receptionist requests
-  approval. Requires departure time, evidence type and explanation. The stay ends on the
-  departure day (but at least one night, never later than the booked departure), so consumed
-  nights stay charged and nothing is ever added; overpayment → pending refund (existing flow).
-  Only records that put the guest in the room *after* the claimed time (marked Returned, a
-  "still here" verification) are contradictions and need an extra explanation; housekeeping or
-  payments afterwards are information only.
+- **Forgotten checkout**: check the guest out, then use "Correct the time a guest left". Charges do not change; use Shorten
+  before checkout if nights should be removed. (The old `record-departure` action no longer exists; its history is still shown.)
 - **Overdue checked-in guests block the room** in staff search/booking for stays starting today
   or earlier (`overdueOccupancyClause`); future dates and online booking are unaffected.
 
@@ -99,7 +122,7 @@ Code: `reservation/stay-timing.ts`, `reservation/checkout-alerts.service.ts`,
 - **Check-in to a room that isn't Clean/Inspected** is allowed only with confirmation: the
   dialog shows "Room X needs cleaning" + checkbox "Check the guest in anyway"; the server
   requires `uncleanRoomConfirmed` (error code `ROOM_NOT_CLEAN`). Bulk booking-level check-in
-  does not ask. Room **transfers** still require a clean room.
+  does not ask. Room **transfers** of a guest in the room ask the same; moving a booked room before arrival does not.
 - Housekeeping status `Dirty` is shown to staff as **"Needs cleaning"**.
 
 ## Guests

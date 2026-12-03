@@ -11,7 +11,7 @@ import {
 import RequirePermission from '../components/RequirePermission';
 import RoomTypeModal from '../components/catalog/RoomTypeModal';
 import AmenityManagementModal from '../components/catalog/AmenityManagementModal';
-import { MaintenanceReasonField, isValidMaintenanceReason } from '../components/rooms/MaintenanceReason';
+import { AffectedBookings, MaintenanceReasonField, isValidMaintenanceReason } from '../components/rooms/MaintenanceReason';
 import toast from 'react-hot-toast';
 import AllowanceHint from '../components/billing/AllowanceHint';
 import {
@@ -503,6 +503,7 @@ function RoomModal({ room, roomTypes, propertyId, onClose, onSave, isLoading }) 
             </div>
           </div>
           {needsReason && <MaintenanceReasonField onChange={setMaintenanceReason} disabled={isLoading} />}
+          {needsReason && room && <AffectedBookings roomId={room.roomId} />}
           {room?.operationalStatus === 'Maintenance' && formData.operationalStatus === 'Maintenance' && room.maintenanceReason && (
             <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700"><strong>Maintenance reason:</strong> {room.maintenanceReason}</p>
           )}

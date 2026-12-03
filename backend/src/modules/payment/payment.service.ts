@@ -1,7 +1,7 @@
 import * as paymentRepository from './payment.repository';
 import { findReservationById, updateReservationFinancials } from '../reservation/reservation.repository';
 import { prisma } from '../../shared/utils/prisma';
-import { netPaid } from '../reservation/refund.service';
+import { netPaid, refundState } from '../reservation/refund.service';
 
 export const recordPayment = async (data: any) => {
   const amount = Number(data.amount);
@@ -14,11 +14,26 @@ export const recordPayment = async (data: any) => {
     if (!locked.length) throw new Error('Reservation not found.');
     const reservation = await tx.reservation.findUniqueOrThrow({ where: { reservationId: data.reservationId } });
     if (reservation.status === 'Cancelled') throw new Error('Cannot record payment for a cancelled reservation.');
+    if (reservation.status === 'NoShow' || reservation.status === 'Expired') throw new Error('This booking has expired and cannot take payments. Create a new booking for the guest.');
     const paid = await netPaid(tx, data.reservationId);
     if (Math.abs(paid - Number(reservation.amountPaid)) > 0.01) throw new Error('Payment history and balance differ. Reconcile before adding a payment.');
-    if (paid + amount > Number(reservation.totalAmount) + 0.001) throw new Error('Payment amount exceeds the outstanding balance.');
+    const excess = Math.round((paid + amount - Math.max(Number(reservation.totalAmount), 0)) * 100) / 100;
+    if (reservation.totalAmount === null) throw new Error('The booking total must be set before taking a payment.');
+    if (excess > 0.001 && data.overpaymentConfirmed !== true) throw Object.assign(new Error(`Payment amount exceeds the outstanding balance by GHS ${excess.toFixed(2)}. Confirm if the guest really paid this much; the extra becomes money to refund.`), { statusCode: 409, code: 'OVERPAYMENT', details: { excess } });
+    // The same amount and method a moment ago is usually a double entry: ask once, never refuse.
+    const twin = data.duplicateConfirmed === true ? null : await tx.payment.findFirst({ where: { reservationId: data.reservationId, status: 'Completed', amount, paymentMethod: data.paymentMethod.trim(), verifiedProvider: null, createdAt: { gte: new Date(Date.now() - 10 * 60000) } }, orderBy: { createdAt: 'desc' }, include: { receiver: { select: { fullName: true } } } });
+    if (twin) throw Object.assign(new Error(`GHS ${amount.toFixed(2)} by ${data.paymentMethod.trim()} was already recorded on this booking ${Math.max(1, Math.round((Date.now() - twin.createdAt.getTime()) / 60000))} minute(s) ago by ${twin.receiver?.fullName || 'staff'}. Record it again only if the guest paid twice.`), { statusCode: 409, code: 'DUPLICATE_PAYMENT', details: { paymentId: twin.paymentId } });
     const payment = await tx.payment.create({ data: { reservationId: data.reservationId, propertyId: reservation.propertyId, amount, paymentMethod: data.paymentMethod.trim(), receivedBy: data.receivedBy, status: 'Completed', gatewayReference: data.gatewayReference || null, notes: data.notes || null } });
     await tx.reservation.update({ where: { reservationId: data.reservationId }, data: { amountPaid: Math.round((paid + amount) * 100) / 100 } });
+    // Audit of the unusual cases only; every payment already shows who received it.
+    if (excess > 0.001) {
+      const now = await tx.reservation.findUniqueOrThrow({ where: { reservationId: data.reservationId }, include: { payments: true, refunds: true } });
+      await tx.reservation.update({ where: { reservationId: data.reservationId }, data: await refundState(tx, now, reservation.propertyId) });
+      await tx.auditLog.create({ data: { propertyId: reservation.propertyId, userId: data.receivedBy ?? null, entityType: 'Reservation', action: 'OverpaymentAccepted', newData: { reservationId: data.reservationId, paymentId: payment.paymentId, amount, method: payment.paymentMethod, excess, summary: `GHS ${excess.toFixed(2)} more than the booking total` } } });
+    } else if (Number(reservation.refundDue) > 0) {
+      const now = await tx.reservation.findUniqueOrThrow({ where: { reservationId: data.reservationId }, include: { payments: true, refunds: true } });
+      await tx.reservation.update({ where: { reservationId: data.reservationId }, data: await refundState(tx, now, reservation.propertyId) });
+    }
     return payment;
   });
 };

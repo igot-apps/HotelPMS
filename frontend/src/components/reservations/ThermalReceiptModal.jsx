@@ -29,11 +29,11 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
     (new Date(room.checkOutDate || reservation.checkOutDate) - new Date(room.checkInDate || reservation.checkInDate))
       / (1000 * 60 * 60 * 24)
   ));
-  const latestCheckOutDate = reservation.reservationRooms?.reduce((latest, room) => {
+  const latestCheckOutDate = reservation.reservationRooms?.filter(room => !room.removedAt).reduce((latest, room) => {
     const roomCheckOut = new Date(room.checkOutDate || reservation.checkOutDate);
     return roomCheckOut > latest ? roomCheckOut : latest;
   }, new Date(reservation.checkOutDate)) || new Date(reservation.checkOutDate);
-  const nights = reservation.reservationRooms?.reduce((maximum, room) => Math.max(maximum, getRoomNights(room)), 0)
+  const nights = reservation.reservationRooms?.filter(room => !room.removedAt).reduce((maximum, room) => Math.max(maximum, getRoomNights(room)), 0)
     || Math.max(0, Math.ceil((latestCheckOutDate - new Date(reservation.checkInDate)) / (1000 * 60 * 60 * 24)));
 
   return (
@@ -113,6 +113,7 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
             {/* Charges */}
             <p className="text-[11px] font-bold mb-1">ACCOMMODATION CHARGES:</p>
             {reservation.reservationRooms?.map((rr) => {
+              if (rr.removedAt) return penaltyOf(rr) > 0 ? <div key={rr.reservationRoomId} className="flex justify-between text-[11px] mb-1"><span>Cancelled room {rr.roomNumberSnapshot} (kept)</span><span>{formatCurrency(penaltyOf(rr))}</span></div> : null;
               const rate = parseFloat(rr.agreedPricePerNight || 0);
               const roomNights = getRoomNights(rr);
               const subtotal = rate * roomNights;
@@ -134,6 +135,10 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
                 </div>
               );
             })}
+
+            {reservation.charges?.map((charge) => (
+              <div key={`c${charge.chargeId}`} className="flex justify-between gap-2 text-[11px] mb-1"><span className="min-w-0 break-words">{charge.description}</span><span>{formatCurrency(charge.amount)}</span></div>
+            ))}
 
             <div className="border-t border-dashed border-black my-2"></div>
 

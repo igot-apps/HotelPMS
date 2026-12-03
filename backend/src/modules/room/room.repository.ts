@@ -183,6 +183,8 @@ export const findAvailableRooms = async (
         none: {
           OR: [
             {
+              // Cancelled, expired and checked-out rooms of a live booking no longer hold the room.
+              status: { in: ['Reserved', 'CheckedIn'] },
               reservation: { status: { in: ['Pending', 'Confirmed', 'InHouse'] } },
               checkInDate: { lt: checkOutDate },
               checkOutDate: { gt: checkInDate },

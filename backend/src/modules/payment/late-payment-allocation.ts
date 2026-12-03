@@ -1,3 +1,4 @@
+import { refundedNet } from '../reservation/refund.service';
 import { overdueOccupancyClause } from '../reservation/stay-timing';
 
 // Called inside the serializable settlement transaction. Booking creation uses
@@ -6,10 +7,10 @@ export async function restoreLatePaymentAllocation(tx: any, booking: any): Promi
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   if (booking.source !== 'Website' || new Date(booking.checkInDate) < today) return false;
   // A booking with money already returned must stay released for refund review.
-  if (await tx.refund.count({ where: { reservationId: booking.reservationId } })) return false;
+  if (await refundedNet(tx, { reservationId: booking.reservationId }) > 0) return false;
   const hotel = await tx.property.findUnique({ where: { propertyId: booking.propertyId } });
   if (!hotel?.isActive || hotel.status !== 'Active' || !hotel.isOnlineBookingEnabled) return false;
-  const stays = await tx.reservationRoom.findMany({ where: { reservationId: booking.reservationId }, orderBy: { reservationRoomId: 'asc' } });
+  const stays = await tx.reservationRoom.findMany({ where: { reservationId: booking.reservationId, removedAt: null }, orderBy: { reservationRoomId: 'asc' } });
   if (!stays.length || stays.some((s: any) => !s.roomTypeId || s.actualCheckIn || !['Reserved', 'Cancelled'].includes(s.status))) return false;
   await tx.$queryRaw`SELECT "roomId" FROM rooms WHERE "propertyId" = ${booking.propertyId} ORDER BY "roomId" FOR UPDATE`;
   const rooms = await tx.room.findMany({ where: { propertyId: booking.propertyId, operationalStatus: { not: 'Maintenance' }, roomType: { isActive: true } }, orderBy: { roomId: 'asc' } });
@@ -28,9 +29,9 @@ export async function restoreLatePaymentAllocation(tx: any, booking: any): Promi
     selections.push({ stay, room: selected });
   }
   // Clear old IDs first to support reassignment without unique-key collisions.
-  await tx.reservationRoom.updateMany({ where: { reservationId: booking.reservationId }, data: { roomId: null } });
+  await tx.reservationRoom.updateMany({ where: { reservationId: booking.reservationId, removedAt: null }, data: { roomId: null } });
   for (const { stay, room } of selections) await tx.reservationRoom.update({ where: { reservationRoomId: stay.reservationRoomId }, data: { roomId: room.roomId, roomNumberSnapshot: room.roomNumber, status: 'Reserved' } });
-  await tx.auditLog.create({ data: { entityType: 'Reservation', action: 'LatePaymentBookingConfirmed',
+  await tx.auditLog.create({ data: { propertyId: booking.propertyId, entityType: 'Reservation', action: 'LatePaymentBookingConfirmed',
     oldData: { reservationId: booking.reservationId, status: booking.status },
     newData: { reservationId: booking.reservationId, status: 'Confirmed', reason: 'Late payment received; availability rechecked and room allocation restored.', roomIds: selections.map(s => s.room.roomId) },
   } });

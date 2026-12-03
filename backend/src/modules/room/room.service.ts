@@ -175,6 +175,18 @@ export const updateRoomStatus = async (
   return updated;
 };
 
+export const upcomingBookings = async (roomId: number, propertyId: number) => {
+  const property = await prisma.property.findUnique({ where: { propertyId }, select: { timezone: true } });
+  const today = new Date(`${hotelDate(new Date(), property?.timezone || 'Africa/Accra')}T00:00:00.000Z`);
+  const stays = await prisma.reservationRoom.findMany({
+    where: { roomId, status: 'Reserved', checkOutDate: { gt: today }, reservation: { propertyId, status: { in: ['Pending', 'Confirmed', 'InHouse'] } } },
+    orderBy: { checkInDate: 'asc' }, take: 50,
+    select: { reservationRoomId: true, reservationId: true, checkInDate: true, checkOutDate: true, occupantName: true, reservation: { select: { confirmationCode: true, guestNameSnapshot: true } } },
+  });
+  return stays.map(stay => ({ reservationRoomId: stay.reservationRoomId, reservationId: stay.reservationId, checkInDate: stay.checkInDate, checkOutDate: stay.checkOutDate,
+    guestName: stay.occupantName || stay.reservation.guestNameSnapshot || 'Guest', confirmationCode: stay.reservation.confirmationCode }));
+};
+
 // 🌟 SOFT DELETE: Deactivates the room
 export const deleteRoom = async (roomId: number) => {
   const room = await roomRepository.findRoomById(roomId);

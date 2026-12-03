@@ -25,12 +25,32 @@ async function locked(tx: any, actor: Actor, id: string) {
   if (!rows.length) throw fail('Reservation not found for this hotel.', 404);
   return tx.reservation.findUniqueOrThrow({ where: { reservationId: id }, include: { payments: true, refunds: true } });
 }
+const RELEASED = ['Cancelled', 'Expired', 'NoShow'];
+// Money actually returned and not taken back by a reversal, in GHS.
+export async function refundedNet(tx: any, where: { reservationId?: string; paymentId?: number }) {
+  return cents((await tx.refund.aggregate({ where, _sum: { amount: true } }))._sum.amount) / 100;
+}
+// What a booking owes back after its payments or refunds changed. `res` must carry the payments and refunds
+// as they are now. On a closed booking the hotel's policy decides: a non-refundable hotel never gains a new refund due.
+export async function refundState(tx: any, res: any, propertyId: number) {
+  const gross = res.payments.filter((p: any) => p.status === 'Completed').reduce((sum: number, p: any) => sum + cents(p.amount), 0);
+  const returned = res.refunds.reduce((sum: number, r: any) => sum + cents(r.amount), 0);
+  const net = gross - returned;
+  const atHotel = Math.max(0, refundableAtHotel(res));
+  let due = Math.max(0, Math.min(net - cents(res.totalAmount), atHotel));
+  if (RELEASED.includes(res.status)) {
+    due = Math.max(0, Math.min(net, atHotel));
+    if (res.status === 'NoShow' || await hotelIsNonRefundable(tx, propertyId)) due = Math.min(due, cents(res.refundDue));
+  }
+  return { refundDue: due / 100, refundStatus: due > 0 ? 'Pending' : returned > 0 ? 'Processed' : 'None' };
+}
 function balance(res: any) {
   const gross = res.payments.filter((payment: any) => payment.status === 'Completed').reduce((sum: number, payment: any) => sum + cents(payment.amount), 0);
   const returned = res.refunds.reduce((sum: number, refund: any) => sum + cents(refund.amount), 0);
   const net = gross - returned;
   if (net < 0 || Math.abs(net - cents(res.amountPaid)) > 1) throw fail('The payment history and booking balance differ. Reconcile them before refunding.');
-  const released = ['Cancelled', 'Expired'].includes(res.status);
+  // A booking the guest never used (cancelled or expired) keeps no charge: its desk money can go back, following the hotel's refund policy.
+  const released = RELEASED.includes(res.status);
   if (!released && (res.totalAmount === null || !Number.isFinite(Number(res.totalAmount)))) throw fail('Reconcile the booking total before refunding.');
   return { net, eligible: released ? net : Math.max(0, net - cents(res.totalAmount)) };
 }
@@ -193,6 +213,54 @@ async function recordReturn(tx: any, actor: Actor, user: any, res: any, request:
   await tx.correctionRequest.update({ where: { requestId: request.requestId }, data: { status: 'Completed' } });
   await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Reservation', action: 'RefundCompleted', newData: { reservationId: request.reservationId, requestId: request.requestId, refundId: refund.refundId, amount: result.amount, method: refund.method, reference: refund.reference, returnedAt: returnedAt.toISOString(), reason: result.reason, ...(request.input?.policyException ? { policyException: true } : {}) } } });
   return refund;
+}
+// Take back a refund recorded by mistake. The original entry stays; a linked negative entry cancels it (same person
+// and day, so that day's cash is right again) and, when the refund was real but typed wrongly, a corrected entry follows.
+export async function reverseRefund(actor: Actor, refundId: number, input: any) {
+  if (typeof input?.reason !== 'string' || input.reason.trim().length < 5 || input.reason.trim().length > 500) throw fail('Enter a reason between 5 and 500 characters.');
+  const reason = input.reason.trim();
+  const correcting = input.newAmount !== undefined && input.newAmount !== null && input.newAmount !== '';
+  const newAmount = correcting ? Number(input.newAmount) : 0;
+  if (correcting && (!Number.isFinite(newAmount) || newAmount <= 0 || newAmount > 99999999.99 || cents(newAmount) / 100 !== newAmount)) throw fail('Enter the correct refund amount with at most two decimal places, or leave it empty.');
+  if (input.newMethod && !methods.includes(input.newMethod)) throw fail('Choose a valid return method.');
+  return atomic(async tx => {
+    const user = await staff(tx, actor);
+    const found = Number.isSafeInteger(refundId) ? await tx.refund.findFirst({ where: { refundId, propertyId: actor.propertyId }, include: { request: { select: { input: true } } } }) : null;
+    if (!found) throw fail('Refund not found for this hotel.', 404);
+    const res = await locked(tx, actor, found.reservationId);
+    if (found.isSimulated) throw fail('A simulated refund cannot be reversed here.');
+    if (found.reversesRefundId) throw fail('This entry is itself a reversal.');
+    if (res.refunds.some((r: any) => r.reversesRefundId === refundId)) throw fail('This refund was already reversed.', 409);
+    if (correcting && newAmount === Number(found.amount) && (!input.newMethod || input.newMethod === found.method)) throw fail('Nothing is different from the refund already recorded.');
+    const version = refundVersion(res), totals = balance(res);
+    const amount = Number(found.amount), method = correcting && input.newMethod ? input.newMethod : found.method;
+    if (correcting) {
+      const payment = res.payments.find((p: any) => p.paymentId === found.paymentId);
+      const open = await tx.correctionRequest.findMany({ where: { reservationId: res.reservationId, action: 'refund', status: { in: ['Pending', 'Approved'] } } });
+      const eligible = RELEASED.includes(res.status) ? totals.net + cents(amount) : Math.max(0, totals.net + cents(amount) - cents(res.totalAmount));
+      const onPayment = cents(payment.amount) + cents(amount) - res.refunds.filter((r: any) => r.paymentId === found.paymentId).reduce((sum: number, r: any) => sum + cents(r.amount), 0);
+      const held = open.reduce((sum: number, item: any) => sum + cents((item.input as any).amount), 0);
+      const maximum = Math.min(eligible - held, onPayment - open.filter((item: any) => Number((item.input as any).paymentId) === found.paymentId).reduce((sum: number, item: any) => sum + cents((item.input as any).amount), 0));
+      if (cents(newAmount) > maximum) throw fail(`Refund exceeds the available amount (GHS ${Math.max(0, maximum / 100).toFixed(2)}).`);
+    }
+    const newPaid = (totals.net + cents(amount) - cents(newAmount)) / 100;
+    const result = { action: 'reverse-refund', version, reservationId: res.reservationId, refundId, oldRefund: amount, newRefund: newAmount, method, newPaid, reason,
+      message: correcting ? `Replace the refund of GHS ${amount.toFixed(2)} (${found.method}) with GHS ${newAmount.toFixed(2)} (${method}). The original entry stays in the history. This corrects bookkeeping only; it does not move money.`
+        : `Take back the refund entry of GHS ${amount.toFixed(2)} (${found.method}). Use this only when the money was not returned to the guest. The original entry stays in the history.` };
+    if (input.preview === true) return result;
+    if (input.expectedVersion !== version) throw fail('The booking changed. Preview the reversal again.', 409);
+    const request = (action: string, extra: any) => tx.correctionRequest.create({ data: { propertyId: actor.propertyId, reservationId: res.reservationId, requestedBy: actor.userId, action, expectedVersion: version,
+      input: { paymentId: found.paymentId, reason, reversesRefundId: refundId, ...((found.request?.input as any)?.policyException ? { policyException: true } : {}), ...extra }, status: 'Completed', reviewedBy: actor.userId, reviewedAt: new Date() } });
+    const same = { propertyId: actor.propertyId, reservationId: res.reservationId, paymentId: found.paymentId, returnedBy: found.returnedBy, returnedByName: found.returnedByName, returnedAt: found.returnedAt };
+    const reversal = await tx.refund.create({ data: { ...same, requestId: (await request('refund-reversal', { amount: -amount })).requestId, amount: -amount, method: found.method, reversesRefundId: refundId } });
+    const replacement = correcting ? await tx.refund.create({ data: { ...same, requestId: (await request('refund', { amount: newAmount, mode: 'Manual' })).requestId, amount: newAmount, method, reference: found.reference ? `${found.reference} (corrected #${refundId})`.slice(0, 200) : null } }) : null;
+    const after = await tx.reservation.findUniqueOrThrow({ where: { reservationId: res.reservationId }, include: { payments: true, refunds: true } });
+    await tx.reservation.update({ where: { reservationId: res.reservationId }, data: { amountPaid: newPaid, ...(await refundState(tx, after, actor.propertyId)) } });
+    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Reservation', action: 'RefundReversed',
+      oldData: { reservationId: res.reservationId, refundId, amount, method: found.method, reference: found.reference, returnedByName: found.returnedByName, returnedAt: found.returnedAt.toISOString(), amountPaid: totals.net / 100, refundDue: Number(res.refundDue), refundStatus: res.refundStatus },
+      newData: { reservationId: res.reservationId, refundId, reversalRefundId: reversal.refundId, replacementRefundId: replacement?.refundId || null, summary: `GHS ${amount.toFixed(2)} ${found.method} refund reversed${replacement ? `, replaced with GHS ${newAmount.toFixed(2)} ${method}` : ''}`, amountPaid: newPaid, staffName: user.fullName, reason } } });
+    return { ...result, reversalRefundId: reversal.refundId, replacementRefundId: replacement?.refundId || null, applied: true };
+  }).catch((error: any) => { if (error.code === 'P2002') throw fail('This refund was already reversed. Refresh to see the history.', 409); throw error; });
 }
 export async function completeRefund(actor: Actor, requestId: number, input: any) {
   const details = completionDetails(input);

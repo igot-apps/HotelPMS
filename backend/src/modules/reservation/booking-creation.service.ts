@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../../shared/utils/prisma';
 import { expireOnlineHolds } from './online-hold.service';
 import { canBookOnline, OnlineBookingPausedError } from './public-booking-policy';
+import { hotelDate } from '../reports/daily-overview.service';
 import { onlineBookableRoom, overdueOccupancyClause } from './stay-timing';
 
 // Allocation shares SERIALIZABLE transactions and room locks with recovery actions.
@@ -9,8 +10,8 @@ export async function createHotelReservation(input: any, online = false): Promis
   const from = new Date(input.checkInDate), to = new Date(input.checkOutDate);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new Error('Valid arrival and departure dates are required.');
   from.setUTCHours(0, 0, 0, 0); to.setUTCHours(0, 0, 0, 0);
-  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-  if (from < today || to <= from) throw new Error('Arrival cannot be in the past and departure must be after arrival.');
+  const badDates = () => new Error('Arrival cannot be in the past and departure must be after arrival.');
+  if (to <= from || from.getTime() < Date.now() - 2 * 86400000) throw badDates();
   await expireOnlineHolds(Number(input.propertyId));
   for (let attempt = 0; ; attempt++) {
     try {
@@ -18,6 +19,8 @@ export async function createHotelReservation(input: any, online = false): Promis
         const property = await tx.property.findUnique({ where: { propertyId: Number(input.propertyId) } });
         if (online && property && !canBookOnline(property)) throw new OnlineBookingPausedError();
         if (!property || !property.isActive || property.status !== 'Active') throw new Error('Hotel is not active.');
+        // "Today" is the hotel's calendar day, the same rule as check-in.
+        if (from < new Date(`${hotelDate(new Date(), property.timezone || 'Africa/Accra')}T00:00:00Z`)) throw badDates();
         const guest = input.propertyGuestId
           ? await tx.propertyGuest.findFirst({ where: { guestId: Number(input.propertyGuestId), propertyId: property.propertyId, isActive: true } })
           : await tx.platformGuest.findFirst({ where: { guestId: Number(input.platformGuestId), isActive: true } });
@@ -32,6 +35,8 @@ export async function createHotelReservation(input: any, online = false): Promis
         }
         if (!Array.isArray(selections) || !selections.length || new Set(selections.map((r: any) => r.roomId)).size !== selections.length) throw new Error('Choose one or more distinct rooms.');
         const allocations: any[] = [];
+        const agreedPrices: any[] = [];
+        const priceReason = typeof input.priceReason === 'string' ? input.priceReason.trim().replace(/\s+/g, ' ') : '';
         for (const selected of [...selections].sort((a, b) => a.roomId - b.roomId)) {
           await tx.$queryRaw`SELECT "roomId" FROM rooms WHERE "roomId" = ${Number(selected.roomId)} FOR UPDATE`;
           // Staff bookings also respect a guest still checked in past departure (online uses the same rule via onlineBookableRoom).
@@ -41,11 +46,19 @@ export async function createHotelReservation(input: any, online = false): Promis
           if (!room) throw new Error('A selected room is no longer available. Refresh availability.');
           const rate = Number(selected.agreedPricePerNight);
           if (!Number.isFinite(rate) || rate <= 0 || Math.round(rate * 100) / 100 !== rate) throw new Error('Room price must be a positive amount with at most two decimal places.');
+          const list = Number(room.roomType.basePrice);
+          let planPrice = list;
           if (selected.ratePlanId) {
             const plan = await tx.ratePlan.findFirst({ where: { ratePlanId: Number(selected.ratePlanId), propertyId: property.propertyId, roomTypeId: room.roomTypeId, isActive: true } });
             if (!plan) throw new Error('Rate plan is not valid for this room.');
+            planPrice = Math.round(list * (100 - Number(plan.discountPercent || 0))) / 100;
           }
-          allocations.push({ roomId: room.roomId, roomTypeId: room.roomTypeId, ratePlanId: selected.ratePlanId || null, checkInDate: from, checkOutDate: to, agreedPricePerNight: rate, roomNumberSnapshot: room.roomNumber, roomTypeNameSnapshot: room.roomType.typeName });
+          // Staff may agree another price with the guest; the list price and the reason are kept.
+          if (!online && rate !== list && rate !== planPrice) {
+            if (priceReason.length < 5 || priceReason.length > 300) throw Object.assign(new Error(`Room ${room.roomNumber}: the price differs from the hotel price (GHS ${list.toFixed(2)}). Enter why it was agreed (at least 5 characters).`), { code: 'PRICE_REASON' });
+            agreedPrices.push({ roomNumber: room.roomNumber, listPrice: list, agreedPrice: rate });
+          }
+          allocations.push({ roomId: room.roomId, roomTypeId: room.roomTypeId, ratePlanId: selected.ratePlanId || null, checkInDate: from, checkOutDate: to, agreedPricePerNight: rate, listPricePerNight: list, roomNumberSnapshot: room.roomNumber, roomTypeNameSnapshot: room.roomType.typeName });
         }
         const nights = (to.getTime() - from.getTime()) / 86400000;
         const subtotal = allocations.reduce((sum, r) => sum + r.agreedPricePerNight * nights, 0);
@@ -60,7 +73,8 @@ export async function createHotelReservation(input: any, online = false): Promis
         }, include: { reservationRooms: { include: { room: { include: { roomType: true } } } }, propertyGuest: true, platformGuest: { select: { fullName: true, phone: true, email: true } } } });
         // Keep the amount as it was when booked; the booking total can change later (extensions, moves).
         if (input.staffId) await tx.auditLog.create({ data: { propertyId: property.propertyId, userId: input.staffId, entityType: 'Reservation', action: 'BookingCreated',
-          newData: { reservationId: created.reservationId, source: created.source, amount: Number(created.totalAmount || 0), roomNumbers: allocations.map(r => r.roomNumberSnapshot) } } });
+          newData: { reservationId: created.reservationId, source: created.source, amount: Number(created.totalAmount || 0), roomNumbers: allocations.map(r => r.roomNumberSnapshot),
+            ...(agreedPrices.length ? { priceReason, agreedPrices, reason: priceReason, summary: agreedPrices.map(p => `Room ${p.roomNumber}: GHS ${p.agreedPrice.toFixed(2)} a night instead of ${p.listPrice.toFixed(2)}`).join('; ') } : {}) } } });
         return created;
       }, { isolationLevel: 'Serializable', timeout: 15000 });
       return reservation;

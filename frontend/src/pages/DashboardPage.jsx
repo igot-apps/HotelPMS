@@ -5,6 +5,7 @@ import { serverNow } from '../lib/serverClock';
 import CheckoutAlerts from '../components/reservations/CheckoutAlerts';
 import TodayAtAGlance from '../components/dashboard/TodayAtAGlance';
 import MyDayCard from '../components/dashboard/MyDayCard';
+import ShiftNotesCard from '../components/dashboard/ShiftNotesCard';
 import MyCashCard from '../components/dashboard/MyCashCard';
 import BookingSearch from '../components/dashboard/BookingSearch';
 import ManagerDashboard from '../components/dashboard/ManagerDashboard';
@@ -178,6 +179,7 @@ export default function DashboardPage() {
 
     {frontDesk && <TodayAtAGlance />}
     {frontDesk && <MyDayCard />}
+    {frontDesk && <ShiftNotesCard />}
     {frontDesk && <MyCashCard />}
     {user?.role === 'Receptionist' && <RefundSummary />}
 

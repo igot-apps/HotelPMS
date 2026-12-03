@@ -25,7 +25,9 @@ import ReceiptModal from '../components/reservations/ReceiptModal';
 import ThermalReceiptModal from '../components/reservations/ThermalReceiptModal';
 import { formatPaymentMethod } from '../utils/payment';
 import ReservationRecoveryPanel from '../components/reservations/ReservationRecoveryPanel';
+import ChargesPanel from '../components/reservations/ChargesPanel';
 import RefundPanel from '../components/reservations/RefundPanel';
+import CancelBookingDialog from '../components/reservations/CancelBookingDialog';
 import ExtendStayDialog from '../components/reservations/ExtendStayDialog';
 import ShortenStayDialog from '../components/reservations/ShortenStayDialog';
 import MoveRoomDialog from '../components/reservations/MoveRoomDialog';
@@ -47,8 +49,9 @@ export default function ReservationDetailsPage() {
   const fixStay = new URLSearchParams(location.search).get('stay');
   const user = useAuthStore(state => state.user);
   const navigate = useNavigate();
-  const panel = ['payments', 'refunds', 'corrections'].includes(location.hash.slice(1)) ? location.hash.slice(1) : null;
+  const panel = ['payments', 'refunds', 'charges', 'corrections'].includes(location.hash.slice(1)) ? location.hash.slice(1) : null;
   const openPanel = (name) => navigate({ search: location.search, hash: name }, { replace: true });
+  const openCorrection = (action, stay) => navigate({ search: `?fix=${action}${stay ? `&stay=${stay.reservationRoomId}` : ''}`, hash: 'corrections' }, { replace: true });
   const closePanel = () => navigate({ search: panel === 'corrections' ? '' : location.search }, { replace: true });
 
   const queryClient = useQueryClient();
@@ -76,7 +79,7 @@ export default function ReservationDetailsPage() {
   const handledAction = useRef('');
   // Same cancellation as the Reservations list (server applies the refund policy and all checks).
   const cancelMutation = useMutation({
-    mutationFn: () => cancelReservation(id),
+    mutationFn: (reason) => cancelReservation(id, reason),
     onSuccess: () => {
       ['reservation', 'reservations', 'rooms', 'payments', 'dashboardActive'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
       toast.success('Reservation cancelled');
@@ -133,7 +136,7 @@ export default function ReservationDetailsPage() {
   });
 
   const extendMutation = useMutation({
-    mutationFn: (newCheckOutDate) => extendReservationRoom(extendRoom.reservationRoomId, newCheckOutDate),
+    mutationFn: ({ date, reason }) => extendReservationRoom(extendRoom.reservationRoomId, date, reason),
     onSuccess: () => {
       ['reservation', 'reservations', 'rooms', 'availability', 'calendarReservations', 'operationalOverview'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
       setExtendRoom(null);
@@ -344,7 +347,7 @@ export default function ReservationDetailsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-base font-bold text-text">Room {rr.room?.roomNumber || rr.roomNumberSnapshot || 'Removed'}</p>
-                    <p className="text-xs text-text-muted">{rr.roomType?.typeName || rr.room?.roomType?.typeName || rr.roomTypeNameSnapshot || 'Room type removed'} · {fmt(rr.agreedPricePerNight)} GHS per night</p>
+                    <p className="text-xs text-text-muted">{rr.roomType?.typeName || rr.room?.roomType?.typeName || rr.roomTypeNameSnapshot || 'Room type removed'} · {fmt(rr.agreedPricePerNight)} GHS per night{rr.listPricePerNight != null && Number(rr.listPricePerNight) !== Number(rr.agreedPricePerNight) ? ` (hotel price ${fmt(rr.listPricePerNight)})` : ''}</p>
                   </div>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${roomStatusTone(rr.status)}`}>{roomStatusLabel(rr.status)}</span>
@@ -374,9 +377,12 @@ export default function ReservationDetailsPage() {
                     {inRoom && <button type="button" onClick={() => startCheckout(rr)} className={`${btn} bg-primary-600 text-white hover:bg-primary-700`}>Check out</button>}
                     {inRoom && <button type="button" onClick={() => setExtendRoom(rr)} className={`${btn} ${overstay ? 'bg-success-600 text-white hover:bg-success-700' : 'border border-border bg-surface text-text hover:bg-secondary-50'}`}>{overstay ? 'Extend stay' : 'Extend'}</button>}
                     {inRoom && <button type="button" onClick={() => setShortenRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Shorten</button>}
-                    {inRoom && <button type="button" onClick={() => setMoveRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Move to another room</button>}
+                    {(inRoom || (active && rr.status === 'Reserved' && resData.status !== 'Pending')) && <button type="button" onClick={() => setMoveRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>{inRoom ? 'Move to another room' : 'Change room'}</button>}
                     {inRoom && (rr.guestPresenceStatus === 'Out' ? <button type="button" disabled={presenceMutation.isPending} onClick={() => presenceMutation.mutate({ roomId: rr.reservationRoomId, action: 'returned' })} className={`${btn} bg-success-600 text-white hover:bg-success-700 disabled:opacity-50`}>{presenceMutation.isPending && presenceMutation.variables?.roomId === rr.reservationRoomId ? 'Updating…' : 'Mark back in room'}</button> : <button type="button" disabled={presenceMutation.isPending} onClick={() => setPresenceDialog({ room: rr })} className={`${btn} border border-warning-300 bg-surface text-warning-800 hover:bg-warning-50 disabled:opacity-50`}>Mark temporarily out</button>)}
                     {['Reserved', 'CheckedIn'].includes(rr.status) && <button type="button" onClick={() => setOccupantDialog({ room: rr, reservation: resData, mode: 'edit' })} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Edit occupant</button>}
+                    {active && rr.status === 'Reserved' && <button type="button" onClick={() => openCorrection('change-arrival', rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Change arrival</button>}
+                    {active && ['Reserved', 'CheckedIn'].includes(rr.status) && <button type="button" onClick={() => openCorrection('correct-price', rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Change price</button>}
+                    {active && rr.status === 'Reserved' && resData.reservationRooms.some(other => other !== rr && ['Reserved', 'CheckedIn', 'CheckedOut'].includes(other.status)) && <button type="button" onClick={() => openCorrection('cancel-room', rr)} className={`${btn} border border-border bg-surface text-danger-700 hover:bg-danger-50`}>Cancel this room</button>}
                     {canUndoEarly && <button type="button" onClick={() => setEarlyArrival({ room: rr, mode: 'undo' })} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Undo early arrival</button>}
                   </div>
                 )}
@@ -385,11 +391,15 @@ export default function ReservationDetailsPage() {
           })}
         </ul>
         <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Whole booking</p>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Whole booking</p>
+            {['Confirmed', 'InHouse'].includes(resData.status) && <button type="button" onClick={() => openCorrection('add-room')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-secondary-50"><Plus size={16} aria-hidden="true" /> Add a room</button>}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <PanelButton icon={CreditCard} title="Payments" hint={`Paid ${fmt(amountPaid)} GHS · ${balanceDue > 0 ? `due ${fmt(balanceDue)} GHS` : 'nothing due'}`} tone={balanceDue > 0 ? 'danger' : 'neutral'} onClick={() => openPanel('payments')} />
             <PanelButton icon={Undo2} title="Refunds" hint={approvedRefunds.length > 0 ? `GHS ${fmt(approvedRefundTotal)} approved · not yet returned` : pendingRefunds.length > 0 ? 'Awaiting approval' : Number(resData.refundDue) > 0 ? `GHS ${fmt(resData.refundDue)} remaining` : resData.refunds?.length ? `${resData.refunds.length} refund(s) recorded` : 'No refunds'} tone={approvedRefunds.length > 0 || Number(resData.refundDue) > 0 ? 'warning' : 'neutral'} onClick={() => openPanel('refunds')} />
-            <PanelButton icon={Wrench} title="Correct or undo" hint="Fix a mistake: undo check-in/out, restore, move, dates, payments" onClick={() => openPanel('corrections')} />
+            <PanelButton icon={Plus} title="Extra charges" hint={Number(resData.extrasTotal) > 0 ? `${fmt(resData.extrasTotal)} GHS in the total` : 'Laundry, minibar, damage'} onClick={() => openPanel('charges')} />
+            <PanelButton icon={Wrench} title="Correct or undo" hint="Fix a mistake: undo check-in/out, dates, prices, rooms, payments" onClick={() => openPanel('corrections')} />
           </div>
         </div>
       </section>
@@ -455,13 +465,18 @@ export default function ReservationDetailsPage() {
           <RefundPanel reservation={resData} embedded />
         </ActionDialog>
       )}
+      {panel === 'charges' && (
+        <ActionDialog icon={Plus} title="Extra charges" subtitle={`${resData.confirmationCode || ''} · whole booking`} onClose={closePanel}>
+          <ChargesPanel reservation={resData} />
+        </ActionDialog>
+      )}
       {panel === 'corrections' && (
         <ActionDialog icon={Wrench} title="Correct or undo a mistake" subtitle={`${resData.confirmationCode || ''} · each change is recorded with its reason`} onClose={closePanel}>
           <ReservationRecoveryPanel key={`${fix || 'none'}-${fixStay || ''}`} reservation={resData} embedded initialAction={fix || undefined} initialStayId={fixStay || undefined} />
         </ActionDialog>
       )}
 
-      {extendRoom && <ExtendStayDialog room={extendRoom} today={localToday(resData.property?.timezone)} busy={extendMutation.isPending} onClose={() => setExtendRoom(null)} onConfirm={(date) => extendMutation.mutate(date)} />}
+      {extendRoom && <ExtendStayDialog room={extendRoom} today={localToday(resData.property?.timezone)} busy={extendMutation.isPending} onClose={() => setExtendRoom(null)} onConfirm={(date, reason) => extendMutation.mutate({ date, reason })} />}
       {shortenRoom && <ShortenStayDialog room={shortenRoom} reservationId={resData.reservationId} timeZone={resData.property?.timezone} policyAllowsShortening={resData.property?.allowEarlyDepartureChargeReduction} onClose={() => setShortenRoom(null)} />}
       {moveRoom && <MoveRoomDialog room={moveRoom} reservation={resData} onClose={() => setMoveRoom(null)} />}
       {earlyArrival && <EarlyArrivalDialog {...earlyArrival} reservation={resData} onClose={() => setEarlyArrival(null)} />}
@@ -578,20 +593,7 @@ export default function ReservationDetailsPage() {
       {/* ========================================== */}
       {/* 3. RECEIPT MODALS                          */}
       {/* ========================================== */}
-        {confirmCancel && (
-          <div role="dialog" aria-modal="true" aria-labelledby="cancel-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !cancelMutation.isPending && setConfirmCancel(false)}>
-            <div className="w-full max-w-md rounded-xl bg-surface p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
-              <h2 id="cancel-title" className="text-lg font-bold text-text">Cancel booking?</h2>
-              <p className="mt-2 text-sm text-text-muted">This will cancel booking {resData.confirmationCode || `#${id.slice(0, 8)}`}. This can't be undone from here.</p>
-              <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <button type="button" disabled={cancelMutation.isPending} onClick={() => setConfirmCancel(false)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-text hover:bg-secondary-50 disabled:opacity-50">Keep booking</button>
-                <button type="button" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-danger-600 px-4 text-sm font-semibold text-white hover:bg-danger-700 disabled:opacity-50">
-                  {cancelMutation.isPending && <Loader2 size={16} className="animate-spin" />} Cancel Reservation
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+      {confirmCancel && <CancelBookingDialog code={resData.confirmationCode || `#${id.slice(0, 8)}`} busy={cancelMutation.isPending} onClose={() => setConfirmCancel(false)} onConfirm={(reason) => cancelMutation.mutate(reason)} />}
       <ReceiptModal
         isOpen={isReceiptOpen}
         onClose={() => setIsReceiptOpen(false)}

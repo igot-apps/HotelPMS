@@ -5,6 +5,7 @@
 // permission, a reason and the audit log are the control.
 import { Actor, atomic, audit, availableInventory, booking, checkInStay, correctionVersion, dateOnly, derive, hotelToday, lockRooms, money, noConflict, reasonText, releaseOccupiedRoom, shortDate } from './recovery.service';
 import { netPaid, refundableAtHotel } from './refund.service';
+import { chargeBase, roomsTotal } from './stay-pricing';
 import { hotelIsNonRefundable } from './refund-policy';
 
 const DAY = 86_400_000;
@@ -20,15 +21,14 @@ const nightsOf = (from: Date, to: Date) => Math.round((to.getTime() - from.getTi
 export function earlyArrivalPlan(res: any, stay: any, today: string, option: EarlyOption) {
   const total = Number(res.totalAmount);
   if (res.totalAmount === null || !Number.isFinite(total) || total < 0) throw fail('The booking total must be reconciled before an early arrival.');
-  const base = res.reservationRooms.filter((r: any) => r.status !== 'Cancelled')
-    .reduce((sum: number, r: any) => sum + Number(r.agreedPricePerNight) * nightsOf(r.checkInDate, r.checkOutDate) + Number(r.earlyDeparturePenalty || 0), 0);
+  const base = chargeBase(res.reservationRooms);
   if (base <= 0) throw fail('This booking needs financial reconciliation before an early arrival.');
   const checkInDate = midnight(today);
   const oldNights = nightsOf(stay.checkInDate, stay.checkOutDate);
   const checkOutDate = option === 'keepDeparture' ? stay.checkOutDate : new Date(checkInDate.getTime() + oldNights * DAY);
   const nights = nightsOf(checkInDate, checkOutDate);
   const addedNights = nights - oldNights;
-  const addedAmount = addedNights > 0 ? money(Number(stay.agreedPricePerNight) * addedNights * (total / base)) : 0;
+  const addedAmount = addedNights > 0 ? money(Number(stay.agreedPricePerNight) * addedNights * (roomsTotal(res) / base)) : 0;
   return { option, checkInDate, checkOutDate, oldNights, nights, addedNights, addedAmount, totalAmount: money(total + addedAmount) };
 }
 
@@ -44,7 +44,7 @@ export function bookingSpan(rooms: any[]) {
 // Credit the hotel can actually hand back (online payments are never refunded), as the refund rules see it.
 function creditFields(res: any, totalAmount: number) {
   const refundDue = Math.max(0, Math.min(money(Number(res.amountPaid) - totalAmount), money(refundableAtHotel(res) / 100)));
-  return { refundDue, refundStatus: refundDue > 0 ? 'Pending' : res.refundStatus === 'Processed' || res.refunds.length ? 'Processed' : 'None' };
+  return { refundDue, refundStatus: refundDue > 0 ? 'Pending' : res.refundStatus === 'Processed' || res.refunds.reduce((sum: number, r: any) => sum + Number(r.amount), 0) > 0 ? 'Processed' : 'None' };
 }
 
 async function load(tx: any, stayId: number, actor: Actor) {

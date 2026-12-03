@@ -24,7 +24,7 @@ const body = (over: any = {}) => Buffer.from(JSON.stringify({ status: 1, code: '
 const signature = (raw: Buffer, key = secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${createHmac('sha256', key).update(`${t}.`).update(raw).digest('hex')}`;
 const savedAttempt = { reference, reservationId, amount: 200, currency: 'GHS', reservation: { propertyId: 1, property: { propertyCode: 'hotel-test', ...keys } } };
 const tx = {
-  refund: { count: jest.fn<any>() },
+  refund: { aggregate: jest.fn<any>() },
   property: { findUnique: jest.fn<any>() },
   room: { findMany: jest.fn<any>() },
   $queryRaw: jest.fn<any>(),
@@ -37,7 +37,7 @@ const tx = {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  tx.refund.count.mockResolvedValue(0);
+  tx.refund.aggregate.mockResolvedValue({ _sum: { amount: null } });
   (prisma.property.findUnique as any).mockResolvedValue({ propertyId: 1, propertyCode: 'hotel-test', currency: 'GHS', ...keys });
   (prisma.guestPaymentAttempt.findUnique as any).mockResolvedValue(savedAttempt);
   (axios.post as any).mockResolvedValue(statusOk());
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('guest payment webhook recovery', () => {
   it('keeps a refunded expired booking released when another late payment arrives', async () => {
     tx.reservation.findUniqueOrThrow.mockResolvedValue({ reservationId, propertyId: 1, checkInDate: new Date('2030-01-01'), confirmationCode: 'ABC', status: 'Expired', source: 'Website', amountPaid: 0, totalAmount: 200 });
-    tx.refund.count.mockResolvedValue(1);
+    tx.refund.aggregate.mockResolvedValue({ _sum: { amount: 50 } });
     const result = await verifyGuestPayment('hotel-test', reference);
     expect(result.data.bookingStatus).toBe('Expired');
     expect(tx.reservationRoom.update).not.toHaveBeenCalled();

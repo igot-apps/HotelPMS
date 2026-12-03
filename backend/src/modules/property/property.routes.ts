@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { NextFunction, Response, Router } from 'express';
 import {
   createProperty,
   getProperties,
@@ -8,11 +8,21 @@ import {
   updateProperty,
   deleteProperty,
 } from './property.controller';
-import { authenticate } from '../../shared/middleware/auth.middleware';
+import { authenticate, AuthRequest } from '../../shared/middleware/auth.middleware';
+import { atProperty } from '../../shared/utils/property-access';
 import { requirePermission } from '../../shared/middleware/auth.middleware';
 import { prisma } from '../../shared/utils/prisma';
 
 const router = Router();
+
+// Hotel settings (prices, policies, payment keys) are for managers only. Checked against the database, not the token.
+const managerOnly = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user?.propertyId ? await prisma.user.findFirst({ where: { userId: req.user.userId, isActive: true, ...atProperty(req.user.propertyId) }, select: { role: { select: { roleName: true } } } }) : null;
+    if (user?.role.roleName !== 'Manager') return res.status(403).json({ success: false, message: 'Only a manager can change hotel settings.' });
+    return next();
+  } catch { return res.status(500).json({ success: false, message: 'Could not check your access. Please try again.' }); }
+};
 
 // All routes require authentication
 router.use(authenticate);
@@ -41,7 +51,7 @@ router.patch('/housekeeping', requirePermission('CanManageStaffAndRoles'), async
 
 router.get('/:id', getPropertyById);
 router.get('/:id/stats', getPropertyStats);
-router.put('/:id', updateProperty);
+router.put('/:id', managerOnly, updateProperty);
 router.delete('/:id', deleteProperty);
 
 export default router;

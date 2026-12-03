@@ -58,7 +58,7 @@ export const getPropertyStats = async (propertyId: number) => {
   return stats;
 };
 
-export const updateProperty = async (propertyId: number, data: any) => {
+export const updateProperty = async (propertyId: number, data: any, actorUserId?: number) => {
   const property = await propertyRepository.findPropertyById(propertyId);
   if (!property) throw new Error('Property not found');
 
@@ -147,7 +147,7 @@ export const updateProperty = async (propertyId: number, data: any) => {
   if (typeof updateData.checkInTime === 'string' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(updateData.checkInTime)) throw new Error('Enter a valid check-in time.');
   if (typeof updateData.checkOutTime === 'string' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(updateData.checkOutTime)) throw new Error('Enter a valid check-out time.');
 
-  return propertyRepository.updateProperty(propertyId, updateData);
+  return actorUserId ? propertyRepository.updateProperty(propertyId, updateData, actorUserId) : propertyRepository.updateProperty(propertyId, updateData);
 };
 
 export const deleteProperty = async (propertyId: number) => {

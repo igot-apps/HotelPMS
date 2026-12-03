@@ -41,10 +41,10 @@ beforeEach(() => { jest.clearAllMocks(); });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('expired reservation corrections', () => {
-  test('blocks every correction, including manual payment correction previews', async () => {
+  test('blocks every correction except payment corrections (desk money can still be put right)', async () => {
     const { tx } = fixture({ res: { status: 'NoShow' }, stay: { status: 'NoShow' } });
     await expect(correctBookingInTransaction(tx, 'R1', actor, {
-      action: 'correct-payment', paymentId: 1, newAmount: 0, reason: 'Payment was entered incorrectly.', preview: true,
+      action: 'undo-checkout', stayId: 1, reason: 'Checked out by mistake.', preview: true,
     })).rejects.toMatchObject({ code: 'RESERVATION_EXPIRED', statusCode: 409 });
   });
 });

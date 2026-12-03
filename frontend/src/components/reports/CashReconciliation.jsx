@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Banknote } from 'lucide-react';
 import api from '../../lib/axios';
+import CashPaidOut from '../dashboard/CashPaidOut';
 import { countStatusLabel, isOldCount } from '../../lib/cashCountStatus';
 
 const cash = (value) => `GHS ${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -25,7 +26,7 @@ export default function CashReconciliation({ date }) {
     <section ref={section} id="cash" aria-labelledby="cash-title" className="scroll-mt-4 space-y-4 rounded-xl border border-border bg-surface p-5 text-text">
       <div>
         <h2 id="cash-title" className="flex items-center gap-2 text-xl font-bold"><Banknote size={20} className="text-primary-600" /> Cash reconciliation</h2>
-        <p className="mt-1 text-sm text-text-muted">Expected cash = cash payments taken at the desk minus cash refunds returned, per staff member. Saved counts keep the figures as they were when counted. To count cash, use <Link to="/dashboard" className="font-semibold text-primary-700 underline">Count cash on the Manager dashboard</Link>.</p>
+        <p className="mt-1 text-sm text-text-muted">Expected cash = cash payments taken at the desk minus cash refunds returned and cash paid out, per staff member. Saved counts keep the figures as they were when counted. To count cash, use <Link to="/dashboard" className="font-semibold text-primary-700 underline">Count cash on the Manager dashboard</Link>.</p>
       </div>
       {isPending && <p role="status">Loading cash reconciliation…</p>}
       {error && <p role="alert" className="text-danger-700">{error.response?.data?.message || 'Could not load the cash reconciliation.'}</p>}
@@ -45,15 +46,16 @@ export default function CashReconciliation({ date }) {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead><tr className="border-b border-border text-text-muted">{['Staff', 'Cash taken', 'Cash refunds', 'Expected cash', 'Latest count', 'Difference', 'MoMo / Card'].map((h) => <th key={h} className="p-2 font-semibold">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-border text-text-muted">{['Staff', 'Cash taken', 'Cash refunds', 'Paid out', 'Expected cash', 'Latest count', 'Difference', 'MoMo / Card'].map((h) => <th key={h} className="p-2 font-semibold">{h}</th>)}</tr></thead>
             <tbody>
-              {!data.staff.length && <tr><td colSpan="7" className="p-3 text-text-muted">No money was handled at the desk on this date.</td></tr>}
+              {!data.staff.length && <tr><td colSpan="8" className="p-3 text-text-muted">No money was handled at the desk on this date.</td></tr>}
               {data.staff.map((row) => (
                 <Fragment key={row.userId}>
                 <tr className={`align-top ${row.cashCorrections?.length || row.changesAfterCount?.length ? '' : 'border-b border-border'}`}>
                   <td className="p-2 font-semibold">{row.name}</td>
                   <td className="p-2">{cash(row.cashTaken)}</td>
                   <td className="p-2">{cash(row.cashRefunded)}</td>
+                  <td className="p-2">{cash(row.cashPaidOut)}</td>
                   <td className="p-2 font-semibold">{cash(row.expectedCash)}</td>
                   <td className="p-2">{row.latestCount ? <>{cash(row.latestCount.countedAmount)}<span className="block text-xs text-text-muted">{when(row.latestCount.recordedAt)} · by {row.latestCount.recordedBy}</span>{row.latestCount.note && <span className="block text-xs text-text-muted">“{row.latestCount.note}”</span>}</> : row.pendingIssue ? <span className="text-warning-800">Count pending<span className="block text-xs">{row.pendingIssue.reason} · by {row.pendingIssue.recordedBy}</span></span> : <span className="text-text-muted">Not counted</span>}</td>
                   <td className={`p-2 font-semibold ${tone(row.differenceNow)}`}>
@@ -63,7 +65,7 @@ export default function CashReconciliation({ date }) {
                   <td className="p-2 text-text-muted">{cash(row.mobileMoney)} / {cash(row.card)}</td>
                 </tr>
                 {(row.cashCorrections?.length > 0 || row.changesAfterCount?.length > 0) && (
-                  <tr className="border-b border-border"><td colSpan="7" className="px-2 pb-3">
+                  <tr className="border-b border-border"><td colSpan="8" className="px-2 pb-3">
                     {row.cashCorrections?.length > 0 && <div className="rounded-lg border border-border bg-background p-2 text-xs">
                       <p className="mb-1 font-semibold text-text">Cash payments corrected down ({row.cashCorrections.length}) · {signed(row.cashCorrections.reduce((sum, c) => sum + c.difference, 0))}</p>
                       <ul className="space-y-1 text-text-muted">{row.cashCorrections.map((c) => (
@@ -73,7 +75,7 @@ export default function CashReconciliation({ date }) {
                     {row.changesAfterCount?.length > 0 && <div className="mt-2 rounded-lg border border-warning-200 bg-warning-50/50 p-2 text-xs">
                       <p className="mb-1 font-semibold text-warning-700">Recorded or corrected after the latest count ({when(row.latestCount.recordedAt)}) — the saved count is unchanged</p>
                       <ul className="space-y-1 text-text-muted">{row.changesAfterCount.map((c, i) => (
-                        <li key={i}>{when(c.at)} · <Link to={`/reservations/${c.reservationId}`} className="font-semibold text-primary-700 underline">{c.confirmationCode}</Link> · {c.detail} · {signed(c.effect)} on expected cash · by {c.by || 'not recorded'}</li>
+                        <li key={i}>{when(c.at)} · {c.reservationId && <><Link to={`/reservations/${c.reservationId}`} className="font-semibold text-primary-700 underline">{c.confirmationCode}</Link> · </>}{c.detail} · {signed(c.effect)} on expected cash · by {c.by || 'not recorded'}</li>
                       ))}</ul>
                     </div>}
                   </td></tr>
@@ -83,6 +85,8 @@ export default function CashReconciliation({ date }) {
             </tbody>
           </table>
         </div>
+
+        {data.movements?.length > 0 && <CashPaidOut movements={data.movements} manager readOnly />}
 
         <details>
           <summary className="cursor-pointer font-bold">Count history ({data.history.length})</summary>

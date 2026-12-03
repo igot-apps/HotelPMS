@@ -17,10 +17,9 @@ const getParamId = (req: Request): number => {
 
 export const createRoomType = async (req: AuthRequest, res: Response) => {
   try {
-    // ✅ Inject propertyId from token if not provided
-    if (req.user && !req.body.propertyId) {
-      req.body.propertyId = req.user.propertyId;
-    }
+    // Always the signed-in hotel; any hotel ID sent by the browser is ignored
+    if (!req.user?.propertyId) return res.status(400).json({ success: false, message: 'Property ID is required' });
+    req.body = { ...req.body, propertyId: req.user.propertyId };
 
     const roomType = await roomTypeService.createRoomType(req.body);
     return res.status(201).json({
@@ -120,6 +119,7 @@ export const updateRoomType = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    delete req.body?.propertyId; // a room type never moves to another hotel
     const updated = await roomTypeService.updateRoomType(roomTypeId, req.body);
     return res.status(200).json({
       success: true,

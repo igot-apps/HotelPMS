@@ -8,6 +8,8 @@ import * as inbox from './approval-inbox.service';
 import * as refunds from './refund.service';
 import { notifyRefundRecorded } from '../notifications/push-events';
 import * as refundQueue from './refund-inbox.service';
+import * as charges from './charges.service';
+import * as lateEntry from './late-entry.service';
 import * as simulation from './refund-simulation.service';
 import * as checkoutAlertsService from './checkout-alerts.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
@@ -64,6 +66,10 @@ router.post('/refund-requests/:requestId/complete', async (req: AuthRequest, res
   }
   catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
 });
+router.post('/refunds/:refundId/reverse', async (req: AuthRequest, res) => {
+  try { return res.json({ success: true, data: await refunds.reverseRefund(actor(req), Number(req.params.refundId), req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
 router.get('/approval-inbox/count', async (req: AuthRequest, res) => {
   try { return res.json({ success: true, data: await inbox.approvalCount(actor(req)) }); }
   catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
@@ -104,7 +110,7 @@ router.get('/:id/corrections', async (req: AuthRequest, res) => {
 });
 router.post('/:id/corrections', async (req: AuthRequest, res) => {
   try { return res.json({ success: true, data: await (req.body.preview === true ? recoveryPreview(req) : recovery.correctBooking(String(req.params.id), actor(req), req.body)) }); }
-  catch (error: any) { return res.status(400).json({ success: false, message: error.message }); }
+  catch (error: any) { return res.status(error.code === 'OVERPAYMENT' ? 409 : 400).json({ success: false, message: error.message, code: error.code, details: error.details }); }
 });
 
 async function recoveryPreview(req: AuthRequest) {
@@ -112,6 +118,20 @@ async function recoveryPreview(req: AuthRequest) {
   return prisma.$transaction(tx => recovery.correctBookingInTransaction(tx, String(req.params.id), actor(req), { ...req.body, preview: true }, true), { isolationLevel: 'Serializable', timeout: 15000 });
 }
 
+// Extra charges (laundry, minibar...) and their linked reversals.
+router.post('/:id/charges', async (req: AuthRequest, res) => {
+  try { return res.status(201).json({ success: true, data: await charges.addCharge(actor(req), String(req.params.id), req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+router.post('/:id/charges/:chargeId/reverse', async (req: AuthRequest, res) => {
+  try { return res.status(201).json({ success: true, data: await charges.reverseCharge(actor(req), String(req.params.id), req.params.chargeId, req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+// A guest who arrived after midnight or yesterday and was not typed in (one day back at most).
+router.post('/late-entry', requirePermission('CanCheckInGuest'), async (req: AuthRequest, res) => {
+  try { return res.status(201).json({ success: true, data: await lateEntry.enterLateStay(actor(req), req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message, code: error.code, details: error.details }); }
+});
 // Reservation routes
 router.post('/', reservationController.createReservation);
 router.get('/', reservationController.getReservations);

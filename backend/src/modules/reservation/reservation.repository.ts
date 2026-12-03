@@ -89,6 +89,7 @@ export const findReservationById = async (reservationId: string) => {
       },
       payments: { include: { receiver: { select: { userId: true, fullName: true } } } },
       refunds: true,
+      charges: { orderBy: { chargeId: 'asc' } },
     },
   });
 };

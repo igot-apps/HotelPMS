@@ -55,7 +55,7 @@ export const getFinancialSummary = async (
   // ✅ Filter ReservationRoom via reservation relation
   const occupiedRooms = await prisma.reservationRoom.findMany({
     where: {
-      status: { not: 'NoShow' }, // a room whose guest never arrived was not occupied
+      status: { notIn: ['NoShow', 'Cancelled'] }, // a room whose guest never arrived, or one cancelled on its own, was not occupied
       reservation: { 
         propertyId,
         status: { notIn: ['Cancelled'] } 
@@ -187,7 +187,7 @@ export const getCategoryBreakdowns = async (
   const roomTypeRevenue = await prisma.reservationRoom.findMany({
     where: {
       // ✅ Filter via reservation relation
-      status: { not: 'NoShow' }, // same rule as the summary: an expired room was never occupied
+      status: { notIn: ['NoShow', 'Cancelled'] }, // same rule as the summary: an expired room was never occupied
       checkInDate: { lte: endDate },
       checkOutDate: { gte: startDate },
       reservation: {

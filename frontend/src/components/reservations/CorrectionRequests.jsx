@@ -9,7 +9,7 @@ import { correctionLabels, invalidateCorrections, approvalStatusLabel } from '..
 import RefundCompletionDialog from './RefundCompletionDialog';
 
 export function CorrectionImpact({ preview }) {
-  return <div role="status" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{preview.roomLabel && <p className="font-semibold">{preview.roomLabel}</p>}<p>{preview.message}</p>{preview.newTotal !== undefined && <p>Total: GHS {preview.oldTotal.toFixed(2)} → {preview.newTotal.toFixed(2)}. Balance: GHS {preview.balanceDue.toFixed(2)}. Credit for review: GHS {preview.credit.toFixed(2)}.</p>}{preview.newAmount !== undefined && <p>Payment: GHS {preview.oldAmount.toFixed(2)} → {preview.newAmount.toFixed(2)}. Revised paid total: GHS {preview.newPaid.toFixed(2)}.</p>}</div>;
+  return <div role="status" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{preview.roomLabel && <p className="font-semibold">{preview.roomLabel}</p>}<p>{preview.message}</p>{preview.newTotal !== undefined && <p>Total: GHS {preview.oldTotal.toFixed(2)} → {preview.newTotal.toFixed(2)}. Balance: GHS {preview.balanceDue.toFixed(2)}. Credit for review: GHS {preview.credit.toFixed(2)}.</p>}{preview.newAmount !== undefined && <p>Payment: GHS {preview.oldAmount.toFixed(2)} → {preview.newAmount.toFixed(2)}. Revised paid total: GHS {preview.newPaid.toFixed(2)}.{preview.summary ? ` Changes: ${preview.summary}.` : ''}{preview.targetNewPaid !== undefined ? ` Booking ${preview.targetConfirmationCode} will have GHS ${preview.targetNewPaid.toFixed(2)} paid.` : ''}</p>}</div>;
 }
 export function RequestCard({ request, manager, onReviewed, onBusyChange }) {
   const client = useQueryClient();

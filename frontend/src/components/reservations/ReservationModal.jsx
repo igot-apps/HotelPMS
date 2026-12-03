@@ -51,6 +51,11 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
     selectedRooms: [], recordPayment: true, amountPaid: '', paymentMethod: 'Cash', gatewayReference: '',
   });
 
+  // Prices agreed with the guest, by room; empty means the hotel price.
+  const [prices, setPrices] = useState({});
+  const [priceReason, setPriceReason] = useState('');
+  const rateOf = (room) => Math.round(Number(prices[room.roomId] ?? room.roomType.basePrice) * 100) / 100;
+
   // 🚨 DATE HELPERS: Prevent past dates
   useServerClock(); // re-render when the server's date arrives
   const today = defaultToday();
@@ -83,6 +88,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
         gatewayReference: '',
       });
       
+      setPrices({});
+      setPriceReason('');
       setCurrentStep(1);
       setPhoneLookup(initialData?.guestPhone ? toPhoneInputValue(initialData.guestPhone) : '');
       lastAutoLookupRef.current = '';
@@ -163,7 +170,16 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
     types[key] = { key, name: room.roomType?.typeName || 'Other', count: (types[key]?.count || 0) + 1 };
     return types;
   }, {})).sort((a, b) => a.name.localeCompare(b.name));
-  const totalDue = formData.selectedRooms.reduce((acc, room) => acc + (parseFloat(room.roomType.basePrice) * nights), 0);
+  const totalDue = formData.selectedRooms.reduce((acc, room) => acc + (rateOf(room) * nights), 0);
+  const agreedRooms = formData.selectedRooms.filter(room => rateOf(room) !== parseFloat(room.roomType.basePrice));
+
+  const changePrice = (room, value) => {
+    const rate = Math.round(Number(value) * 100) / 100;
+    const nextTotal = totalDue + ((Number.isFinite(rate) ? rate : 0) - rateOf(room)) * nights;
+    // Keep "paid in full" in step with the new total.
+    if (Number(formData.amountPaid) === Math.round(totalDue * 100) / 100) setFormData(prev => ({ ...prev, amountPaid: nextTotal.toFixed(2) }));
+    setPrices(prev => ({ ...prev, [room.roomId]: value }));
+  };
 
   // Quick Add Guest Handler
   const handleQuickAddGuest = async (e) => {
@@ -344,6 +360,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
         return;
       }
     }
+    if (formData.selectedRooms.some(room => !(rateOf(room) > 0))) { toast.error('Enter a price above zero for every room.'); return; }
+    if (agreedRooms.length && priceReason.trim().length < 5) { toast.error('Enter why this price was agreed (at least 5 characters).'); return; }
     const exactPaid = formData.recordPayment ? parseFloat(parseFloat(formData.amountPaid || 0).toFixed(2)) : 0;
     
     const payload = {
@@ -357,8 +375,9 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       rooms: formData.selectedRooms.map(room => ({
         roomId: room.roomId, 
         roomTypeId: room.roomTypeId, 
-        agreedPricePerNight: parseFloat(room.roomType.basePrice),
+        agreedPricePerNight: rateOf(room),
       })),
+      ...(agreedRooms.length ? { priceReason: priceReason.trim() } : {}),
       amountPaid: 0, 
       initialPayment: exactPaid, 
       paymentMethod: formData.paymentMethod, 
@@ -708,8 +727,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                         <tr key={room.roomId} className="border-t border-border">
                           <td className="px-4 py-3 font-bold text-text">Room {room.roomNumber}</td>
                           <td className="px-4 py-3 text-text-muted">{room.roomType.typeName}</td>
-                          <td className="px-4 py-3 text-right text-text">{formatCurrency(room.roomType.basePrice)}</td>
-                          <td className="px-4 py-3 text-right font-bold text-text">{formatCurrency(parseFloat(room.roomType.basePrice) * nights)}</td>
+                          <td className="px-4 py-3 text-right text-text"><input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label={`Price per night, Room ${room.roomNumber}`} value={prices[room.roomId] ?? formatCurrency(room.roomType.basePrice)} onChange={(e) => changePrice(room, e.target.value)} className="min-h-11 w-28 rounded-lg border border-border bg-background px-2 text-right text-base text-text sm:text-sm" />{rateOf(room) !== parseFloat(room.roomType.basePrice) && <span className="mt-1 block text-xs text-text-muted">Hotel price {formatCurrency(room.roomType.basePrice)}</span>}</td>
+                          <td className="px-4 py-3 text-right font-bold text-text">{formatCurrency(rateOf(room) * nights)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -722,6 +741,12 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                   </table>
                 </div>
               </div>
+              {agreedRooms.length > 0 && (
+                <label className="block text-sm font-semibold text-text">Why was this price agreed? *
+                  <input type="text" value={priceReason} maxLength={300} onChange={(e) => setPriceReason(e.target.value)} placeholder="For example: regular guest, long stay" className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base font-normal text-text sm:text-sm" />
+                  <span className="mt-1 block text-xs font-normal text-text-muted">The hotel price and your reason are kept for the manager.</span>
+                </label>
+              )}
               <div className="bg-surface border border-border rounded-xl p-5 space-y-4">
                 <div className="flex items-center gap-3">
                   <input type="checkbox" id="recordPayment" checked={formData.recordPayment} onChange={(e) => setFormData({ ...formData, recordPayment: e.target.checked, amountPaid: e.target.checked ? totalDue.toFixed(2) : '0' })} className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500" />

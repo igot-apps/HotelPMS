@@ -96,7 +96,7 @@ export async function verifyGuestPayment(propertyCode: string, reference: string
     void newOverpayment;
     if (late && !restored) {
       await tx.reservationRoom.updateMany({ where: { reservationId, status: 'Reserved' }, data: { status: 'Cancelled' } });
-      await tx.auditLog.create({ data: { entityType: 'Reservation', action: 'OnlinePaymentHoldExpired', oldData: { reservationId, status: reservation.status }, newData: { reservationId, status: 'Expired', reason: 'Payment arrived after the 10-minute hold expired. Allocation released and payment flagged for refund review.' } } });
+      await tx.auditLog.create({ data: { propertyId: property.propertyId, entityType: 'Reservation', action: 'OnlinePaymentHoldExpired', oldData: { reservationId, status: reservation.status }, newData: { reservationId, status: 'Expired', reason: 'Payment arrived after the 10-minute hold expired. Allocation released and payment flagged for refund review.' } } });
     }
     const paymentMethod = 'MobileMoney';
     await tx.payment.create({ data: {

@@ -22,17 +22,22 @@ export const getReservationById = async (reservationId: string) => {
   return reservation;
 };
 
-export const updateReservation = async (reservationId: string, data: any) => {
-  const reservation = await reservationRepository.findReservationById(reservationId);
-  if (!reservation) throw new Error('Reservation not found');
+export const updateReservation = async (reservationId: string, data: any, actor: recovery.Actor) => {
   const allowed = { notes: data.notes, source: data.source };
   if (Object.keys(data).some(key => !['notes', 'source'].includes(key))) throw new Error('Use the dedicated reservation or manager correction actions.');
-  return reservationRepository.updateReservation(reservationId, allowed);
+  return recovery.atomic(async tx => {
+    const { res } = await recovery.booking(tx, reservationId, actor);
+    const updated = await tx.reservation.update({ where: { reservationId }, data: allowed });
+    const pick = (row: any) => ({ notes: row.notes ?? null, source: row.source });
+    if (JSON.stringify(pick(res)) !== JSON.stringify(pick(updated))) await recovery.audit(tx, actor, reservationId, 'BookingDetailsUpdated', 'Staff edited the booking notes or source', pick(res), pick(updated));
+    return updated;
+  });
 };
 
 // 🌟 PERFECT: Auto-flags reservation for refund if money was paid
-export const cancelReservation = (reservationId: string, actor: recovery.Actor, reason?: string) =>
-  recovery.cancelSafely(reservationId, actor, reason);
+export const cancelReservation = (reservationId: string, actor: recovery.Actor, reason?: unknown) =>
+  // Browsers still running the previous version send no reason; they are recorded as such, never refused.
+  recovery.cancelSafely(reservationId, actor, reason === undefined || reason === null || reason === '' ? 'No reason given (older app)' : recovery.reasonText(reason));
 
 export const checkInGuest = (reservationId: string, actor: recovery.Actor) => recovery.checkinBooking(reservationId, actor);
 
@@ -81,11 +86,11 @@ export const updateReservationRoomStatus = (
   occupantPhone: string | undefined, actor: recovery.Actor, overrideReason?: unknown, duplicateOccupantConfirmation?: unknown, uncleanRoomConfirmed?: unknown, departureNote?: unknown,
 ) => recovery.transitionStay(reservationRoomId, status, actor, { occupantName, occupantPhone, overrideReason, duplicateOccupantConfirmation, uncleanRoomConfirmed, departureNote });
 
-export const extendReservationRoom = async (reservationRoomId: number, newCheckOutDate: string, actor: recovery.Actor) => {
+export const extendReservationRoom = async (reservationRoomId: number, newCheckOutDate: string, actor: recovery.Actor, reason?: unknown) => {
   const stay = await reservationRepository.findReservationRoomById(reservationRoomId);
   if (!stay || stay.reservation.propertyId !== actor.propertyId) throw new Error('Reservation room not found for this hotel.');
   if (new Date(newCheckOutDate) <= stay.checkOutDate) throw new Error('New departure must be after the current departure. Use manager corrections to shorten a stay.');
-  const input = { action: 'correct-date', stayId: reservationRoomId, newCheckOutDate, reason: 'Guest requested a stay extension' };
+  const input = { action: 'correct-date', stayId: reservationRoomId, newCheckOutDate, reason: reason ? recovery.reasonText(reason) : 'Guest requested a stay extension' };
   const preview = await recovery.correctBooking(stay.reservationId, actor, { ...input, preview: true });
   return recovery.correctBooking(stay.reservationId, actor, { ...input, expectedVersion: preview.version });
 };

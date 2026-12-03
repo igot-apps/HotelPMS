@@ -17,7 +17,10 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const from = defaultToday(reservation.property?.timezone);
+  const booked = room.status === 'Reserved'; // before arrival: only the room assignment changes
+  const hotelToday = defaultToday(reservation.property?.timezone);
+  const arrival = String(room.checkInDate).slice(0, 10);
+  const from = booked && arrival > hotelToday ? arrival : hotelToday;
   const to = String(room.checkOutDate).slice(0, 10);
   const currentNumber = room.room?.roomNumber || room.roomNumberSnapshot || 'current room';
 
@@ -32,12 +35,12 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
     retry: false,
   });
   const available = (roomsQuery.data || []).filter(item =>
-    item.roomId !== room.roomId && item.operationalStatus === 'Available' && (!availabilityQuery.data || availabilityQuery.data.has(item.roomId))
+    item.roomId !== room.roomId && (booked ? item.operationalStatus !== 'Maintenance' && item.isActive !== false : item.operationalStatus === 'Available') && (!availabilityQuery.data || availabilityQuery.data.has(item.roomId))
   );
   const roomTypeName = room.roomType?.typeName || room.room?.roomType?.typeName || room.roomTypeNameSnapshot || 'same type';
   const sameTypeAvailable = available.filter(item => item.roomTypeId === room.roomTypeId);
   const target = available.find(item => String(item.roomId) === targetRoomId);
-  const targetNeedsCleaning = target && !['Clean', 'Inspected'].includes(target.housekeepingStatus);
+  const targetNeedsCleaning = !booked && target && !['Clean', 'Inspected'].includes(target.housekeepingStatus);
   const correction = { action: 'transfer', stayId: room.reservationRoomId, targetRoomId: Number(targetRoomId), reason, uncleanRoomConfirmed: targetNeedsCleaning ? uncleanConfirmed : undefined };
 
   const submit = async () => {
@@ -50,7 +53,7 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
       } else {
         await api.post(`/reservations/${reservation.reservationId}/corrections`, { ...correction, expectedVersion: preview.version }, { skipErrorToast: true });
         invalidateCorrections(client);
-        toast.success(`Guest moved to Room ${target?.roomNumber}.`);
+        toast.success(`${booked ? 'Booking changed' : 'Guest moved'} to Room ${target?.roomNumber}.`);
         onClose();
       }
     } catch (err) {
@@ -76,10 +79,10 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
           <span><span className="block text-xs text-text-muted">New room</span><strong>{target ? `Room ${target.roomNumber}` : 'Not selected'}</strong></span>
         </div>
 
-        <label className="block text-sm font-semibold text-text">Choose an available clean room
+        <label className="block text-sm font-semibold text-text">{booked ? 'Choose a room that is free for these dates' : 'Choose an available clean room'}
           <select value={targetRoomId} disabled={busy || roomsQuery.isLoading || availabilityQuery.isLoading} onChange={(event) => { setTargetRoomId(event.target.value); setUncleanConfirmed(false); setPreview(null); setError(''); }} className="mt-1.5 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm">
             <option value="">Select new room</option>
-            {available.map(item => <option key={item.roomId} value={item.roomId}>Room {item.roomNumber} — {item.roomType?.typeName}{!['Clean', 'Inspected'].includes(item.housekeepingStatus) ? ' · needs cleaning' : ''}</option>)}
+            {available.map(item => <option key={item.roomId} value={item.roomId}>Room {item.roomNumber} — {item.roomType?.typeName}{!booked && !['Clean', 'Inspected'].includes(item.housekeepingStatus) ? ' · needs cleaning' : ''}</option>)}
           </select>
         </label>
         {!roomsQuery.isLoading && !availabilityQuery.isLoading && sameTypeAvailable.length === 0 && available.length > 0 && <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">No {roomTypeName} room is available for the rest of this stay. The list contains available rooms of other types; the guest's agreed price will stay the same.</p>}
@@ -88,13 +91,13 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
 
         <ReasonSelect action="transfer" value={reason} onChange={(value) => { setReason(value); setPreview(null); }} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm" />
 
-        <p className="rounded-lg bg-primary-50 p-3 text-sm text-primary-800">The agreed nightly price and departure date stay the same. The old room will become available and marked as needing cleaning.</p>
-        {preview && <p className="rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-800">Ready to move the guest from Room {currentNumber} to Room {target?.roomNumber}. This change will be recorded in correction history.</p>}
+        <p className="rounded-lg bg-primary-50 p-3 text-sm text-primary-800">{booked ? 'The dates, agreed nightly price and payments stay the same. The old room becomes free for these dates.' : 'The agreed nightly price and departure date stay the same. The old room will become available and marked as needing cleaning.'}</p>
+        {preview && <p className="rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-800">Ready to move {booked ? 'this booking' : 'the guest'} from Room {currentNumber} to Room {target?.roomNumber}. This change will be recorded in correction history.</p>}
         {error && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>
-          <button type="button" disabled={busy || !targetRoomId || reason.trim().length < 5 || (targetNeedsCleaning && !uncleanConfirmed)} onClick={submit} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{preview ? 'Move guest' : 'Review move'}</button>
+          <button type="button" disabled={busy || !targetRoomId || reason.trim().length < 5 || (targetNeedsCleaning && !uncleanConfirmed)} onClick={submit} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{preview ? (booked ? 'Change room' : 'Move guest') : 'Review move'}</button>
         </div>
       </section>
     </div>

@@ -30,13 +30,14 @@ function pickDate(requested: unknown, timeZone: string) {
 // provider never count as anyone's cash.
 async function deskFigures(db: any, propertyId: number, date: string, timeZone: string) {
   const { gte, lt } = dayBounds(date, timeZone);
-  const [payments, refunds] = await Promise.all([
+  const [payments, refunds, movements] = await Promise.all([
     db.payment.findMany({ where: { propertyId, status: 'Completed', paymentDate: { gte, lt } }, select: { amount: true, paymentMethod: true, receivedBy: true, verifiedProvider: true, receiver: { select: { fullName: true } } } }),
     db.refund.findMany({ where: { propertyId, isSimulated: false, returnedAt: { gte, lt } }, select: { amount: true, method: true, returnedBy: true, returnedByName: true } }),
+    db.cashMovement.findMany({ where: { propertyId, occurredAt: { gte, lt } }, orderBy: { createdAt: 'asc' } }),
   ]);
   const staff = new Map<number, any>();
   const row = (userId: number, name: string) => {
-    if (!staff.has(userId)) staff.set(userId, { userId, name, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
+    if (!staff.has(userId)) staff.set(userId, { userId, name, cashIn: 0, cashRefunds: 0, paidOut: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
     return staff.get(userId);
   };
   let onlineCents = 0;
@@ -59,7 +60,9 @@ async function deskFigures(db: any, propertyId: number, date: string, timeZone: 
     const r = row(refund.returnedBy, refund.returnedByName);
     if (refund.method === 'Cash') r.cashRefunds += amount; else r.refundsOther += amount;
   }
-  return { staff, onlineCents, onlineByMethod, refundsCents };
+  // Cash taken from the desk for something other than a guest refund (reversals are negative).
+  for (const m of movements) if (m.staffUserId !== null) row(m.staffUserId, m.staffName).paidOut += cents(m.amount);
+  return { staff, onlineCents, onlineByMethod, refundsCents, movements };
 }
 
 // Read-only facts for the manager: cash payments that were corrected down, and money entries recorded
@@ -74,13 +77,15 @@ async function cashActivity(db: any, propertyId: number, date: string, timeZone:
     db.refund.findMany({ where: { propertyId, isSimulated: false, method: 'Cash', returnedBy: { not: null }, returnedAt: { gte, lt } },
       select: { refundId: true, amount: true, returnedBy: true, returnedByName: true, createdAt: true, reservationId: true, reservation: { select: { confirmationCode: true } }, request: { select: { input: true } } } }),
   ]);
-  const replacements = voided.length ? await db.payment.findMany({ where: { OR: voided.map((p: any) => ({ notes: { startsWith: `Correction of payment #${p.paymentId}:` } })) }, select: { paymentId: true, amount: true, notes: true, status: true } }) : [];
+  const replacements = voided.length ? await db.payment.findMany({ where: { OR: voided.map((p: any) => ({ notes: { startsWith: `Correction of payment #${p.paymentId}:` } })) }, select: { paymentId: true, amount: true, notes: true, status: true, paymentMethod: true, paymentDate: true } }) : [];
   const audits = voided.length ? await db.auditLog.findMany({ where: { entityType: 'Reservation', action: 'Correction:correct-payment', OR: [...new Set(voided.map((p: any) => p.reservationId))].map(id => ({ newData: { path: ['reservationId'], equals: id } })) },
     select: { newData: true, createdAt: true, user: { select: { fullName: true } } } }) : [];
   const corrections = voided.map((p: any) => {
     const replacement = replacements.find((r: any) => r.notes?.startsWith(`Correction of payment #${p.paymentId}:`) && r.status !== 'Voided');
     const audit = audits.find((a: any) => { const result = (a.newData as any)?.value?.result || {}; return result.paymentId === p.paymentId || (replacement && result.replacementPaymentId === replacement.paymentId); });
-    const original = cents(p.amount), corrected = replacement ? cents(replacement.amount) : 0;
+    // Only cash still counted on this day is kept: a replacement moved to another method or day left this desk.
+    const staysHere = replacement && replacement.paymentMethod === 'Cash' && replacement.paymentDate >= gte && replacement.paymentDate < lt;
+    const original = cents(p.amount), corrected = staysHere ? cents(replacement.amount) : 0;
     return {
       paymentId: p.paymentId, reservationId: p.reservationId, confirmationCode: p.reservation.confirmationCode, staffUserId: p.receivedBy,
       original: fromCents(original), corrected: fromCents(corrected), difference: fromCents(corrected - original),
@@ -88,7 +93,12 @@ async function cashActivity(db: any, propertyId: number, date: string, timeZone:
       collectedBy: p.receiver?.fullName || 'Former staff', correctedBy: audit?.user?.fullName || null, correctedAt: audit?.createdAt || null,
     };
   }).filter((c: any) => c.difference < 0); // only corrections that lowered expected cash
-  return { corrections, latePayments, refunds };
+  // Corrections that raised expected cash: entries changed to cash or to this day, or to a higher amount.
+  const raised = (await db.payment.findMany({ where: { propertyId, status: 'Completed', paymentMethod: 'Cash', verifiedProvider: null, receivedBy: { not: null }, paymentDate: { gte, lt }, replacesPaymentId: { not: null } },
+    select: { paymentId: true, amount: true, receivedBy: true, createdAt: true, reservation: { select: { reservationId: true, confirmationCode: true } }, replaces: { select: { amount: true, paymentMethod: true, paymentDate: true } } } }))
+    .map((p: any) => ({ ...p, effect: cents(p.amount) - (p.replaces?.paymentMethod === 'Cash' && p.replaces.paymentDate >= gte && p.replaces.paymentDate < lt ? cents(p.replaces.amount) : 0) }))
+    .filter((p: any) => p.effect > 0);
+  return { corrections, latePayments, refunds, raised };
 }
 
 // Where a count stands, for the history: 'current' (the one in use), 'corrected' (replaced by a
@@ -136,20 +146,20 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     resolvedAt: counts.find(count => !count.cancelledAt && count.staffUserId === issue.staffUserId && count.recordedAt > issue.recordedAt)?.recordedAt || null,
   }));
   // Everyone who handled money that day, plus anyone with a saved count.
-  for (const c of history) if (!figures.staff.has(c.staffUserId)) figures.staff.set(c.staffUserId, { userId: c.staffUserId, name: c.staffName, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
-  for (const issue of issueHistory) if (!figures.staff.has(issue.staffUserId)) figures.staff.set(issue.staffUserId, { userId: issue.staffUserId, name: issue.staffName, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
-  for (const c of activity.corrections) if (!figures.staff.has(c.staffUserId)) figures.staff.set(c.staffUserId, { userId: c.staffUserId, name: c.collectedBy, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
-  if (!manager && !figures.staff.has(actor.userId)) figures.staff.set(actor.userId, { userId: actor.userId, name: user.fullName, cashIn: 0, cashRefunds: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
+  for (const c of history) if (!figures.staff.has(c.staffUserId)) figures.staff.set(c.staffUserId, { userId: c.staffUserId, name: c.staffName, cashIn: 0, cashRefunds: 0, paidOut: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
+  for (const issue of issueHistory) if (!figures.staff.has(issue.staffUserId)) figures.staff.set(issue.staffUserId, { userId: issue.staffUserId, name: issue.staffName, cashIn: 0, cashRefunds: 0, paidOut: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
+  for (const c of activity.corrections) if (!figures.staff.has(c.staffUserId)) figures.staff.set(c.staffUserId, { userId: c.staffUserId, name: c.collectedBy, cashIn: 0, cashRefunds: 0, paidOut: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
+  if (!manager && !figures.staff.has(actor.userId)) figures.staff.set(actor.userId, { userId: actor.userId, name: user.fullName, cashIn: 0, cashRefunds: 0, paidOut: 0, mobileMoney: 0, card: 0, other: 0, refundsOther: 0 });
 
   const rows = [...figures.staff.values()]
     .filter(r => manager || r.userId === actor.userId)
     .map(r => {
-      const expectedCash = r.cashIn - r.cashRefunds;
+      const expectedCash = r.cashIn - r.cashRefunds - r.paidOut;
       const latest = history.find(c => c.staffUserId === r.userId && !c.cancelledAt) || null; // newest active count
       const latestIssue = issueHistory.find(issue => issue.staffUserId === r.userId) || null;
       return {
         userId: r.userId, name: r.name,
-        cashTaken: fromCents(r.cashIn), cashRefunded: fromCents(r.cashRefunds), expectedCash: fromCents(expectedCash),
+        cashTaken: fromCents(r.cashIn), cashRefunded: fromCents(r.cashRefunds), cashPaidOut: fromCents(r.paidOut), expectedCash: fromCents(expectedCash),
         mobileMoney: fromCents(r.mobileMoney), card: fromCents(r.card), other: fromCents(r.other), refundsOther: fromCents(r.refundsOther),
         latestCount: latest,
         pendingIssue: latestIssue && !latestIssue.resolvedAt ? latestIssue : null,
@@ -162,8 +172,12 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
         changesAfterCount: latest ? [
           ...activity.latePayments.filter((p: any) => p.receivedBy === r.userId && p.createdAt > latest.recordedAt)
             .map((p: any) => ({ kind: 'payment', effect: fromCents(cents(p.amount)), at: p.createdAt, by: r.name, reservationId: p.reservation.reservationId, confirmationCode: p.reservation.confirmationCode, detail: 'Cash payment recorded after the count' })),
+          ...activity.raised.filter((p: any) => p.receivedBy === r.userId && p.createdAt > latest.recordedAt)
+            .map((p: any) => ({ kind: 'correction', effect: fromCents(p.effect), at: p.createdAt, by: r.name, reservationId: p.reservation.reservationId, confirmationCode: p.reservation.confirmationCode, detail: 'Cash payment corrected after the count' })),
           ...activity.refunds.filter((x: any) => x.returnedBy === r.userId && x.createdAt > latest.recordedAt)
-            .map((x: any) => ({ kind: 'refund', effect: -fromCents(cents(x.amount)), at: x.createdAt, by: x.returnedByName, reservationId: x.reservationId, confirmationCode: x.reservation.confirmationCode, detail: `Cash refund recorded after the count${(x.request?.input as any)?.policyException ? ' (policy exception)' : ''}${(x.request?.input as any)?.reason ? `: ${(x.request.input as any).reason}` : ''}` })),
+            .map((x: any) => ({ kind: 'refund', effect: -fromCents(cents(x.amount)), at: x.createdAt, by: x.returnedByName, reservationId: x.reservationId, confirmationCode: x.reservation.confirmationCode, detail: `${cents(x.amount) < 0 ? 'Cash refund entry reversed' : 'Cash refund recorded'} after the count${(x.request?.input as any)?.policyException ? ' (policy exception)' : ''}${(x.request?.input as any)?.reason ? `: ${(x.request.input as any).reason}` : ''}` })),
+          ...figures.movements.filter((m: any) => m.staffUserId === r.userId && m.createdAt > latest.recordedAt)
+            .map((m: any) => ({ kind: 'paid-out', effect: -fromCents(cents(m.amount)), at: m.createdAt, by: m.recordedByName, reservationId: null, confirmationCode: null, detail: `${m.reversesMovementId ? 'Cash paid-out reversed' : 'Cash paid out'} after the count: ${m.reason}` })),
           ...activity.corrections.filter((c: any) => c.staffUserId === r.userId && c.correctedAt && c.correctedAt > latest.recordedAt)
             .map((c: any) => ({ kind: 'correction', effect: c.difference, at: c.correctedAt, by: c.correctedBy, reservationId: c.reservationId, confirmationCode: c.confirmationCode, detail: `Cash payment corrected from GHS ${c.original.toFixed(2)} to GHS ${c.corrected.toFixed(2)} after the count` })),
         ].sort((a: any, b: any) => +new Date(a.at) - +new Date(b.at)) : [],
@@ -171,13 +185,18 @@ export async function cashReconciliation(actor: Actor, requestedDate?: unknown) 
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  if (!manager) return { date, timeZone, role: 'Receptionist', staff: rows, history, issueHistory };
+  const movements = figures.movements.filter((m: any) => manager || m.staffUserId === actor.userId)
+    .map((m: any) => ({ cashMovementId: m.cashMovementId, staffUserId: m.staffUserId, staffName: m.staffName, amount: Number(m.amount), reason: m.reason, occurredAt: m.occurredAt, createdAt: m.createdAt, recordedByName: m.recordedByName, reversesMovementId: m.reversesMovementId }));
+  // The receptionist counts first and sees the expected amount after, so the count is a real count.
+  if (!manager) return { date, timeZone, role: 'Receptionist', movements, history, issueHistory,
+    staff: rows.map(r => r.latestCount ? r : { ...r, cashTaken: null, cashRefunded: null, expectedCash: null, expectedHidden: true, cashCorrections: [] }) };
 
   const counted = rows.filter(r => r.latestCount);
   const outstanding = await prisma.reservation.findMany({ where: { propertyId: actor.propertyId, status: { in: ['Confirmed', 'InHouse', 'Completed'] } }, select: { totalAmount: true, amountPaid: true } });
   return {
-    date, timeZone, role: 'Manager', staff: rows, history, issueHistory,
+    date, timeZone, role: 'Manager', staff: rows, movements, history, issueHistory,
     totals: {
+      cashPaidOut: fromCents(rows.reduce((s, r) => s + cents(r.cashPaidOut), 0)),
       expectedCash: fromCents(rows.reduce((s, r) => s + cents(r.expectedCash), 0)),
       // Hotel total = the sum of each person's latest count (no separate drawer count, so nothing is counted twice).
       countedCash: counted.length ? fromCents(counted.reduce((s, r) => s + cents(r.latestCount!.countedAmount), 0)) : null,
@@ -204,16 +223,18 @@ export async function cashReconciliationRange(actor: Actor, from: unknown, to: u
   const timeZone = user.property?.timezone || 'Africa/Accra';
   const start = pickDate(from, timeZone), end = pickDate(to, timeZone);
   const bounds = rangeBounds(start, end, timeZone);
-  const [payments, refunds, counts, issues] = await Promise.all([
+  const [payments, refunds, counts, issues, movements] = await Promise.all([
     prisma.payment.findMany({ where: { propertyId: actor.propertyId, status: 'Completed', paymentMethod: 'Cash', verifiedProvider: null, receivedBy: { not: null }, paymentDate: { gte: bounds.gte, lt: bounds.lt } }, select: { amount: true, receivedBy: true, paymentDate: true, receiver: { select: { fullName: true } } } }),
     prisma.refund.findMany({ where: { propertyId: actor.propertyId, isSimulated: false, method: 'Cash', returnedBy: { not: null }, returnedAt: { gte: bounds.gte, lt: bounds.lt } }, select: { amount: true, returnedBy: true, returnedByName: true, returnedAt: true } }),
     prisma.cashCount.findMany({ where: { propertyId: actor.propertyId, cancelledAt: null, businessDate: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${end}T00:00:00Z`) } }, include: { staff: { select: { fullName: true } } }, orderBy: { recordedAt: 'desc' } }),
     prisma.cashCountIssue.findMany({ where: { propertyId: actor.propertyId, businessDate: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${end}T00:00:00Z`) } }, include: { staff: { select: { fullName: true } } }, orderBy: { recordedAt: 'desc' } }),
+    prisma.cashMovement.findMany({ where: { propertyId: actor.propertyId, staffUserId: { not: null }, occurredAt: { gte: bounds.gte, lt: bounds.lt } } }),
   ]);
   const people = new Map<number, { userId: number; name: string; days: Map<string, number> }>();
   const person = (userId: number, name: string) => { if (!people.has(userId)) people.set(userId, { userId, name, days: new Map() }); return people.get(userId)!; };
   for (const p of payments) { const r = person(p.receivedBy!, p.receiver?.fullName || 'Former staff'); const d = hotelDate(p.paymentDate, timeZone); r.days.set(d, (r.days.get(d) || 0) + cents(p.amount)); }
   for (const x of refunds) { const r = person(x.returnedBy!, x.returnedByName); const d = hotelDate(x.returnedAt, timeZone); r.days.set(d, (r.days.get(d) || 0) - cents(x.amount)); }
+  for (const m of movements) { const r = person(m.staffUserId!, m.staffName); const d = hotelDate(m.occurredAt, timeZone); r.days.set(d, (r.days.get(d) || 0) - cents(m.amount)); }
   const latest = new Map<string, any>(); // newest count per person per day
   for (const c of counts) { const key = `${c.staffUserId}|${c.businessDate.toISOString().slice(0, 10)}`; if (!latest.has(key)) latest.set(key, c); person(c.staffUserId, c.staff.fullName); }
   const latestIssue = new Map<string, any>();
@@ -264,7 +285,7 @@ export async function recordCashCount(actor: Actor, input: any) {
     if (!staff) throw fail('Staff member not found for this hotel.', 404);
     const figures = await deskFigures(tx, actor.propertyId, date, timeZone);
     const r = figures.staff.get(staffUserId);
-    const expected = r ? r.cashIn - r.cashRefunds : 0;
+    const expected = r ? r.cashIn - r.cashRefunds - r.paidOut : 0;
     const countedCents = cents(counted);
     const saved = await tx.cashCount.create({ data: {
       propertyId: actor.propertyId, businessDate: new Date(`${date}T00:00:00Z`), staffUserId,

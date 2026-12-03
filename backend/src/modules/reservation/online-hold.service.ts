@@ -26,7 +26,7 @@ export async function expireOnlineHolds(propertyId?: number) {
       if (!current) return;
       await tx.reservationRoom.updateMany({ where: { reservationId: current.reservationId, status: 'Reserved' }, data: { status: 'Cancelled' } });
       await tx.reservation.update({ where: { reservationId: current.reservationId }, data: { status: 'Expired' } });
-      await tx.auditLog.create({ data: { entityType: 'Reservation', action: 'OnlinePaymentHoldExpired',
+      await tx.auditLog.create({ data: { propertyId: current.propertyId, entityType: 'Reservation', action: 'OnlinePaymentHoldExpired',
         oldData: { reservationId: current.reservationId, status: current.status },
         newData: { reservationId: current.reservationId, reason: 'Online payment was not received within 10 minutes. Room allocation released.', status: 'Expired' },
       } });

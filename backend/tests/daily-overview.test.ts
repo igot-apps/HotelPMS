@@ -39,7 +39,7 @@ test('separates staff, online, unknown, voids and replacement entries without do
   const result = await dailyOverview(1, 4, '2026-11-02');
   expect(result.collections).toBe(105.30); expect(result.transactions).toBe(4);
   expect(result.correctionEntries).toBe(80); expect(result.payments).toHaveLength(7);
-  expect(result.byStaff.find(row => row.name === 'Ama')).toMatchObject({ total: 50.30, count: 2 });
+  expect(result.byStaff.find(row => row.name === 'Ama')).toMatchObject({ total: 130.30, count: 3, corrected: 1 }); // corrected entries belong to whoever took the money
   expect(result.byStaff.some(row => row.name === 'Online / Paystack')).toBe(true);
   expect(result.activity.outstandingNow).toBe(60);
   expect(tx.payment.findMany.mock.calls[0][0].where.reservation).toEqual({ propertyId: 4 });

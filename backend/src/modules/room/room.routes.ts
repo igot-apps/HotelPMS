@@ -42,6 +42,7 @@ router.delete('/rate-plans/:id', requirePermission('CanManageRates'), ratePlanCo
 router.post('/', requirePermission('CanCreateRoom'), roomController.createRoom);
 router.get('/', roomController.getRooms); // Open to all authenticated staff
 router.get('/available', roomController.getAvailableRooms); // Open to all authenticated staff
+router.get('/:id/upcoming-bookings', roomController.getUpcomingBookings); // bookings affected by maintenance (any front desk staff)
 // Hide or show a room on the hotel website (managers, or receptionists a manager has allowed)
 router.get('/online-access', async (req: AuthRequest, res) => {
   try { return res.json({ success: true, data: await onlineRoomAccess(req.user!) }); }

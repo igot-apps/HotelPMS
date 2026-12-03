@@ -90,7 +90,7 @@ async function main() {
     owed = await getOwedAfterCheckout(hotel.propertyId);
     assert.equal(owed.bookings[0].balanceDue, 50);
     await assert.rejects(() => recordPayment({ reservationId: b.res.reservationId, amount: 60, paymentMethod: 'Cash', receivedBy: r.userId }), /exceeds/);
-    await recordPayment({ reservationId: b.res.reservationId, amount: 50, paymentMethod: 'Cash', receivedBy: r.userId });
+    await recordPayment({ reservationId: b.res.reservationId, amount: 50, paymentMethod: 'Cash', receivedBy: r.userId, duplicateConfirmed: true });
     owed = await getOwedAfterCheckout(hotel.propertyId);
     assert.equal(owed.bookings.length, 0);
     console.log('E ok: later payments reduce the debt; overpaying refused; settled booking leaves the list');

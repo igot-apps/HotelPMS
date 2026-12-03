@@ -22,10 +22,9 @@ const isPhoneConflict = (error: any) =>
 
 export const createGuest = async (req: AuthRequest, res: Response) => {
   try {
-    // ✅ Inject propertyId from token if not provided
-    if (req.user && !req.body.propertyId) {
-      req.body.propertyId = req.user.propertyId;
-    }
+    // Always the signed-in hotel; any hotel ID sent by the browser is ignored
+    if (!req.user?.propertyId) return res.status(400).json({ success: false, message: 'Property ID is required' });
+    req.body = { ...req.body, propertyId: req.user.propertyId };
 
     const guest = await guestService.createGuest(req.body);
     return res.status(201).json({
@@ -113,6 +112,10 @@ export const getGuestById = async (req: AuthRequest, res: Response) => {
 export const getGuestStats = async (req: AuthRequest, res: Response) => {
   try {
     const guestId = getParamId(req);
+    const guest = await guestService.getGuestById(guestId);
+    if (!req.user?.propertyId || guest.propertyId !== req.user.propertyId) {
+      return res.status(403).json({ success: false, message: 'You do not have access to this guest' });
+    }
     const stats = await guestService.getGuestStats(guestId);
     return res.status(200).json({
       success: true,
@@ -129,6 +132,10 @@ export const getGuestStats = async (req: AuthRequest, res: Response) => {
 export const getGuestReservations = async (req: AuthRequest, res: Response) => {
   try {
     const guestId = getParamId(req);
+    const guest = await guestService.getGuestById(guestId);
+    if (!req.user?.propertyId || guest.propertyId !== req.user.propertyId) {
+      return res.status(403).json({ success: false, message: 'You do not have access to this guest' });
+    }
     const reservations = await guestService.getGuestReservations(guestId);
     return res.status(200).json({
       success: true,
@@ -155,7 +162,7 @@ export const updateGuest = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const updated = await guestService.updateGuest(guestId, req.body);
+    const updated = await guestService.updateGuest(guestId, req.body, req.user?.propertyId ? { userId: req.user.userId, propertyId: req.user.propertyId } : undefined);
     return res.status(200).json({
       success: true,
       data: updated,
@@ -182,7 +189,7 @@ export const deleteGuest = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    await guestService.deleteGuest(guestId);
+    await guestService.deleteGuest(guestId, req.user?.propertyId ? { userId: req.user.userId, propertyId: req.user.propertyId } : undefined);
     return res.status(200).json({
       success: true,
       message: 'Guest deactivated successfully',

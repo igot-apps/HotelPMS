@@ -87,7 +87,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     const payment = await paymentService.recordPayment({ ...req.body, receivedBy: req.user!.userId, status: 'Completed' });
     return res.status(201).json({ success: true, data: payment });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message, code: error.code, details: error.details });
   }
 });
 

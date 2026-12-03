@@ -4,7 +4,7 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 const mock = () => jest.fn<(...args: any[]) => any>();
 const tx: any = {
   user: { findFirst: mock() },
-  payment: { findMany: mock() }, refund: { findMany: mock() },
+  payment: { findMany: mock() }, refund: { findMany: mock() }, cashMovement: { findMany: mock() },
   cashCount: { create: mock(), findMany: mock(), updateMany: mock() },
   auditLog: { create: mock() },
 };
@@ -19,6 +19,7 @@ beforeEach(() => {
   tx.user.findFirst.mockResolvedValue({ userId: 1, fullName: 'Ama', role: { roleName: 'Receptionist' }, property: { timezone: 'Africa/Accra' } });
   tx.payment.findMany.mockResolvedValue([]); // no cash activity: expected is 0
   tx.refund.findMany.mockResolvedValue([]);
+  tx.cashMovement.findMany.mockResolvedValue([]);
   tx.cashCount.create.mockResolvedValue({ cashCountId: 9, businessDate: new Date('2026-12-01T00:00:00Z'), recordedAt });
   tx.cashCount.updateMany.mockResolvedValue({ count: 1 });
   tx.auditLog.create.mockResolvedValue({});

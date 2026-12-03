@@ -13,7 +13,7 @@ beforeEach(() => {
     { auditLogId: 10, userId: 2, action: 'DepartureVerified', createdAt: new Date('2026-11-20T10:00:00Z'), newData: { result: 'departed', note: 'Keys returned', reservationId: 'R1' } },
     { auditLogId: 11, userId: 2, action: 'Correction:undo-checkout', createdAt: new Date('2026-11-20T12:00:00Z'), newData: { value: { result: { reason: 'Wrong room' }, reservation: { reservationId: 'R1' } } } },
   ]);
-  db.reservation.findMany.mockImplementation(async (args: any) => args.where.staffId
+  db.reservation.findMany.mockImplementation(async (args: any) => args.where.createdAt
     ? [{ reservationId: 'R1', staffId: 2, createdAt: new Date('2026-11-20T09:00:00Z'), source: 'Walk-in', totalAmount: 300 }]
     : [{ reservationId: 'R1', confirmationCode: 'RES-1', guestNameSnapshot: 'Guest One' }]);
   db.payment.findMany.mockResolvedValue([{ paymentId: 5, reservationId: 'R1', receivedBy: 2, paymentDate: new Date('2026-11-20T09:30:00Z'), amount: 300, paymentMethod: 'Cash', status: 'Completed' }]);
@@ -25,7 +25,8 @@ test('lists every staff action newest first, with who, what and the booking', as
   expect(log.items[0]).toMatchObject({ staffName: 'Kofi', detail: 'Reason: Wrong room', confirmationCode: 'RES-1', kind: 'corrections' });
   expect(log.items[1].detail).toBe('Guest has left · Note: Keys returned');
   // Only this hotel's staff are searched.
-  expect(db.auditLog.findMany.mock.calls[0][0].where.userId).toEqual({ in: [1, 2] });
+  expect(db.auditLog.findMany.mock.calls[0][0].where.OR[0].userId).toEqual({ in: [1, 2] });
+  expect(db.auditLog.findMany.mock.calls[0][0].where.OR[1]).toEqual({ userId: null, propertyId: 4 });
 });
 
 test('filters by type and staff member', async () => {
@@ -57,4 +58,30 @@ test('says which room, shows maintenance, and keeps the amount at booking time',
   // The audited creation (600) replaces the row built from today's booking total (300 in the mock).
   expect(log.items.filter((i: any) => i.action === 'BookingCreated').map((i: any) => i.detail)).toEqual(['WalkIn · Rooms 103, 104 · GHS 600.00']);
   expect(db.room.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { roomId: { in: [55] }, propertyId: 4 } }));
+});
+
+test('shows system and guest actions with a clear name, and warns when entries are cut off', async () => {
+  db.auditLog.findMany.mockResolvedValue([
+    { auditLogId: 30, userId: null, action: 'RoomExpired', createdAt: new Date('2026-11-20T13:00:00Z'), newData: { reservationId: 'R1', reason: 'x' } },
+    { auditLogId: 31, userId: null, action: 'GuestCancelledReservation', createdAt: new Date('2026-11-20T12:00:00Z'), newData: { reservationId: 'R1' } },
+    { auditLogId: 32, userId: null, action: 'CheckedIn', createdAt: new Date('2026-11-20T11:00:00Z'), newData: { reservationId: 'R1' } },
+  ]);
+  db.reservation.findMany.mockResolvedValue([]); db.payment.findMany.mockResolvedValue([]);
+  const log = await getActivityLog(1, 4, { from: '2026-11-20', to: '2026-11-20' });
+  expect(log.items.map((i: any) => i.staffName)).toEqual(['System', 'Guest (online)', 'Former staff']);
+  expect(log.truncated).toBe(false);
+  db.auditLog.findMany.mockResolvedValue(Array.from({ length: 5000 }, (_, i) => ({ auditLogId: i, userId: 2, action: 'CheckedIn', createdAt: new Date('2026-11-20T11:00:00Z'), newData: {} })));
+  expect((await getActivityLog(1, 4, { from: '2026-11-20', to: '2026-11-20' })).truncated).toBe(true);
+});
+
+test('exceptions lists only what a manager should look at', async () => {
+  db.auditLog.findMany.mockResolvedValue([
+    { auditLogId: 40, userId: 2, action: 'ReservationCancelled', createdAt: new Date('2026-11-20T13:00:00Z'), oldData: { value: { amountPaid: '200' } }, newData: { reservationId: 'R1', reason: 'Guest asked' } },
+    { auditLogId: 41, userId: 2, action: 'ReservationCancelled', createdAt: new Date('2026-11-20T12:00:00Z'), oldData: { value: { amountPaid: '0' } }, newData: { reservationId: 'R1' } },
+    { auditLogId: 42, userId: 2, action: 'Correction:correct-payment', createdAt: new Date('2026-11-20T11:00:00Z'), newData: { value: { result: { oldAmount: 300, newAmount: 100, reason: 'Typo' }, reservation: { reservationId: 'R1' } } } },
+    { auditLogId: 43, userId: 2, action: 'Correction:undo-checkin', createdAt: new Date('2026-11-20T10:00:00Z'), oldData: { value: { reservationRooms: [{ reservationRoomId: 1, actualCheckIn: '2026-11-20T09:30:00Z' }] } }, newData: { value: { result: { stayIds: [1] } } } },
+    { auditLogId: 44, userId: 2, action: 'Correction:undo-checkin', createdAt: new Date('2026-11-20T10:00:00Z'), oldData: { value: { reservationRooms: [{ reservationRoomId: 1, actualCheckIn: '2026-11-18T09:30:00Z' }] } }, newData: { value: { result: { stayIds: [1] } } } },
+  ]);
+  const log = await getActivityLog(1, 4, { from: '2026-11-20', to: '2026-11-20', kind: 'exceptions' });
+  expect(log.items.map((i: any) => i.exception).sort()).toEqual(['Cancelled after payment', 'Payment reduced', 'Undone long after it was recorded']);
 });

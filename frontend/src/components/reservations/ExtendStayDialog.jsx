@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ReasonSelect from './ReasonSelect';
 import StayProgress from '../ui/StayProgress';
 import { nightsBetween, nightsText } from '../../lib/stayProgress';
 import { CalendarDays, CalendarPlus, X } from 'lucide-react';
@@ -13,11 +14,12 @@ export default function ExtendStayDialog({ room, today = null, onConfirm, onClos
   const current = String(room.checkOutDate).slice(0, 10);
   const earliest = addDays(current, 1);
   const [date, setDate] = useState(earliest);
+  const [reason, setReason] = useState('');
   const nights = date ? Math.round((new Date(`${date}T00:00:00Z`) - new Date(`${current}T00:00:00Z`)) / 86400000) : 0;
   const valid = Boolean(date) && date > current;
   return (
     <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="extend-title">
-      <form onSubmit={(event) => { event.preventDefault(); if (valid) onConfirm(date); }} className="w-full max-w-md space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl">
+      <form onSubmit={(event) => { event.preventDefault(); if (valid) onConfirm(date, reason.trim()); }} className="w-full max-w-md space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <h2 id="extend-title" className="flex items-center gap-2 text-lg font-bold text-text"><CalendarPlus size={20} className="text-warning-600" /> Extend Room {room.room?.roomNumber || room.roomNumberSnapshot}</h2>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-border text-text disabled:opacity-50"><X size={18} /></button>
@@ -50,6 +52,8 @@ export default function ExtendStayDialog({ room, today = null, onConfirm, onClos
               className="min-w-0 flex-1 bg-transparent py-2 text-base font-normal text-text outline-none" />
           </span>
         </label>
+
+        <ReasonSelect action="extend" value={reason} onChange={setReason} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-base text-text sm:text-sm" />
 
         {valid
           ? <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-700">New departure: <strong>{label(date)}</strong> · adds {nights} night{nights === 1 ? '' : 's'} at the agreed rate. Stay becomes {nightsText(nightsBetween(room.checkInDate, date))}.</p>

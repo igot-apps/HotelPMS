@@ -7,6 +7,11 @@ export const CORRECTION_ACTIONS = [
   { action: 'transfer', label: 'Transfer guest to another room', delegatable: true },
   { action: 'correct-date', label: 'Correct departure date and charges', delegatable: false },
   { action: 'correct-payment', label: 'Correct or void a manual payment', delegatable: false },
+  { action: 'correct-price', label: 'Correct the price of a room', delegatable: false },
+  { action: 'change-arrival', label: 'Change arrival date', delegatable: false },
+  { action: 'cancel-room', label: 'Cancel one room', delegatable: false },
+  { action: 'add-room', label: 'Add a room to the booking', delegatable: false },
+  { action: 'actual-departure', label: 'Correct the time a guest left', delegatable: false },
   { action: 'credit-checkout', label: 'Checkout with outstanding balance', delegatable: false },
 ];
 // No operational correction needs a manager; staff apply them directly with a reason (audited).

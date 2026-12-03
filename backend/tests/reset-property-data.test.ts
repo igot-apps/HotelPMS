@@ -3,6 +3,8 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 const tx: any = {
   property: { findUnique: jest.fn() },
   refund: { deleteMany: jest.fn() },
+  cashMovement: { deleteMany: jest.fn() },
+  shiftNote: { deleteMany: jest.fn() },
   cashCountIssue: { deleteMany: jest.fn() },
   cashCount: { deleteMany: jest.fn() },
   payment: { deleteMany: jest.fn() },

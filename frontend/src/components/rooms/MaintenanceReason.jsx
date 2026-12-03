@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import api from '../../lib/axios';
 import { Loader2, Wrench } from 'lucide-react';
 
 export const MAINTENANCE_REASONS = [
@@ -36,6 +39,23 @@ export function MaintenanceReasonField({ onChange, disabled }) {
   );
 }
 
+const dayLabel = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// Warns (never blocks) about bookings already made for this room.
+export function AffectedBookings({ roomId }) {
+  const { data = [] } = useQuery({ queryKey: ['roomUpcoming', roomId], queryFn: async () => (await api.get(`/rooms/${roomId}/upcoming-bookings`, { skipErrorToast: true })).data.data, enabled: Boolean(roomId), retry: false });
+  if (!data.length) return null;
+  return (
+    <div role="alert" className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+      <p className="font-semibold">{data.length === 1 ? '1 booking needs' : `${data.length} bookings need`} another room</p>
+      <ul className="mt-1 max-h-40 space-y-1 overflow-auto">
+        {data.map((stay) => <li key={stay.reservationRoomId}><Link className="underline" to={`/reservations/${stay.reservationId}`}>{stay.guestName}</Link> · {dayLabel(stay.checkInDate)} – {dayLabel(stay.checkOutDate)} · {stay.confirmationCode}</li>)}
+      </ul>
+      <p className="mt-1">Open each booking and use Change room. You can still set the room to maintenance now.</p>
+    </div>
+  );
+}
+
 export const isValidMaintenanceReason = (reason) => reason.trim().length >= 3 && reason.trim().length <= 200;
 
 export function MaintenanceReasonDialog({ room, onConfirm, onClose, busy }) {
@@ -51,6 +71,7 @@ export function MaintenanceReasonDialog({ room, onConfirm, onClose, busy }) {
       >
         <h2 id="maintenance-title" className="flex items-center gap-2 text-lg font-bold text-text"><Wrench size={19} className="text-danger-600" /> Set Room {room.roomNumber} to maintenance</h2>
         <p className="text-sm text-text-muted">The room can't be booked online or at the front desk until it is set back to available.</p>
+        <AffectedBookings roomId={room.roomId} />
         <MaintenanceReasonField onChange={setReason} disabled={busy} />
         <div className="flex justify-end gap-3">
           <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm text-text disabled:opacity-50">Cancel</button>

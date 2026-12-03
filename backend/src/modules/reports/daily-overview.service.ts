@@ -21,6 +21,13 @@ export function dayBounds(date: string, timeZone: string) {
   return { gte: midnight(base), lt: midnight(new Date(base.getTime() + 86400000)) };
 }
 
+// Who did an audited action that has no staff member: the system, or the guest online.
+export function automaticActor(action: string, data: any): string | null {
+  if (action === 'GuestCancelledReservation') return 'Guest (online)';
+  if (['RoomExpired', 'OnlinePaymentHoldExpired', 'LatePaymentBookingConfirmed'].includes(action) || data?.value?.via === 'expiry') return 'System';
+  return null;
+}
+
 export const MAX_RANGE_DAYS = 92;
 // Whole hotel days from `from` to `to` (inclusive). A single date when `to` is omitted.
 export function rangeBounds(from: string, to: string | undefined, timeZone: string) {
@@ -69,10 +76,13 @@ export async function dailyOverview(userId: number, propertyId: number, requeste
       const cents = Math.round(Number(p.amount) * 100);
       const recordedBy = online ? `Online / ${p.verifiedProvider}` : p.receiver?.fullName || 'Unknown / former staff';
       const key = online ? 'online' : p.receivedBy ? `staff:${p.receivedBy}` : 'unknown';
-      if (p.status === 'Completed' && !correction) {
-        const row = staff.get(key) || { key, name: recordedBy, count: 0, total: 0, methods: {} };
-        row.count++; row.total += cents; row.methods[p.paymentMethod] = (row.methods[p.paymentMethod] || 0) + cents; staff.set(key, row);
-        methods.set(p.paymentMethod, (methods.get(p.paymentMethod) || 0) + cents); totalCents += cents; transactions++;
+      // A correction replaces the voided entry (whose amount no longer counts), so each person's and each
+      // method's total is what they really took. Corrected entries are counted separately in the headline figures.
+      if (p.status === 'Completed') {
+        const row = staff.get(key) || { key, name: recordedBy, count: 0, corrected: 0, total: 0, methods: {} };
+        row.count++; if (correction) row.corrected++; row.total += cents; row.methods[p.paymentMethod] = (row.methods[p.paymentMethod] || 0) + cents; staff.set(key, row);
+        methods.set(p.paymentMethod, (methods.get(p.paymentMethod) || 0) + cents);
+        if (!correction) { totalCents += cents; transactions++; }
       }
       if (p.status === 'Completed' && correction) correctionCents += cents;
       return { paymentId: p.paymentId, reservationId: p.reservationId, confirmationCode: p.reservation.confirmationCode, guest: p.reservation.guestNameSnapshot || p.reservation.propertyGuest?.fullName || p.reservation.platformGuest?.fullName || 'Guest', amount: Number(p.amount), method: p.paymentMethod, status: p.status, time: p.paymentDate, recordedBy, staffKey: key, correction };
@@ -83,7 +93,7 @@ export async function dailyOverview(userId: number, propertyId: number, requeste
       byMethod: [...methods].map(([method, cents]) => ({ method, total: cents / 100 })),
       activity: { bookingsCreated, checkIns, checkOuts, cancellations, outstandingNow: unpaid.reduce((sum, r) => sum + Math.max(0, Math.round((Number(r.totalAmount || 0) - Number(r.amountPaid)) * 100)), 0) / 100 },
       payments: transactionsList,
-      events: events.map(e => ({ id: e.auditLogId, action: e.action, actor: e.user?.fullName || 'Former staff', time: e.createdAt, reservationId: (e.newData as any)?.reservationId, reason: (e.newData as any)?.reason })),
+      events: events.map(e => ({ id: e.auditLogId, action: e.action, actor: e.user?.fullName || automaticActor(e.action, e.newData) || 'Former staff', time: e.createdAt, reservationId: (e.newData as any)?.reservationId, reason: (e.newData as any)?.reason })),
     };
   }, { isolationLevel: 'RepeatableRead' });
 }

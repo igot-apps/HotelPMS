@@ -160,6 +160,9 @@ model Property {
   refunds                Refund[]
   cashCounts             CashCount[]
   cashCountIssues        CashCountIssue[]
+  cashMovements          CashMovement[]
+  shiftNotes             ShiftNote[]
+  reservationCharges     ReservationCharge[]
   simulatedSms           SimulatedSms[]
   websiteDomains         PropertyWebsiteDomain[]
   hotelGuestAccounts     HotelGuestAccount[]
@@ -269,6 +272,11 @@ model User {
   cashCountsCancelled CashCount[] @relation("cashCountCanceller")
   cashCountIssuesStaff CashCountIssue[] @relation("cashCountIssueStaff")
   cashCountIssuesRecorded CashCountIssue[] @relation("cashCountIssueRecorder")
+  cashMovementsStaff CashMovement[] @relation("cashMovementStaff")
+  cashMovementsRecorded CashMovement[] @relation("cashMovementRecorder")
+  shiftNotesWritten ShiftNote[] @relation("shiftNoteAuthor")
+  shiftNotesAcknowledged ShiftNote[] @relation("shiftNoteReader")
+  chargesRecorded ReservationCharge[]
   memberships       PropertyMembership[]
   pushSubscriptions PushSubscription[]
   roomsBeingCleaned Room[] @relation("roomCleaningStartedBy")
@@ -520,9 +528,12 @@ model Reservation {
   refundDue         Decimal   @default(0) @db.Decimal(10, 2)
   refundStatus      String    @default("None") @db.VarChar(20)
   cancellationDate  DateTime?
+  enteredLate       Boolean   @default(false) // typed in after the stay had already started (late entry)
+  extrasTotal       Decimal   @default(0) @db.Decimal(10, 2) // extra charges; already included in totalAmount
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  charges           ReservationCharge[]
   property          Property       @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
   propertyGuest     PropertyGuest? @relation(fields: [propertyGuestId], references: [guestId], onDelete: SetNull)
   platformGuest     PlatformGuest? @relation(fields: [platformGuestId], references: [guestId], onDelete: SetNull)
@@ -581,6 +592,9 @@ model ReservationRoom {
   checkOutDate        DateTime
   originalCheckOutDate DateTime?
   agreedPricePerNight Decimal   @db.Decimal(10, 2)
+  listPricePerNight   Decimal?  @db.Decimal(10, 2) // hotel price when booked; null on older rows
+  removedAt           DateTime? // this room alone was cancelled from the booking
+  removedBy           Int?
   earlyDeparturePenalty Decimal @default(0) @db.Decimal(10, 2) // charge kept for unused nights removed by an early departure (before tax)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -624,6 +638,7 @@ model Payment {
   verifiedProvider  String?   @db.VarChar(30)
   verifiedAt        DateTime?
   receivedBy        Int?
+  replacesPaymentId Int?      @unique // corrected entry: the voided payment it replaces
   status            PaymentStatus @default(Completed)
   notes             String?   @db.Text
   createdAt         DateTime  @default(now())
@@ -633,6 +648,8 @@ model Payment {
   property          Property?   @relation(fields: [propertyId], references: [propertyId]) // 🌟 ONLY ONE 'property' field
   receiver          User?       @relation("receivedPayments", fields: [receivedBy], references: [userId])
   refunds           Refund[]
+  replaces          Payment?    @relation("paymentReplacement", fields: [replacesPaymentId], references: [paymentId], onDelete: SetNull)
+  replacedBy        Payment?    @relation("paymentReplacement")
 
   @@index([reservationId])
   @@index([propertyId])
@@ -653,6 +670,9 @@ model Refund {
   returnedBy Int?
   returnedByName String @db.VarChar(200)
   returnedAt DateTime
+  reversesRefundId Int? @unique // negative row that takes back a refund recorded by mistake
+  reverses Refund? @relation("refundReversal", fields: [reversesRefundId], references: [refundId], onDelete: Cascade)
+  reversedBy Refund? @relation("refundReversal")
   createdAt DateTime @default(now())
   request CorrectionRequest @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
   property Property @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
@@ -824,6 +844,74 @@ model CashCount {
 }
 
 // Append-only explanations for cash counts that could not be completed.
+model CashMovement {
+  cashMovementId     Int      @id @default(autoincrement())
+  propertyId         Int
+  staffUserId        Int?     // whose desk cash it came from
+  staffName          String   @db.VarChar(200)
+  amount             Decimal  @db.Decimal(10, 2) // money taken out of the desk; a reversal is negative
+  reason             String   @db.VarChar(300)
+  occurredAt         DateTime
+  recordedBy         Int?
+  recordedByName     String   @db.VarChar(200)
+  reversesMovementId Int?     @unique
+  createdAt          DateTime @default(now())
+
+  property   Property      @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
+  staff      User?         @relation("cashMovementStaff", fields: [staffUserId], references: [userId], onDelete: SetNull)
+  recorder   User?         @relation("cashMovementRecorder", fields: [recordedBy], references: [userId], onDelete: SetNull)
+  reverses   CashMovement? @relation("cashMovementReversal", fields: [reversesMovementId], references: [cashMovementId], onDelete: SetNull)
+  reversedBy CashMovement? @relation("cashMovementReversal")
+
+  @@index([propertyId, occurredAt])
+  @@map("cash_movements")
+}
+
+// Handover notes between shifts. Never edited or deleted.
+model ShiftNote {
+  shiftNoteId        Int       @id @default(autoincrement())
+  propertyId         Int
+  note               String    @db.VarChar(1000)
+  createdBy          Int?
+  createdByName      String    @db.VarChar(200)
+  createdAt          DateTime  @default(now())
+  acknowledgedBy     Int?
+  acknowledgedByName String?   @db.VarChar(200)
+  acknowledgedAt     DateTime?
+
+  property Property @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
+  author   User?    @relation("shiftNoteAuthor", fields: [createdBy], references: [userId], onDelete: SetNull)
+  reader   User?    @relation("shiftNoteReader", fields: [acknowledgedBy], references: [userId], onDelete: SetNull)
+
+  @@index([propertyId, createdAt])
+  @@map("shift_notes")
+}
+
+// Extra charges on a booking (laundry, minibar...). Included in the booking total; never edited, only reversed.
+model ReservationCharge {
+  chargeId         Int      @id @default(autoincrement())
+  propertyId       Int
+  reservationId    String
+  roomNumber       String?  @db.VarChar(20)
+  description      String   @db.VarChar(200)
+  amount           Decimal  @db.Decimal(10, 2) // a reversal is negative
+  reason           String?  @db.VarChar(500) // why it was reversed
+  recordedBy       Int?
+  recordedByName   String   @db.VarChar(200)
+  reversesChargeId Int?     @unique
+  createdAt        DateTime @default(now())
+
+  property    Property           @relation(fields: [propertyId], references: [propertyId], onDelete: Cascade)
+  reservation Reservation        @relation(fields: [reservationId], references: [reservationId], onDelete: Cascade)
+  recorder    User?              @relation(fields: [recordedBy], references: [userId], onDelete: SetNull)
+  reverses    ReservationCharge? @relation("chargeReversal", fields: [reversesChargeId], references: [chargeId], onDelete: SetNull)
+  reversedBy  ReservationCharge? @relation("chargeReversal")
+
+  @@index([reservationId])
+  @@index([propertyId, createdAt])
+  @@map("reservation_charges")
+}
+
 model CashCountIssue {
   cashCountIssueId Int @id @default(autoincrement())
   propertyId Int

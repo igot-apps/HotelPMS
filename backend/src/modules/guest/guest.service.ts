@@ -111,7 +111,7 @@ export const getGuestReservations = async (guestId: number) => {
   return guestRepository.getGuestReservations(guestId);
 };
 
-export const updateGuest = async (guestId: number, data: any) => {
+export const updateGuest = async (guestId: number, data: any, actor?: guestRepository.GuestActor) => {
   const guest = await guestRepository.findGuestById(guestId);
   if (!guest) throw new Error('Guest not found');
 
@@ -156,7 +156,7 @@ export const updateGuest = async (guestId: number, data: any) => {
   }
 
   try {
-    return await guestRepository.updateGuest(guestId, data);
+    return await guestRepository.updateGuest(guestId, data, actor);
   } catch (error: any) {
     if (isUniquePhoneConflict(error)) {
       throw new Error('This phone number is already assigned to another guest in this property.');
@@ -165,10 +165,10 @@ export const updateGuest = async (guestId: number, data: any) => {
   }
 };
 
-export const deleteGuest = async (guestId: number) => {
+export const deleteGuest = async (guestId: number, actor?: guestRepository.GuestActor) => {
   const guest = await guestRepository.findGuestById(guestId);
   if (!guest) throw new Error('Guest not found');
-  return guestRepository.deleteGuest(guestId);
+  return guestRepository.deleteGuest(guestId, actor);
 };
 
 export const searchGuests = async (

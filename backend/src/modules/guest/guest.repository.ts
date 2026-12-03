@@ -176,6 +176,21 @@ export const findGuestByEmail = async (propertyId: number, contact: string) => {
   });
 };
 
+export type GuestActor = { userId: number; propertyId: number };
+const GUEST_FIELDS = ['fullName', 'phone', 'email', 'idNumber', 'address', 'city', 'country', 'notes', 'isActive'];
+
+// Guest changes and their audit entry are saved together, so no edit can happen without a trace.
+const saveGuest = (guestId: number, data: any, action: string, actor?: GuestActor) => prisma.$transaction(async tx => {
+  const before: any = await tx.propertyGuest.findUnique({ where: { guestId } });
+  const after: any = await tx.propertyGuest.update({ where: { guestId }, data });
+  const changed = GUEST_FIELDS.filter(field => (before?.[field] ?? null) !== (after[field] ?? null));
+  if (actor && changed.length) {
+    const pick = (guest: any) => Object.fromEntries(changed.map(field => [field, guest?.[field] ?? null]));
+    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Guest', entityId: guestId, action, oldData: pick(before), newData: { guestId, guestName: after.fullName, changed, ...pick(after) } } });
+  }
+  return after;
+});
+
 export const updateGuest = async (
   guestId: number,
   data: Partial<{
@@ -188,20 +203,11 @@ export const updateGuest = async (
     country: string;
     notes: string;
     isActive: boolean;
-  }>
-) => {
-  return prisma.propertyGuest.update({
-    where: { guestId },
-    data,
-  });
-};
+  }>,
+  actor?: GuestActor
+) => saveGuest(guestId, data, 'GuestUpdated', actor);
 
-export const deleteGuest = async (guestId: number) => {
-  return prisma.propertyGuest.update({
-    where: { guestId },
-    data: { isActive: false },
-  });
-};
+export const deleteGuest = async (guestId: number, actor?: GuestActor) => saveGuest(guestId, { isActive: false }, 'GuestDeactivated', actor);
 
 export const getGuestStats = async (guestId: number) => {
   const guest = await prisma.propertyGuest.findUnique({

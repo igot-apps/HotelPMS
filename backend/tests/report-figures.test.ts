@@ -39,7 +39,7 @@ test('revenue by room type leaves out expired rooms, like the summary', async ()
   await getCategoryBreakdowns(1, start, new Date(end));
   await getFinancialSummary(1, start, new Date(end));
   const [byType, summary] = db.reservationRoom.findMany.mock.calls.map((call: any) => call[0].where);
-  expect(byType.status).toEqual({ not: 'NoShow' });
-  expect(summary.status).toEqual({ not: 'NoShow' });
+  expect(byType.status).toEqual({ notIn: ['NoShow', 'Cancelled'] });
+  expect(summary.status).toEqual({ notIn: ['NoShow', 'Cancelled'] });
   expect(byType.reservation.status).toEqual({ notIn: ['Cancelled'] });
 });

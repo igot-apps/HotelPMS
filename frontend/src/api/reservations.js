@@ -19,8 +19,8 @@ export const checkOutReservation = (id) => {
   return api.post(`/reservations/${id}/check-out`);
 };
 
-export const cancelReservation = (id) => {
-  return api.delete(`/reservations/${id}`);
+export const cancelReservation = (id, reason) => {
+  return api.delete(`/reservations/${id}`, { data: { reason } });
 };
 
 export const refundReservation = (id) => {
@@ -50,8 +50,8 @@ export const getReservationsByDateRange = (fromDate, toDate, propertyId) => {
    export const updateReservationRoomStatus = (reservationRoomId, data, config) =>
      api.patch(`/reservations/rooms/${reservationRoomId}/status`, data, config);
 
-   export const extendReservationRoom = (reservationRoomId, newCheckOutDate) => 
-  api.patch(`/reservations/rooms/${reservationRoomId}/extend`, { newCheckOutDate });
+   export const extendReservationRoom = (reservationRoomId, newCheckOutDate, reason) => 
+  api.patch(`/reservations/rooms/${reservationRoomId}/extend`, { newCheckOutDate, reason });
 
    export const updateOccupantName = (reservationRoomId, occupantName, occupantPhone, duplicateOccupantConfirmation) =>
   api.patch(`/reservations/rooms/${reservationRoomId}/occupant`, { occupantName, occupantPhone, duplicateOccupantConfirmation });

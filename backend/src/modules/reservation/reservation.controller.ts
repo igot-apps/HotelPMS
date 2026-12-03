@@ -26,7 +26,7 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
     const reservation = await reservationService.createReservation(req.body);
     return res.status(201).json({ success: true, data: reservation });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message, code: error.code });
   }
 };
 
@@ -78,7 +78,7 @@ export const updateReservation = async (req: AuthRequest, res: Response) => {
     if (req.user && reservation.propertyId !== req.user.propertyId) {
       return res.status(403).json({ success: false, message: 'You do not have access to this reservation' });
     }
-    const updated = await reservationService.updateReservation(reservationId, req.body);
+    const updated = await reservationService.updateReservation(reservationId, req.body, { userId: req.user!.userId, propertyId: req.user!.propertyId });
     return res.status(200).json({ success: true, data: updated });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.message });
@@ -237,7 +237,8 @@ export const extendReservationRoom = async (req: AuthRequest, res: Response) => 
     const updatedRoom = await reservationService.extendReservationRoom(
       reservationRoomId,
       newCheckOutDate,
-      { userId: req.user!.userId, propertyId: req.user!.propertyId }
+      { userId: req.user!.userId, propertyId: req.user!.propertyId },
+      req.body.reason,
     );
 
     return res.status(200).json({

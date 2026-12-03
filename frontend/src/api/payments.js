@@ -16,8 +16,19 @@ export const getPaymentStats = () => {
 };
 
 // Record a new payment
-export const recordPayment = (data) => {
-  return api.post('/payments', data);
+// A possible double entry or an amount above the balance is asked about once, on every screen that takes money.
+const NEEDS_YES = { DUPLICATE_PAYMENT: 'duplicateConfirmed', OVERPAYMENT: 'overpaymentConfirmed' };
+export const recordPayment = async (data) => {
+  let body = data;
+  for (;;) {
+    try { return await api.post('/payments', body, { skipErrorToast: true }); }
+    catch (error) {
+      const reply = error.response?.data;
+      const flag = NEEDS_YES[reply?.code];
+      if (!flag || body[flag] || !window.confirm(`${reply.message}\n\nRecord this payment anyway?`)) throw error;
+      body = { ...body, [flag]: true };
+    }
+  }
 };
 
 // Refund a payment (Soft delete)

@@ -13,11 +13,13 @@ import {
 } from '../api/reservations';
 import { recordPayment } from '../api/payments';
 import { useAuthStore } from '../store/authStore';
+import LateEntryDialog from '../components/reservations/LateEntryDialog';
 import ReservationModal from '../components/reservations/ReservationModal';
 import BookingPaymentNotice from '../components/reservations/BookingPaymentNotice';
 import { createWalkInBooking } from '../lib/createWalkInBooking';
 import RoomOccupantDialog from '../components/reservations/RoomOccupantDialog';
 import EarlyCheckoutDialog from '../components/reservations/EarlyCheckoutDialog';
+import CancelBookingDialog from '../components/reservations/CancelBookingDialog';
 import ExtendStayDialog from '../components/reservations/ExtendStayDialog';
 import ShortenStayDialog from '../components/reservations/ShortenStayDialog';
 import TakePaymentDialog from '../components/reservations/TakePaymentDialog';
@@ -125,6 +127,7 @@ export default function ReservationsPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [lateEntry, setLateEntry] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchParams.get('search') || '');
   const [createdReservation, setCreatedReservation] = useState(null);
@@ -280,7 +283,7 @@ export default function ReservationsPage() {
 
   // 🌟 Extend stay mutation
   const extendStayMutation = useMutation({
-    mutationFn: ({ id, newCheckOutDate }) => extendReservationRoom(id, newCheckOutDate),
+    mutationFn: ({ id, newCheckOutDate, reason }) => extendReservationRoom(id, newCheckOutDate, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       queryClient.invalidateQueries({ queryKey: ['rooms'] });
@@ -332,9 +335,10 @@ export default function ReservationsPage() {
     },
   });
 
+  const [cancelTarget, setCancelTarget] = useState(null);
   const actionMutation = useMutation({
-    mutationFn: ({ id, action }) => {
-      if (action === 'cancel') return cancelReservation(id);
+    mutationFn: ({ id, action, reason }) => {
+      if (action === 'cancel') return cancelReservation(id, reason);
 
     },
     onSuccess: (_response, variables) => {
@@ -344,16 +348,13 @@ export default function ReservationsPage() {
       queryClient.invalidateQueries({ queryKey: ['dashboardActive'] });
       toast.success(variables.action === 'refund' ? 'Reservation refund recorded' : 'Reservation cancelled');
       setPendingConfirm(null);
+      setCancelTarget(null);
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Action failed — please try again');
       setPendingConfirm(null);
     },
   });
-
-  const askReservationAction = (id, action, title, message, opts = {}) => {
-    setPendingConfirm({ kind: 'reservation', id, action, title, message, ...opts });
-  };
 
   const askRoomAction = (reservationRoomId, roomStatus, title, message, opts = {}) => {
     setPendingConfirm({ kind: 'room', id: reservationRoomId, status: roomStatus, title, message, ...opts });
@@ -390,7 +391,8 @@ export default function ReservationsPage() {
       if (pendingConfirm.status === 'extend' && pendingConfirm.newCheckOutDate) {
         extendStayMutation.mutate({ 
           id: pendingConfirm.id, 
-          newCheckOutDate: pendingConfirm.newCheckOutDate 
+          newCheckOutDate: pendingConfirm.newCheckOutDate,
+          reason: pendingConfirm.reason,
         });
         return;
       }
@@ -407,7 +409,7 @@ export default function ReservationsPage() {
   const clearFilters = () => { updateParams({ search: '', status: '', dateType: '', fromDate: '', toDate: '', bookedBy: '', owing: '', page: '', open: '', view: tab }); setLocalSearch(''); };
   // A tab starts fresh: its own list, without a search or the status and dates of another view.
   const openTab = (view) => { updateParams({ view: view === 'today' ? '' : view, search: '', status: '', dateType: '', fromDate: '', toDate: '', sort: '', page: '', open: '' }); setLocalSearch(''); };
-  const askCancel = (res) => askReservationAction(res.reservationId, 'cancel', 'Cancel booking?', `This will cancel booking ${codeOf(res)}. This can't be undone from here.`, { danger: true, confirmLabel: 'Cancel booking' });
+  const askCancel = (res) => setCancelTarget(res);
 
   // Starts checkout for one room (early-checkout choice, late note) — shared by row, room card and dashboard links.
   const startCheckOut = (room, res) => {
@@ -460,9 +462,14 @@ export default function ReservationsPage() {
           {shownTab === 'today' ? <p className="mt-1 text-sm text-text-muted">Today's departures, arrivals and guests in house</p>
             : <p className="mt-1 text-sm text-text-muted">Total matching: <span className="font-bold text-text">{total ?? '–'}</span></p>}
         </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <button onClick={() => setLateEntry(true)} className="inline-flex min-h-11 items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 border border-border bg-surface text-text text-sm font-semibold rounded-lg hover:bg-secondary-50 transition">
+          Late entry
+        </button>
         <button onClick={() => setIsModalOpen(true)} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-primary-600 text-text-inverted text-sm font-semibold rounded-lg hover:bg-primary-700 transition shadow-sm">
           <Plus size={16} /> New Booking
         </button>
+        </div>
       </div>
 
       <BookingTabs tab={shownTab} counts={counts} onChange={openTab} />
@@ -490,6 +497,7 @@ export default function ReservationsPage() {
           emptyText={!hasActiveFilters && 'New bookings will show up here.'} emptyAction={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null} />
       )}
 
+      {lateEntry && <LateEntryDialog onClose={() => setLateEntry(false)} />}
       <ReservationModal
         isOpen={isModalOpen}
         initialData={newBookingInitial}
@@ -540,9 +548,9 @@ export default function ReservationsPage() {
           room={extendRoom}
           today={hotelDate}
           onClose={() => setExtendRoom(null)}
-          onConfirm={(newDate) => {
+          onConfirm={(newDate, reason) => {
             const currentCheckOut = String(extendRoom.checkOutDate).slice(0, 10);
-            askRoomAction(extendRoom.reservationRoomId, 'extend', 'Extend Stay?', `Extend Room ${extendRoom.room?.roomNumber} from ${currentCheckOut} to ${newDate}?`, { newCheckOutDate: newDate });
+            askRoomAction(extendRoom.reservationRoomId, 'extend', 'Extend Stay?', `Extend Room ${extendRoom.room?.roomNumber} from ${currentCheckOut} to ${newDate}?`, { newCheckOutDate: newDate, reason });
             setExtendRoom(null);
           }}
         />
@@ -558,6 +566,7 @@ export default function ReservationsPage() {
           }}
         />
       )}
+      {cancelTarget && <CancelBookingDialog code={codeOf(cancelTarget)} busy={actionMutation.isPending} onClose={() => setCancelTarget(null)} onConfirm={(reason) => actionMutation.mutate({ id: cancelTarget.reservationId, action: 'cancel', reason })} />}
       <ConfirmDialog
         open={!!pendingConfirm}
         title={pendingConfirm?.title}
