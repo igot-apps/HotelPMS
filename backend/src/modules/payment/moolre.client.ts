@@ -44,7 +44,7 @@ export function normalizeChannel(channel: unknown): MoolreChannel | null {
   return (MOOLRE_CHANNELS as string[]).includes(value) ? value as MoolreChannel : null;
 }
 
-type MoolreReply = { status: number; code: string; message: string; data?: any };
+type MoolreReply = { status: number; code: string; message: string; data?: any; meta?: { requestid?: string } };
 
 async function call(config: MoolreConfig, path: string, body: object, extraHeaders: Record<string, string> = {}, mode: MoolreMode = moolreMode()): Promise<MoolreReply> {
   const response = await axios.post(moolreBaseUrl(mode) + path, body, {
@@ -86,6 +86,8 @@ export async function initiatePayment(config: MoolreConfig, p: { channel: string
   if (mode !== 'live' && process.env.MOOLRE_SKIP_OTP === 'true') body.skipotp = true;
   try {
     const reply = await call(config, '/open/transact/payment', body, p.idempotencyKey ? { 'Idempotency-Key': p.idempotencyKey } : {}, mode);
+    // Moolre's code and request id only (for their support): never the number, the SMS code or the keys.
+    if (process.env.NODE_ENV !== 'test') console.log('[moolre payment]', { step: p.otpcode ? 'check-code' : p.idempotencyKey ? 'send-prompt' : 'start', mode, code: reply.code, requestId: reply.meta?.requestid, ref: p.externalref.slice(-8) });
     if (UNKNOWN_CODES.has(reply.code)) return { outcome: 'unknown', code: reply.code, message: String(reply.message || '') };
     return interpretInitiate(reply);
   } catch (error: any) {

@@ -162,6 +162,7 @@ export async function submitGuestPaymentOtp(propertyCode: string, reservationId:
   // Phone verified: resend the original request (same body) with the reference as Idempotency-Key.
   const prompt = await sendPrompt(moolre, attempt, { idempotencyKey: attempt.reference });
   const result = await applyOutcome(attempt, prompt, ['Verifying']);
+  if (prompt.outcome === 'otp_required') return { ...result, message: 'Your code was accepted, but Moolre asked for another one before sending the prompt. You were not charged. Enter the newest code.' };
   if (result.status === 'pending') return (await releasedOrPaid(propertyCode, reservationId, guest.guestId)) || result;
   return result;
 }
