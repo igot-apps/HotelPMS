@@ -1,4 +1,4 @@
-import { Prisma } from '../../generated/prisma';
+import { Prisma } from '../../../src/generated/prisma'; // this path also works from dist (the client is not copied there)
 import { prisma } from '../../shared/utils/prisma';
 import { hotelDate } from '../reports/daily-overview.service';
 import { ONLINE_HOLD_MINUTES } from './online-hold.service';
