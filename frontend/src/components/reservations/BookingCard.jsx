@@ -3,12 +3,14 @@ import { Eye, Undo2, XCircle } from 'lucide-react';
 import RefundApprovalBadge from './RefundApprovalBadge';
 import ReservationPaymentStatus from './ReservationPaymentStatus';
 import { BookingTags, RoomChips, StatusBadge, canCancel, codeOf, guestNameOf, guestPhoneOf } from './BookingBits';
+import { bookingLeavingText } from '../../lib/stayProgress';
 import { stayDates } from '../../lib/bookingViews';
 
 // One booking on a phone.
-export default function BookingCard({ res, today, highlighted, canRefund, onCancel }) {
+export default function BookingCard({ res, today, hotelDate, highlighted, canRefund, onCancel }) {
   const id = res.reservationId;
   const dates = stayDates(res.checkInDate, res.checkOutDate, today);
+  const leaving = bookingLeavingText(res, hotelDate);
   const phone = guestPhoneOf(res);
   return (
     <article data-booking={id} className={`overflow-hidden rounded-xl border bg-surface shadow-sm ${highlighted ? 'border-primary-400 ring-2 ring-primary-500/30' : 'border-border'}`}>
@@ -29,6 +31,7 @@ export default function BookingCard({ res, today, highlighted, canRefund, onCanc
             <p className="text-xs font-medium text-text-muted">Stay dates</p>
             <p className="mt-1 font-semibold text-text">{dates.checkIn} – {dates.checkOut}</p>
             <p className="text-xs text-text-muted">{dates.nights}</p>
+            {leaving && <p className={`block text-xs font-semibold ${/overstayed/i.test(leaving) ? 'text-danger-700' : 'text-primary-700'}`}>{leaving}</p>}
           </div>
           <div className="min-w-0">
             <p className="text-xs font-medium text-text-muted">Room{res.reservationRooms?.length === 1 ? '' : 's'}</p>

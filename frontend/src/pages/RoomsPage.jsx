@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import RoomCard from '../components/rooms/RoomCard';
 import RoomIssuesPanel from '../components/rooms/RoomIssuesPanel';
 import { BedDouble, AlertCircle, CheckCircle2, Wrench, Sparkles, LayoutGrid, Search, Settings } from 'lucide-react';
+import useHotelDate from '../lib/useHotelDate';
 import EmptyState from '../components/ui/EmptyState';
 import { Link } from 'react-router-dom';
 import RequirePermission from '../components/RequirePermission';
@@ -17,6 +18,7 @@ export default function RoomsPage() {
   const user = useAuthStore((state) => state.user);
   const propertyId = user?.propertyId;
   const queryClient = useQueryClient();
+  const today = useHotelDate(propertyId);
   
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -199,6 +201,7 @@ export default function RoomsPage() {
             <RoomCard
               key={room.roomId}
               room={room}
+              today={today}
               canCheckOut={Boolean(user?.permissions?.includes('CanCheckOutGuest'))}
               onToggleHousekeeping={handleToggleHousekeeping}
               onToggleOperational={handleToggleOperational}

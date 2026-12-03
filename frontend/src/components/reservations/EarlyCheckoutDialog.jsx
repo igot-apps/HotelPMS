@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import StayProgress from '../ui/StayProgress';
 import { CalendarClock, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/axios';
@@ -88,6 +89,7 @@ export default function EarlyCheckoutDialog({ room, reservation, today, onCheckO
         <p className="text-sm text-text-muted">
           Room {room.room?.roomNumber || room.roomNumberSnapshot} (booking {reservation.confirmationCode}) is booked until <strong className="text-text">{dateLabel(scheduled)}</strong>. How would you like to handle the remaining nights?
         </p>
+        <StayProgress stay={room} today={today} variant="compact" />
 
         <div className="space-y-2">
           {option('keep', 'Keep original charges', 'Guest pays the full agreed booking amount.')}

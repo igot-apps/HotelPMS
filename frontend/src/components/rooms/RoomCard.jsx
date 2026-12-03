@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
+import StayProgress from '../ui/StayProgress';
 import { bookingLink } from '../../lib/bookingLink';
 import { BedDouble, Users, Sparkles, AlertTriangle, Wrench, ArrowRightLeft, Phone, UserRound, Clock, LogIn, LogOut, Loader2, Globe, GlobeLock } from 'lucide-react';
 
-export default function RoomCard({ room, onToggleHousekeeping, onToggleOperational, isUpdating, isPresenceUpdating, onSetGuestPresence, canManageOnline, isOnlineUpdating, onToggleOnline, canCheckOut }) {
+export default function RoomCard({ room, onToggleHousekeeping, onToggleOperational, isUpdating, isPresenceUpdating, onSetGuestPresence, canManageOnline, isOnlineUpdating, onToggleOnline, canCheckOut, today }) {
   const opStatus = room.operationalStatus?.toUpperCase();
   const hkStatus = room.housekeepingStatus?.toUpperCase();
   const activeStay = room.reservationRooms?.[0];
@@ -148,6 +149,7 @@ export default function RoomCard({ room, onToggleHousekeeping, onToggleOperation
             ) : (
               <p className="text-xs text-text-muted">Occupant details not recorded</p>
             )}
+            <StayProgress stay={activeStay} today={today} variant="thin" className="mt-2" />
             {activeStay && (
               <div className="mt-2 flex flex-wrap items-start gap-2 border-t border-primary-100 pt-2">
                 {/* Checkout uses the normal checkout (early-departure, balance and late-departure checks), then comes back here. */}

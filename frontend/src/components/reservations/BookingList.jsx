@@ -1,3 +1,4 @@
+import useHotelDate from '../../lib/useHotelDate';
 import { useEffect } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
@@ -11,6 +12,7 @@ const HEADINGS = [['ID / Booking contact'], ['Room(s)'], ['Dates'], ['Status'], 
 
 // One page of bookings for one view: cards on a phone, a table on a computer.
 export default function BookingList({ propertyId, filters, page, limit, onPage, onLimit, live, today, highlightedId, canRefund, onCancel, onTotal, emptyText, emptyAction, compact = false }) {
+  const hotelDate = useHotelDate(propertyId); // server date only; nights left are hidden while it is unknown
   const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
     queryKey: ['reservations', propertyId, filters, page, limit],
     queryFn: () => getReservations({ ...filters, page, limit }).then((res) => res.data),
@@ -49,7 +51,7 @@ export default function BookingList({ propertyId, filters, page, limit, onPage, 
       : <EmptyState icon={CalendarDays} title="No bookings found" className="card" action={emptyAction}>{emptyText}</EmptyState>;
   }
 
-  const rowProps = (res) => ({ res, today, canRefund, onCancel, highlighted: highlightedId === res.reservationId });
+  const rowProps = (res) => ({ res, today, hotelDate, canRefund, onCancel, highlighted: highlightedId === res.reservationId });
   const dim = isPlaceholderData ? 'opacity-60 pointer-events-none' : '';
   const arrow = 'min-h-10 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-secondary-50 disabled:cursor-not-allowed disabled:opacity-40';
   return (

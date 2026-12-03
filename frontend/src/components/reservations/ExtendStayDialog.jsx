@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import StayProgress from '../ui/StayProgress';
+import { nightsBetween, nightsText } from '../../lib/stayProgress';
 import { CalendarDays, CalendarPlus, X } from 'lucide-react';
 
 const addDays = (date, days) => { const next = new Date(`${date}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + days); return next.toISOString().slice(0, 10); };
@@ -7,7 +9,7 @@ const shortLabel = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('e
 const QUICK_NIGHTS = [1, 2, 3, 7];
 
 // Extend a stay: tap how many extra nights, or pick any later date from the calendar.
-export default function ExtendStayDialog({ room, onConfirm, onClose, busy = false }) {
+export default function ExtendStayDialog({ room, today = null, onConfirm, onClose, busy = false }) {
   const current = String(room.checkOutDate).slice(0, 10);
   const earliest = addDays(current, 1);
   const [date, setDate] = useState(earliest);
@@ -21,6 +23,7 @@ export default function ExtendStayDialog({ room, onConfirm, onClose, busy = fals
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-border text-text disabled:opacity-50"><X size={18} /></button>
         </div>
         <p className="text-sm text-text-muted">Leaving now on: <strong className="text-text">{label(current)}</strong></p>
+        <StayProgress stay={room} today={today} variant="compact" />
 
         <fieldset>
           <legend className="mb-2 text-sm font-semibold text-text">How many extra nights?</legend>
@@ -49,7 +52,7 @@ export default function ExtendStayDialog({ room, onConfirm, onClose, busy = fals
         </label>
 
         {valid
-          ? <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-700">New departure: <strong>{label(date)}</strong> · adds {nights} night{nights === 1 ? '' : 's'} at the agreed rate.</p>
+          ? <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-700">New departure: <strong>{label(date)}</strong> · adds {nights} night{nights === 1 ? '' : 's'} at the agreed rate. Stay becomes {nightsText(nightsBetween(room.checkInDate, date))}.</p>
           : <p className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">Choose a date after {label(current)}.</p>}
 
         <div className="flex justify-end gap-2">

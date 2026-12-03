@@ -31,6 +31,7 @@ import { LIVE_TABS, TODAY_GROUPS, tabFromParams } from '../lib/bookingViews';
 import { expectedCheckoutAt, formatDuration, formatTime } from '../lib/stayTiming';
 
 // The hotel's calendar day as YYYY-MM-DD, using the browser's local time.
+import useHotelDate from '../lib/useHotelDate';
 import { hotelToday } from '../lib/period';
 import { serverNow } from '../lib/serverClock';
 import useServerClock from '../lib/useServerClock';
@@ -203,6 +204,7 @@ export default function ReservationsPage() {
     refetchInterval: LIVE_TABS.includes(shownTab) ? 15000 : false,
   });
   const counts = countsQuery.data;
+  const hotelDate = useHotelDate(propertyId);
   const today = counts?.date || localToday();
 
   // Links from the dashboard: ?open=<reservationId>&do=checkin|checkout|extend|pay&stay=<roomStayId>,
@@ -536,6 +538,7 @@ export default function ReservationsPage() {
       {extendRoom && (
         <ExtendStayDialog
           room={extendRoom}
+          today={hotelDate}
           onClose={() => setExtendRoom(null)}
           onConfirm={(newDate) => {
             const currentCheckOut = String(extendRoom.checkOutDate).slice(0, 10);

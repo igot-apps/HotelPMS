@@ -3,12 +3,14 @@ import { Eye, Undo2, XCircle } from 'lucide-react';
 import RefundApprovalBadge from './RefundApprovalBadge';
 import ReservationPaymentStatus from './ReservationPaymentStatus';
 import { BookingTags, RoomChips, StatusBadge, canCancel, codeOf, guestNameOf, guestPhoneOf } from './BookingBits';
+import { bookingLeavingText } from '../../lib/stayProgress';
 import { stayDates } from '../../lib/bookingViews';
 
 // One booking in the desktop table.
-export default function BookingRow({ res, today, highlighted, canRefund, onCancel }) {
+export default function BookingRow({ res, today, hotelDate, highlighted, canRefund, onCancel }) {
   const id = res.reservationId;
   const dates = stayDates(res.checkInDate, res.checkOutDate, today);
+  const leaving = bookingLeavingText(res, hotelDate);
   const closed = ['Cancelled', 'Expired'].includes(res.status);
   return (
     <tr data-booking={id} className={highlighted ? 'bg-primary-50/70' : 'border-b border-border last:border-0 hover:bg-secondary-50/50'}>
@@ -22,6 +24,7 @@ export default function BookingRow({ res, today, highlighted, canRefund, onCance
       <td className="px-4 py-4 text-sm text-text-muted">
         <span className="whitespace-nowrap">{dates.checkIn} <span className="mx-1">→</span></span> <span className="whitespace-nowrap">{dates.checkOut}</span>
         <span className="block text-xs">{dates.nights}</span>
+        {leaving && <span className={`block text-xs font-semibold ${/overstayed/i.test(leaving) ? 'text-danger-700' : 'text-primary-700'}`}>{leaving}</span>}
       </td>
       <td className="px-4 py-4">
         <div className="flex flex-col gap-1.5"><StatusBadge res={res} /><RefundApprovalBadge reservation={res} /></div>

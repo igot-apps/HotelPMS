@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { hotelToday } from '../../lib/period';
+import StayProgress from '../ui/StayProgress';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, CalendarMinus, Loader2, X } from 'lucide-react';
@@ -82,6 +83,7 @@ export default function ShortenStayDialog({ room, reservationId, timeZone, polic
         ) : (
           <>
             <p className="text-sm text-text-muted">Booked {label(arrival)} → {label(current)} ({nightsBetween(arrival, current)} nights). Nights already used can't be removed.</p>
+            <StayProgress stay={room} today={today} variant="compact" />
             <button type="button" disabled={busy} onClick={() => { setDate(earliest); setPreview(null); setError(''); }} aria-pressed={date === earliest}
               className={`min-h-12 w-full rounded-lg border px-3 py-2 text-left text-sm transition ${date === earliest ? 'border-primary-500 bg-primary-50 font-semibold text-primary-700' : 'border-border text-text hover:bg-secondary-50'}`}>
               Leave on the earliest date: {label(earliest)}

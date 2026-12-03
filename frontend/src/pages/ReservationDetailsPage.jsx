@@ -1,4 +1,6 @@
 import { Skeleton } from '../components/ui/Skeleton';
+import StayProgress from '../components/ui/StayProgress';
+import { bookingNightsText } from '../lib/stayProgress';
 import ResponsiveTable from '../components/ui/ResponsiveTable';
 import BackButton from '../components/ui/BackButton';
 import { useEffect, useRef, useState } from 'react';
@@ -261,7 +263,7 @@ export default function ReservationDetailsPage() {
             <h1 className="page-title">Booking {resData.confirmationCode || `#${resData.reservationId.slice(0, 8).toUpperCase()}`}</h1>
             <p className="text-sm text-text-muted flex items-center gap-2 mt-1">
               <CalendarDays size={14} />
-              {new Date(resData.checkInDate).toLocaleDateString()} → {new Date(resData.checkOutDate).toLocaleDateString()}
+              {new Date(resData.checkInDate).toLocaleDateString()} → {new Date(resData.checkOutDate).toLocaleDateString()}{bookingNightsText(resData.reservationRooms) && ` · ${bookingNightsText(resData.reservationRooms)}`}
             </p>
             {bookingGuestName && (
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
@@ -351,6 +353,7 @@ export default function ReservationDetailsPage() {
                 </div>
                 <p className="mt-2 text-sm text-text-muted">{new Date(rr.checkInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} → {new Date(rr.checkOutDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>
                 {rr.originalCheckInDate && <p className="text-xs text-text-muted">Early arrival · originally booked from {new Date(rr.originalCheckInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>}
+                <StayProgress stay={rr} today={today} timeZone={resData.property?.timezone} bookingStatus={resData.status} className="my-2" />
                 <p className="break-words text-sm text-text"><span className="text-text-muted">Occupant: </span>{rr.occupantName || 'Not assigned'}{rr.occupantPhone ? ` · ${rr.occupantPhone}` : ''}</p>
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus === 'Out' && <div className="mt-1 text-xs text-warning-800"><p>{rr.guestOutAt ? `Out since ${new Date(rr.guestOutAt).toLocaleString()}` : 'Guest is temporarily out'}</p>{rr.expectedReturnAt && <p className="text-text-muted">Expected back {new Date(rr.expectedReturnAt).toLocaleString()}</p>}</div>}
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus !== 'Out' && rr.guestReturnedAt && <p className="mt-1 text-xs text-success-700">Back in room since {new Date(rr.guestReturnedAt).toLocaleString()}</p>}
@@ -458,7 +461,7 @@ export default function ReservationDetailsPage() {
         </ActionDialog>
       )}
 
-      {extendRoom && <ExtendStayDialog room={extendRoom} busy={extendMutation.isPending} onClose={() => setExtendRoom(null)} onConfirm={(date) => extendMutation.mutate(date)} />}
+      {extendRoom && <ExtendStayDialog room={extendRoom} today={localToday(resData.property?.timezone)} busy={extendMutation.isPending} onClose={() => setExtendRoom(null)} onConfirm={(date) => extendMutation.mutate(date)} />}
       {shortenRoom && <ShortenStayDialog room={shortenRoom} reservationId={resData.reservationId} timeZone={resData.property?.timezone} policyAllowsShortening={resData.property?.allowEarlyDepartureChargeReduction} onClose={() => setShortenRoom(null)} />}
       {moveRoom && <MoveRoomDialog room={moveRoom} reservation={resData} onClose={() => setMoveRoom(null)} />}
       {earlyArrival && <EarlyArrivalDialog {...earlyArrival} reservation={resData} onClose={() => setEarlyArrival(null)} />}

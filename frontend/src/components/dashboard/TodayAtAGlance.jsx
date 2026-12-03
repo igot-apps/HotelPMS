@@ -11,6 +11,7 @@ import { bookingLink } from '../../lib/bookingLink';
 import TakePaymentDialog from '../reservations/TakePaymentDialog';
 import { updateGuestPresence } from '../../api/reservations';
 import { useAuthStore } from '../../store/authStore';
+import StayProgress from '../ui/StayProgress';
 import { matchesQuery } from '../../lib/matchesQuery';
 
 const cash = (value) => `GHS ${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -102,7 +103,7 @@ export default function TodayAtAGlance() {
           )}>
           {open === 'arrivals' && <ArrivalsDetail data={data} query={query} />}
           {open === 'departures' && <DeparturesDetail data={data} query={query} />}
-          {open === 'inHouse' && <InHouseDetail rows={data.inHouse} query={query} />}
+          {open === 'inHouse' && <InHouseDetail rows={data.inHouse} today={data.date} query={query} />}
           {open === 'free' && <FreeDetail rooms={data.rooms.freeTonight} />}
           {open === 'collected' && <CollectedDetail money={data.money} query={query} />}
           {open === 'unpaid' && <UnpaidDetail money={data.money} query={query} />}
@@ -438,7 +439,7 @@ function DeparturesDetail({ data, query = '' }) {
   );
 }
 
-function InHouseDetail({ rows: unsorted, query = '' }) {
+function InHouseDetail({ rows: unsorted, today, query = '' }) {
   const rows = useSorted(unsorted, 'checkOutDate').filter((row) => matchesQuery(row, query));
   const queryClient = useQueryClient();
   const [marking, setMarking] = useState(null);
@@ -473,6 +474,7 @@ function InHouseDetail({ rows: unsorted, query = '' }) {
               </span>
               {stay.confirmationCode && <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-primary-700">{stay.confirmationCode}</p>}
               <p className="mt-0.5 text-sm text-text-muted">Room {stay.roomNumber || '—'} · leaves {shortDate(stay.checkOutDate)}</p>
+              <StayProgress stay={{ ...stay, status: 'CheckedIn' }} today={today} variant="compact" />
               <PhoneLine phone={phoneOf(stay)} />
               <p className={`text-sm font-semibold ${stay.balanceDue > 0 ? 'text-danger-700' : 'text-success-700'}`}>{stay.balanceDue > 0 ? `Owes: ${cash(stay.balanceDue)}` : 'Paid in full'}</p>
               {out && stay.guestOutAt && (
