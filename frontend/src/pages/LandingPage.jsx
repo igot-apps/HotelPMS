@@ -156,7 +156,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 md:py-28">
             <div className="lp-reveal max-w-3xl">
               <p className="lp-mono text-xs font-semibold uppercase text-[var(--mint)]">Pricing</p>
-              <h2 className="lp-serif mt-3 text-4xl font-semibold sm:text-5xl">Every feature on every plan. Pay for the size you are.</h2>
+              <h2 className="lp-serif mt-3 text-4xl font-semibold sm:text-5xl">The full hotel system on every plan. Pay for the size you are.</h2>
               <p className="mt-5 text-lg leading-8 text-white/70">Try it free for {plans.trial?.days || 14} days with up to {plans.trial?.rooms || 20} rooms and {plans.trial?.staff || 5} staff accounts.</p>
             </div>
             <div className="mt-12 grid gap-5 lg:grid-cols-3">
@@ -315,6 +315,7 @@ function PricingCard({ plan, featured }) {
       <div className={`my-6 h-px ${featured ? 'bg-[#0c2a21]/15' : 'bg-white/10'}`} />
       <p className="flex items-center gap-2 text-sm"><Check size={16} className={featured ? 'text-[var(--leaf)]' : 'text-[var(--mint)]'} /> Up to {plan.rooms} rooms</p>
       <p className="mt-3 flex items-center gap-2 text-sm"><Check size={16} className={featured ? 'text-[var(--leaf)]' : 'text-[var(--mint)]'} /> {plan.staff} staff accounts</p>
+      {plan.ai && <p className="mt-3 flex items-center gap-2 text-sm"><Check size={16} className={featured ? 'text-[var(--leaf)]' : 'text-[var(--mint)]'} /> AI receptionist on your website</p>}
       <Link to="/register-your-hotel" className={`mt-7 inline-flex min-h-12 items-center justify-center rounded-full px-5 py-3 font-bold transition ${featured ? 'bg-[var(--ink)] text-white hover:bg-[var(--leaf)]' : 'bg-white text-[var(--ink)] hover:bg-[var(--paper)]'}`}>Start free trial</Link>
     </article>
   );
@@ -329,6 +330,7 @@ function CustomPricingCard({ plan }) {
       <div className="my-6 h-px bg-white/10" />
       <p className="flex items-center gap-2 text-sm"><Check size={16} className="text-[var(--mint)]" /> GHS {Number(plan.perRoom).toLocaleString('en-GH')} per room</p>
       <p className="mt-3 flex items-center gap-2 text-sm"><Check size={16} className="text-[var(--mint)]" /> GHS {Number(plan.perStaff).toLocaleString('en-GH')} per staff account</p>
+      {plan.ai && <p className="mt-3 flex items-center gap-2 text-sm"><Check size={16} className="text-[var(--mint)]" /> Optional AI receptionist, GHS {Number(plan.aiPrice).toLocaleString('en-GH')}</p>}
       <Link to="/register-your-hotel" className="mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-white px-5 py-3 font-bold text-[var(--ink)] transition hover:bg-[var(--paper)]">Start free trial</Link>
     </article>
   );

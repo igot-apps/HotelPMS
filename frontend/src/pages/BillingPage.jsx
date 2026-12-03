@@ -68,7 +68,7 @@ function Stepper({ label, value, min, max, onChange }) {
 export default function BillingPage() {
   const queryClient = useQueryClient();
   const initRef = useRef(false);
-  const [selection, setSelection] = useState({ packageCode: 'standard', rooms: 20, staff: 5, months: 1 });
+  const [selection, setSelection] = useState({ packageCode: 'standard', rooms: 20, staff: 5, months: 1, ai: false });
   const [upgradeOnly, setUpgradeOnly] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const userPhone = useAuthStore((s) => s.user?.phone);
@@ -96,6 +96,7 @@ export default function BillingPage() {
       packageCode: target.packageCode === 'custom' ? 'custom' : own?.code || fitting[0]?.code || (data.catalog.custom ? 'custom' : target.packageCode),
       rooms: Math.max(target.roomAllowance, data.usage.rooms, data.catalog.custom?.minRooms || 1),
       staff: Math.max(target.staffAllowance, data.usage.staff, data.catalog.custom?.minStaff || 1),
+      ai: !!target.ai && !!data.catalog.custom?.ai,
       months: Math.max(1, data.catalog.minMonths),
     }));
   }, [data]);
@@ -103,7 +104,7 @@ export default function BillingPage() {
   const isCustom = selection.packageCode === 'custom';
   const params = useDebounced({
     packageCode: selection.packageCode,
-    ...(isCustom ? { rooms: selection.rooms, staff: selection.staff } : {}),
+    ...(isCustom ? { rooms: selection.rooms, staff: selection.staff, ai: selection.ai } : {}),
     months: upgradeOnly ? 0 : selection.months,
   });
   const quote = useQuery({
@@ -154,7 +155,7 @@ export default function BillingPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="page-title">Billing & Plan</h1>
-        <p className="mt-1 text-text-muted">Every plan includes all HideOut24 features. Plans differ only in rooms and staff accounts.</p>
+        <p className="mt-1 text-text-muted">Every plan includes the full hotel system. Plans differ in rooms, staff accounts and the AI receptionist.</p>
       </div>
 
       {/* Current plan */}
@@ -170,6 +171,7 @@ export default function BillingPage() {
             {state.expired ? `Ended ${date(state.endsAt)}. Your data is safe — renew to continue making changes and taking online bookings.`
               : `${state.isTrial ? 'Trial ends' : 'Paid until'} ${date(state.endsAt)}.`}
           </p>
+          <p className="text-sm text-text-muted">AI receptionist on your website: {data.aiReceptionist ? 'included' : 'not included'}</p>
           {scheduled && (
             <p className="flex items-start gap-2 rounded-lg bg-primary-50 p-3 text-sm text-primary-800">
               <CalendarClock size={16} className="mt-0.5 shrink-0" />
@@ -203,6 +205,7 @@ export default function BillingPage() {
                     <p className="font-semibold text-text">{p.name}</p>
                     <p className="mt-1 text-xl font-bold text-text">{money(p.monthlyPrice)}<span className="text-sm font-normal text-text-muted">/mo</span></p>
                     <p className="mt-2 text-sm text-text-muted">{p.rooms} rooms · {p.staff} staff</p>
+                    {p.ai && <p className="mt-1 text-sm text-text-muted">AI receptionist included</p>}
                     {short.length > 0
                       ? <p className="mt-2 text-xs font-medium text-warning-700">Too small — you have {short.join(' and ')}</p>
                       : isCurrent && <p className="mt-2 text-xs font-semibold text-primary-700">Current plan</p>}
@@ -223,6 +226,12 @@ export default function BillingPage() {
               <div className="mt-4 grid gap-4 rounded-lg border border-border bg-background p-4 sm:grid-cols-2">
                 <Stepper label="Rooms" value={selection.rooms} min={Math.max(catalog.custom.minRooms, usage.rooms)} max={catalog.custom.maxRooms} onChange={(rooms) => setSelection((s) => ({ ...s, rooms }))} />
                 <Stepper label="Staff accounts" value={selection.staff} min={Math.max(catalog.custom.minStaff, usage.staff)} max={catalog.custom.maxStaff} onChange={(staff) => setSelection((s) => ({ ...s, staff }))} />
+                {catalog.custom.ai && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-text sm:col-span-2">
+                    <input type="checkbox" checked={selection.ai} onChange={(e) => setSelection((s) => ({ ...s, ai: e.target.checked }))} className="accent-primary-600" />
+                    AI receptionist on your website (+{money(catalog.custom.aiPrice)}/month)
+                  </label>
+                )}
               </div>
             )}
           </section>
@@ -269,7 +278,7 @@ export default function BillingPage() {
             <div className={`space-y-3 text-sm ${quote.isFetching ? 'opacity-60' : ''}`}>
               <div>
                 <p className="font-semibold text-text">{q.packageName} · {KIND_LABEL[q.kind]}</p>
-                <p className="text-text-muted">{q.roomAllowance} rooms · {q.staffAllowance} staff accounts</p>
+                <p className="text-text-muted">{q.roomAllowance} rooms · {q.staffAllowance} staff accounts{q.ai ? ' · AI receptionist' : ''}</p>
               </div>
               <dl className="space-y-1.5 border-t border-border pt-3">
                 {q.months > 0 && <>
@@ -283,16 +292,16 @@ export default function BillingPage() {
               </dl>
               <p className="rounded-lg bg-background p-3 text-text-muted">
                 {q.kind === 'Downgrade'
-                  ? `New allowances start ${date(q.appliesAt)}, when your current period ends. ${q.months ? `Paid until ${date(q.endsAt)}.` : ''}`
+                  ? `Changes start ${date(q.appliesAt)}, when your current period ends. ${q.months ? `Paid until ${date(q.endsAt)}.` : ''}`
                   : q.kind === 'Upgrade'
-                    ? `New allowances apply immediately. ${q.endsAt ? `Paid until ${date(q.endsAt)}.` : ''}`
+                    ? `Changes apply immediately. ${q.endsAt ? `Paid until ${date(q.endsAt)}.` : ''}`
                     : `${q.startsAt && new Date(q.startsAt) > new Date() ? `Starts after your current period, ${date(q.startsAt)}.` : 'Starts today.'} Paid until ${date(q.endsAt)}.`}
               </p>
               {q.recommendation && (
                 <div className="rounded-lg border border-success-200 bg-success-50 p-3 text-success-800">
                   <p className="flex items-center gap-1.5 font-semibold"><Lightbulb size={15} /> Save {money(q.recommendation.monthlySaving)}/month</p>
                   <p className="mt-1">{q.recommendation.packageName} ({q.recommendation.roomAllowance} rooms, {q.recommendation.staffAllowance} staff) covers this for {money(q.recommendation.monthlyPrice)}/month.</p>
-                  <button type="button" onClick={() => setSelection((s) => ({ ...s, packageCode: q.recommendation.packageCode, rooms: q.recommendation.roomAllowance, staff: q.recommendation.staffAllowance }))}
+                  <button type="button" onClick={() => setSelection((s) => ({ ...s, packageCode: q.recommendation.packageCode, rooms: q.recommendation.roomAllowance, staff: q.recommendation.staffAllowance, ai: q.recommendation.ai }))}
                     className="mt-2 font-semibold underline">Switch to {q.recommendation.packageName}</button>
                 </div>
               )}

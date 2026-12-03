@@ -1,8 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { authenticate, AuthRequest, requirePlatformAdmin } from '../../shared/middleware/auth.middleware';
-import { chat, saveSettings, settings, usageReport } from './ai.service';
+import { accessReport, chat, saveSettings, settings, usageReport } from './ai.service';
 import { defaultHotelHostname, isCentralWebsiteHost, resolveWebsiteHostname } from '../property/website-domain.service';
 import { requireBookingGuest } from '../public/public.routes';
+import { hotelAiAccess } from '../payment/subscription-access';
 import { prisma } from '../../shared/utils/prisma';
 import { checkGuestPaymentStatus } from '../payment/guest-payment-attempt.service';
 
@@ -45,10 +46,11 @@ router.get('/status', async (req: Request, res: Response) => {
     const code = String(req.query.propertyCode || '');
     let hotel = false;
     let hotelName: string | null = null;
-    if (enabled && config?.hotelEnabled && Number(config.hotelLimitUsd) >= 0.1 && Number(config.propertyLimitUsd) >= 0.1) {
+    if (enabled && config?.hotelEnabled && Number(config.hotelLimitUsd) >= 0.1) {
       const resolvedHost = isCentralWebsiteHost(host) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(code) ? defaultHotelHostname(code) : host;
       const site = resolvedHost ? await resolveWebsiteHostname(resolvedHost) : null;
-      hotel = Boolean(site && Array.isArray(config.enabledPropertyIds) && config.enabledPropertyIds.includes(site.propertyId));
+      const access = site ? await hotelAiAccess(site.propertyId) : null;
+      hotel = Boolean(access?.allowed && (access.limitUsd ?? Number(config.propertyLimitUsd)) >= 0.1);
       if (hotel) hotelName = site!.propertyName;
     }
     return res.json({ success: true, data: { sales: enabled && Boolean(config?.salesEnabled) && Number(config.salesLimitUsd) >= 0.1 && isCentralWebsiteHost(host), hotel, hotelName } });
@@ -144,6 +146,10 @@ aiAdminRoutes.get('/settings', async (_req: AuthRequest, res: Response) => {
 });
 aiAdminRoutes.put('/settings', async (req: AuthRequest, res: Response) => {
   try { return res.json({ success: true, data: await saveSettings(req.body, req.user!.userId) }); }
+  catch (error) { return errorResponse(res, error); }
+});
+aiAdminRoutes.get('/access', async (req: AuthRequest, res: Response) => {
+  try { return res.json({ success: true, data: await accessReport(String(req.query.search || '').trim().slice(0, 100)) }); }
   catch (error) { return errorResponse(res, error); }
 });
 aiAdminRoutes.get('/usage', async (_req: AuthRequest, res: Response) => {

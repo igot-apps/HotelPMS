@@ -12,6 +12,7 @@ export const termsFields = {
   subscriptionPackage: true,
   roomAllowance: true,
   staffAllowance: true,
+  aiIncluded: true,
   subscriptionMonthlyPrice: true,
   subscriptionDiscountPercent: true,
   scheduledSubscription: true,
@@ -35,7 +36,7 @@ export function getSubscriptionState(property: {
 
 type TermsProperty = {
   subscriptionPlan?: string | null; subscriptionPackage?: string | null;
-  roomAllowance?: number | null; staffAllowance?: number | null;
+  roomAllowance?: number | null; staffAllowance?: number | null; aiIncluded?: boolean | null;
   subscriptionMonthlyPrice?: unknown; subscriptionDiscountPercent?: unknown;
   scheduledSubscription?: unknown; subscriptionOverride?: unknown;
 };
@@ -52,6 +53,8 @@ export function getTerms(property: TermsProperty, config: SubscriptionConfig, no
     staffAllowance: staff,
     monthlyPrice: property.subscriptionMonthlyPrice == null ? fallbackPrice : Number(property.subscriptionMonthlyPrice),
     discountPercent: Number(property.subscriptionDiscountPercent ?? 0),
+    // Trials follow the trial settings; paid plans keep what was bought.
+    ai: (property.subscriptionPackage || 'trial') === 'trial' ? config.trial.ai === true : property.aiIncluded === true,
   };
   let scheduled = (property.scheduledSubscription as (Terms & { effectiveAt: string }) | null) || null;
   if (scheduled && new Date(scheduled.effectiveAt) <= now) {
@@ -71,4 +74,16 @@ export function getLimits(property: TermsProperty, config: SubscriptionConfig, n
     staff: override.staffAllowance ?? Math.min(current.staffAllowance, scheduled?.staffAllowance ?? Infinity),
     packageName: current.packageName,
   };
+}
+
+/** Whether a hotel's website may show the AI receptionist, why, and its package's monthly cost cap (null = platform default). */
+export function getAiAccess(property: TermsProperty & Parameters<typeof getSubscriptionState>[0], config: SubscriptionConfig, now = new Date()) {
+  const { current } = getTerms(property, config, now);
+  const override = ((property.subscriptionOverride as Override | null) || {}).ai;
+  const limitUsd = (current.packageCode === 'trial' ? config.trial
+    : current.packageCode === 'custom' ? config.custom
+      : config.packages.find(p => p.code === current.packageCode))?.aiLimitUsd ?? null;
+  if (getSubscriptionState(property, now).expired) return { allowed: false, source: 'expired' as const, limitUsd };
+  if (override === 'on' || override === 'off') return { allowed: override === 'on', source: 'override' as const, limitUsd };
+  return { allowed: current.ai === true, source: 'plan' as const, limitUsd };
 }

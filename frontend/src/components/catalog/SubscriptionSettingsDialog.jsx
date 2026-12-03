@@ -15,6 +15,15 @@ function Num({ label, value, onChange, step = 1 }) {
   );
 }
 
+function AiFields({ label, value, path, set }) {
+  return (
+    <div className="col-span-full flex flex-wrap items-end gap-3">
+      <label className="flex min-h-11 items-center gap-1.5 text-xs text-text"><input type="checkbox" checked={!!value.ai} onChange={(e) => set([...path, 'ai'], e.target.checked)} /> {label}</label>
+      {value.ai && <Num label="AI limit per hotel (USD / month)" step="0.01" value={value.aiLimitUsd} onChange={(v) => set([...path, 'aiLimitUsd'], v)} />}
+    </div>
+  );
+}
+
 export default function SubscriptionSettingsDialog({ onClose }) {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ['subscriptionSettings'], queryFn: () => getSubscriptionSettings().then((r) => r.data.data) });
@@ -59,7 +68,7 @@ export default function SubscriptionSettingsDialog({ onClose }) {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-text">Packages</h3>
-              <button type="button" onClick={() => set(['packages'], [...config.packages, { code: '', name: '', monthlyPrice: 0, rooms: 1, staff: 1, active: true }])}
+              <button type="button" onClick={() => set(['packages'], [...config.packages, { code: '', name: '', monthlyPrice: 0, rooms: 1, staff: 1, active: true, ai: false, aiLimitUsd: null }])}
                 className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700"><Plus size={14} /> Add package</button>
             </div>
             <div className="space-y-3">
@@ -72,10 +81,11 @@ export default function SubscriptionSettingsDialog({ onClose }) {
                   <Num label="Staff" value={p.staff} onChange={(v) => set(['packages', i, 'staff'], v)} />
                   <label className="flex items-center gap-1.5 pb-2 text-xs text-text"><input type="checkbox" checked={p.active} onChange={(e) => set(['packages', i, 'active'], e.target.checked)} /> Offered</label>
                   <button type="button" aria-label={`Remove ${p.name || 'package'}`} onClick={() => set(['packages'], config.packages.filter((_, j) => j !== i))} className="rounded-lg p-2 text-danger-600 hover:bg-danger-50"><Trash2 size={15} /></button>
+                  <AiFields label="AI receptionist included" value={p} path={['packages', i]} set={set} />
                 </div>
               ))}
             </div>
-            <p className="mt-1 text-xs text-text-muted">Untick "Offered" instead of removing a package hotels currently use.</p>
+            <p className="mt-1 text-xs text-text-muted">Untick "Offered" instead of removing a package hotels currently use. Leave an AI limit empty to use the limit on the AI page. Removing AI applies to a hotel when its paid period ends.</p>
           </section>
 
           <section>
@@ -92,6 +102,8 @@ export default function SubscriptionSettingsDialog({ onClose }) {
               <Num label="Max rooms" value={config.custom.maxRooms} onChange={(v) => set(['custom', 'maxRooms'], v)} />
               <Num label="Min staff" value={config.custom.minStaff} onChange={(v) => set(['custom', 'minStaff'], v)} />
               <Num label="Max staff" value={config.custom.maxStaff} onChange={(v) => set(['custom', 'maxStaff'], v)} />
+              <AiFields label="Offer AI receptionist as a paid extra" value={config.custom} path={['custom']} set={set} />
+              {config.custom.ai && <Num label="AI price (GHS / month)" step="0.01" value={config.custom.aiPrice} onChange={(v) => set(['custom', 'aiPrice'], v)} />}
             </div>
           </section>
 
@@ -107,6 +119,7 @@ export default function SubscriptionSettingsDialog({ onClose }) {
                 <Num label="Days" value={config.trial.days} onChange={(v) => set(['trial', 'days'], v)} />
                 <Num label="Rooms" value={config.trial.rooms} onChange={(v) => set(['trial', 'rooms'], v)} />
                 <Num label="Staff" value={config.trial.staff} onChange={(v) => set(['trial', 'staff'], v)} />
+                <AiFields label="AI receptionist during trial" value={config.trial} path={['trial']} set={set} />
               </div>
             </div>
             <div>

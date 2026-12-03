@@ -133,7 +133,7 @@ export default function ForHotelsPage() {
           <div className="lp-reveal mx-auto flex max-w-7xl flex-col gap-8 rounded-3xl bg-[var(--leaf)] p-8 text-white sm:p-12 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="lp-serif text-3xl font-semibold sm:text-4xl">Bring your hotel on board.</h2>
-              <p className="mt-3 max-w-xl text-white/80">Create your property and manager account, add your rooms, and invite your team. All features are included in the free trial.</p>
+              <p className="mt-3 max-w-xl text-white/80">Create your property and manager account, add your rooms, and invite your team. The full hotel system is included in the free trial.</p>
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Link to="/register-your-hotel" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 font-bold text-[var(--ink)] transition hover:bg-[var(--paper)]">Get started <ArrowRight size={18} /></Link>

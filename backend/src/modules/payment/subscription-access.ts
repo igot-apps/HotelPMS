@@ -1,7 +1,7 @@
 import { countsAsStaff } from '../../shared/utils/property-access';
 import { prisma } from '../../shared/utils/prisma';
 import { DEFAULT_CONFIG, SubscriptionConfig, SubscriptionError, validateConfig } from './subscription-plans';
-import { getLimits, termsFields } from './subscription-state';
+import { getAiAccess, getLimits, termsFields } from './subscription-state';
 
 type Db = typeof prisma | any;
 
@@ -24,6 +24,14 @@ export async function saveSubscriptionConfig(input: unknown, userId: number) {
     } });
     return config;
   });
+}
+
+export async function hotelAiAccess(propertyId: number, db: Db = prisma) {
+  const [property, config] = await Promise.all([
+    db.property.findUnique({ where: { propertyId }, select: termsFields }),
+    getSubscriptionConfig(db),
+  ]);
+  return property ? getAiAccess(property, config) : { allowed: false, source: 'plan' as const, limitUsd: null };
 }
 
 // Rooms count unless their room type is archived or the room was deactivated.

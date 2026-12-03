@@ -16,6 +16,7 @@ import { centralGuestSessionVersion, guestJwtSecret, guestWebsiteScope } from '.
 import { changeGuestPassword, guestProfile, updateGuestProfile } from './guest-profile.service';
 import { moolreMode } from '../payment/moolre.client';
 import { getSubscriptionConfig } from '../payment/subscription-access';
+import { publicCatalog } from '../payment/subscription-plans';
 
 
 const router = Router();
@@ -25,10 +26,8 @@ router.get('/pricing', async (_req, res: Response) => {
     return res.json({
       success: true,
       data: {
-        packages: config.packages.filter((plan) => plan.active),
-        custom: config.custom.enabled ? config.custom : null,
+        ...publicCatalog(config),
         discounts: config.discounts,
-        trial: config.trial,
       },
     });
   } catch {

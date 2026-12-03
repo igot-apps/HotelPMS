@@ -99,6 +99,7 @@ model Property {
   subscriptionPackage    String?   @db.VarChar(30)
   roomAllowance          Int?
   staffAllowance         Int?
+  aiIncluded             Boolean?
   subscriptionMonthlyPrice Decimal? @db.Decimal(10, 2)
   subscriptionDiscountPercent Decimal? @db.Decimal(5, 2)
   scheduledSubscription  Json?
@@ -692,6 +693,7 @@ model SubscriptionPayment {
   packageCode            String?   @db.VarChar(30)
   roomAllowance          Int?
   staffAllowance         Int?
+  aiIncluded             Boolean?
   monthlyPrice           Decimal?  @db.Decimal(10, 2)
   discountPercent        Decimal   @default(0) @db.Decimal(5, 2)
   prorationAmount        Decimal   @default(0) @db.Decimal(10, 2)

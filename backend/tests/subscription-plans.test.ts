@@ -35,8 +35,10 @@ describe('pricing', () => {
     // Custom 10 rooms / 2 staff = 50+50+20 = 120, cheaper than Standard (200) for the same allowances.
     expect(cheapestCovering(C, 10, 2)).toMatchObject({ packageCode: 'custom', monthlyPrice: 120 });
     expect(buildQuote(C, { packageCode: 'standard', months: 1 }, ctx(expired)).recommendation).toMatchObject({ packageCode: 'custom', monthlySaving: 80 });
-    // Pro (20/4) can be matched by Custom 20/4 for 190.
-    expect(buildQuote(C, { packageCode: 'pro', months: 1 }, ctx(expired)).recommendation).toMatchObject({ packageCode: 'custom', roomAllowance: 20, staffAllowance: 4, monthlySaving: 160 });
+    // Custom 20/4 is cheaper than Pro but has no AI, so it isn't suggested; without AI on Pro it is.
+    expect(buildQuote(C, { packageCode: 'pro', months: 1 }, ctx(expired)).recommendation).toBeNull();
+    const noAi = { ...C, packages: C.packages.map(p => ({ ...p, ai: false })) };
+    expect(buildQuote(noAi, { packageCode: 'pro', months: 1 }, ctx(expired)).recommendation).toMatchObject({ packageCode: 'custom', roomAllowance: 20, staffAllowance: 4, monthlySaving: 160 });
     // Custom 30/8 (GHS 280) while Standard still covers today's usage (5 rooms / 2 staff).
     expect(buildQuote(C, { packageCode: 'custom', rooms: 30, staff: 8, months: 1 }, ctx(expired)).recommendation).toMatchObject({ packageCode: 'standard', monthlySaving: 80 });
     // Nothing is cheaper than a small custom plan.

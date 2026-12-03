@@ -2,10 +2,11 @@
 // The platform admin edits the config at runtime (subscription_settings row);
 // DEFAULT_CONFIG is only used until that row exists.
 
-export type PackageDef = { code: string; name: string; monthlyPrice: number; rooms: number; staff: number; active: boolean };
+export type PackageDef = { code: string; name: string; monthlyPrice: number; rooms: number; staff: number; active: boolean; ai?: boolean; aiLimitUsd?: number | null };
 export type CustomDef = {
   enabled: boolean; name: string; baseFee: number; perRoom: number; perStaff: number;
   minRooms: number; maxRooms: number; minStaff: number; maxStaff: number;
+  ai?: boolean; aiPrice?: number; aiLimitUsd?: number | null; // AI receptionist as a paid extra
 };
 export type SubscriptionConfig = {
   packages: PackageDef[];
@@ -13,17 +14,17 @@ export type SubscriptionConfig = {
   minMonths: number;
   maxMonths: number;
   discounts: { minMonths: number; percent: number }[];
-  trial: { days: number; rooms: number; staff: number };
+  trial: { days: number; rooms: number; staff: number; ai?: boolean; aiLimitUsd?: number | null };
 };
 
 export const CUSTOM_CODE = 'custom';
 
 export const DEFAULT_CONFIG: SubscriptionConfig = {
   packages: [
-    { code: 'standard', name: 'Standard', monthlyPrice: 200, rooms: 10, staff: 2, active: true },
-    { code: 'pro', name: 'Pro', monthlyPrice: 350, rooms: 20, staff: 4, active: true },
+    { code: 'standard', name: 'Standard', monthlyPrice: 200, rooms: 10, staff: 2, active: true, ai: false, aiLimitUsd: null },
+    { code: 'pro', name: 'Pro', monthlyPrice: 350, rooms: 20, staff: 4, active: true, ai: true, aiLimitUsd: null },
   ],
-  custom: { enabled: true, name: 'Custom', baseFee: 50, perRoom: 5, perStaff: 10, minRooms: 1, maxRooms: 200, minStaff: 1, maxStaff: 50 },
+  custom: { enabled: true, name: 'Custom', baseFee: 50, perRoom: 5, perStaff: 10, minRooms: 1, maxRooms: 200, minStaff: 1, maxStaff: 50, ai: false, aiPrice: 0, aiLimitUsd: null },
   minMonths: 1,
   maxMonths: 24,
   discounts: [
@@ -33,14 +34,14 @@ export const DEFAULT_CONFIG: SubscriptionConfig = {
     { minMonths: 12, percent: 16.67 },
     { minMonths: 24, percent: 20 },
   ],
-  trial: { days: 14, rooms: 20, staff: 5 },
+  trial: { days: 14, rooms: 20, staff: 5, ai: true, aiLimitUsd: 0.5 },
 };
 
 export type Terms = {
   packageCode: string; packageName: string; roomAllowance: number; staffAllowance: number;
-  monthlyPrice: number; discountPercent: number;
+  monthlyPrice: number; discountPercent: number; ai?: boolean;
 };
-export type Override = { discountPercent?: number | null; roomAllowance?: number | null; staffAllowance?: number | null; note?: string | null };
+export type Override = { discountPercent?: number | null; roomAllowance?: number | null; staffAllowance?: number | null; ai?: 'on' | 'off' | null; note?: string | null };
 
 const MONTH_MS = (365 / 12) * 86_400_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -55,10 +56,18 @@ export class SubscriptionError extends Error {
 export function validateConfig(input: any): SubscriptionConfig {
   const fail = (msg: string) => { throw new SubscriptionError(msg); };
   if (!input || typeof input !== 'object') fail('Settings are required.');
+  // Empty means "use the AI page's limit for each hotel".
+  const aiLimit = (v: unknown, label: string) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (!isNum(Number(v), 0.1, 100000)) fail(`${label}: the monthly AI limit must be at least $0.10, or empty.`);
+    return Number(v);
+  };
   const packages: PackageDef[] = Array.isArray(input.packages) ? input.packages.map((p: any) => ({
     code: String(p?.code || '').trim().toLowerCase(),
     name: String(p?.name || '').trim(),
     monthlyPrice: Number(p?.monthlyPrice), rooms: Number(p?.rooms), staff: Number(p?.staff), active: p?.active !== false,
+    // Settings saved before AI was a plan feature start with the agreed default: Pro only.
+    ai: p?.ai === undefined ? String(p?.code || '').trim().toLowerCase() === 'pro' : p.ai === true, aiLimitUsd: aiLimit(p?.aiLimitUsd, String(p?.name || 'Package')),
   })) : [];
   const codes = new Set<string>();
   for (const p of packages) {
@@ -74,8 +83,9 @@ export function validateConfig(input: any): SubscriptionConfig {
     enabled: c.enabled !== false, name: String(c.name || 'Custom').trim().slice(0, 50) || 'Custom',
     baseFee: Number(c.baseFee), perRoom: Number(c.perRoom), perStaff: Number(c.perStaff),
     minRooms: Number(c.minRooms), maxRooms: Number(c.maxRooms), minStaff: Number(c.minStaff), maxStaff: Number(c.maxStaff),
+    ai: c.ai === true, aiPrice: Number(c.aiPrice ?? 0), aiLimitUsd: aiLimit(c.aiLimitUsd, 'Custom'),
   };
-  if (![custom.baseFee, custom.perRoom, custom.perStaff].every(n => isNum(n, 0, 100000))) fail('Custom pricing values must be between 0 and 100,000.');
+  if (![custom.baseFee, custom.perRoom, custom.perStaff, custom.aiPrice].every(n => isNum(n, 0, 100000))) fail('Custom pricing values must be between 0 and 100,000.');
   if (!isInt(custom.minRooms, 1, 10000) || !isInt(custom.maxRooms, custom.minRooms, 10000)) fail('Custom room limits: minimum must be at least 1 and not above the maximum.');
   if (!isInt(custom.minStaff, 1, 10000) || !isInt(custom.maxStaff, custom.minStaff, 10000)) fail('Custom staff limits: minimum must be at least 1 and not above the maximum.');
   if (!packages.some(p => p.active) && !custom.enabled) fail('Keep at least one package available.');
@@ -89,7 +99,8 @@ export function validateConfig(input: any): SubscriptionConfig {
   }
   if (new Set(discounts.map((d: any) => d.minMonths)).size !== discounts.length) fail('Each discount threshold must be unique.');
   const t = input.trial || {};
-  const trial = { days: Number(t.days), rooms: Number(t.rooms), staff: Number(t.staff) };
+  const trial = { days: Number(t.days), rooms: Number(t.rooms), staff: Number(t.staff),
+    ai: t.ai === undefined ? true : t.ai === true, aiLimitUsd: t.ai === undefined ? 0.5 : aiLimit(t.aiLimitUsd, 'Trial') };
   if (!isInt(trial.days, 1, 365) || !isInt(trial.rooms, 1, 10000) || !isInt(trial.staff, 1, 10000)) fail('Trial needs 1–365 days and room/staff allowances of at least 1.');
   return { packages, custom, minMonths, maxMonths, discounts, trial };
 }
@@ -100,31 +111,42 @@ export function discountFor(config: SubscriptionConfig, months: number) {
   return percent;
 }
 
-export const customMonthly = (config: SubscriptionConfig, rooms: number, staff: number) =>
-  round2(config.custom.baseFee + config.custom.perRoom * rooms + config.custom.perStaff * staff);
+export const customMonthly = (config: SubscriptionConfig, rooms: number, staff: number, ai = false) =>
+  round2(config.custom.baseFee + config.custom.perRoom * rooms + config.custom.perStaff * staff + (ai ? config.custom.aiPrice ?? 0 : 0));
+
+/** Plans as hotels and visitors may see them: the platform's internal AI cost caps stay private. */
+export function publicCatalog(config: SubscriptionConfig) {
+  const hide = <T extends { aiLimitUsd?: number | null }>({ aiLimitUsd: _hidden, ...rest }: T) => rest;
+  return {
+    packages: config.packages.filter(p => p.active).map(hide),
+    custom: config.custom.enabled ? hide(config.custom) : null,
+    trial: hide(config.trial),
+  };
+}
 
 /** Resolve a package selection into allowances and an undiscounted monthly price. */
-export function resolvePackage(config: SubscriptionConfig, packageCode: string, rooms?: number, staff?: number, hotelDiscount = 0) {
+export function resolvePackage(config: SubscriptionConfig, packageCode: string, rooms?: number, staff?: number, hotelDiscount = 0, ai = false) {
   const factor = 1 - hotelDiscount / 100;
   if (packageCode === CUSTOM_CODE) {
     const c = config.custom;
     if (!c.enabled) throw new SubscriptionError('The custom package is not available right now.');
     if (!isInt(rooms, c.minRooms, c.maxRooms)) throw new SubscriptionError(`Choose between ${c.minRooms} and ${c.maxRooms} rooms.`);
     if (!isInt(staff, c.minStaff, c.maxStaff)) throw new SubscriptionError(`Choose between ${c.minStaff} and ${c.maxStaff} staff accounts.`);
-    return { packageCode, packageName: c.name, roomAllowance: rooms!, staffAllowance: staff!, monthlyPrice: round2(customMonthly(config, rooms!, staff!) * factor) };
+    if (ai && !c.ai) throw new SubscriptionError(`The AI receptionist is not available on the ${c.name} package.`);
+    return { packageCode, packageName: c.name, roomAllowance: rooms!, staffAllowance: staff!, monthlyPrice: round2(customMonthly(config, rooms!, staff!, ai) * factor), ai };
   }
   const p = config.packages.find(pkg => pkg.code === packageCode && pkg.active);
   if (!p) throw new SubscriptionError('Choose an available package.');
-  return { packageCode: p.code, packageName: p.name, roomAllowance: p.rooms, staffAllowance: p.staff, monthlyPrice: round2(p.monthlyPrice * factor) };
+  return { packageCode: p.code, packageName: p.name, roomAllowance: p.rooms, staffAllowance: p.staff, monthlyPrice: round2(p.monthlyPrice * factor), ai: p.ai === true };
 }
 
 /** Cheapest available option that still covers the given allowances. */
-export function cheapestCovering(config: SubscriptionConfig, rooms: number, staff: number, hotelDiscount = 0) {
-  const options = config.packages.filter(p => p.active && p.rooms >= rooms && p.staff >= staff)
+export function cheapestCovering(config: SubscriptionConfig, rooms: number, staff: number, hotelDiscount = 0, ai = false) {
+  const options = config.packages.filter(p => p.active && (!ai || p.ai) && p.rooms >= rooms && p.staff >= staff)
     .map(p => resolvePackage(config, p.code, undefined, undefined, hotelDiscount));
   const c = config.custom;
-  if (c.enabled && rooms <= c.maxRooms && staff <= c.maxStaff) {
-    options.push(resolvePackage(config, CUSTOM_CODE, Math.max(rooms, c.minRooms), Math.max(staff, c.minStaff), hotelDiscount));
+  if (c.enabled && (!ai || c.ai) && rooms <= c.maxRooms && staff <= c.maxStaff) {
+    options.push(resolvePackage(config, CUSTOM_CODE, Math.max(rooms, c.minRooms), Math.max(staff, c.minStaff), hotelDiscount, ai));
   }
   // Prefer a named package on a price tie.
   return options.sort((a, b) => a.monthlyPrice - b.monthlyPrice || Number(a.packageCode === CUSTOM_CODE) - Number(b.packageCode === CUSTOM_CODE))[0] || null;
@@ -142,18 +164,23 @@ export type QuoteContext = {
 };
 
 /** Price a purchase: renewal months at the new price plus any prorated upgrade difference. */
-export function buildQuote(config: SubscriptionConfig, input: { packageCode?: string; rooms?: number; staff?: number; months?: number }, ctx: QuoteContext) {
+export function buildQuote(config: SubscriptionConfig, input: { packageCode?: string; rooms?: number; staff?: number; months?: number; ai?: boolean }, ctx: QuoteContext) {
   const months = Number(input.months ?? 0);
-  const selected = resolvePackage(config, String(input.packageCode || ctx.current.packageCode), input.rooms === undefined ? undefined : Number(input.rooms), input.staff === undefined ? undefined : Number(input.staff), ctx.hotelDiscount);
+  const selected = resolvePackage(config, String(input.packageCode || ctx.current.packageCode), input.rooms === undefined ? undefined : Number(input.rooms), input.staff === undefined ? undefined : Number(input.staff), ctx.hotelDiscount, input.ai === true);
   const live = !ctx.expired && !!ctx.currentEnd && ctx.currentEnd > ctx.now;
   const cur = ctx.current;
-  const smaller = selected.roomAllowance < cur.roomAllowance || selected.staffAllowance < cur.staffAllowance;
-  const larger = selected.roomAllowance > cur.roomAllowance || selected.staffAllowance > cur.staffAllowance;
+  // Losing AI waits for the paid period to end (like a downgrade); gaining it is an upgrade.
+  // Renewing a scheduled package never counts an AI settings change as either.
+  const loses = !ctx.scheduled && !!cur.ai && !selected.ai;
+  const gains = !ctx.scheduled && !cur.ai && selected.ai;
+  const smaller = selected.roomAllowance < cur.roomAllowance || selected.staffAllowance < cur.staffAllowance || loses;
+  const larger = selected.roomAllowance > cur.roomAllowance || selected.staffAllowance > cur.staffAllowance || gains;
   const kind = !live ? (ctx.status === 'Trial' ? 'New' : 'Renewal') : smaller ? 'Downgrade' : larger ? 'Upgrade' : 'Renewal';
   const paidPeriod = live && ctx.status === 'Active';
 
   if (ctx.scheduled && live && (selected.packageCode !== ctx.scheduled.packageCode
-    || selected.roomAllowance !== ctx.scheduled.roomAllowance || selected.staffAllowance !== ctx.scheduled.staffAllowance)) {
+    || selected.roomAllowance !== ctx.scheduled.roomAllowance || selected.staffAllowance !== ctx.scheduled.staffAllowance
+    || (selected.packageCode === CUSTOM_CODE && selected.ai !== !!ctx.scheduled.ai))) {
     throw new SubscriptionError(`A change to ${ctx.scheduled.packageName} is scheduled for ${new Date(ctx.scheduled.effectiveAt).toDateString()}. You can renew that package now, or change package after it starts.`);
   }
   const canUpgradeOnly = kind === 'Upgrade' && paidPeriod;
@@ -187,8 +214,8 @@ export function buildQuote(config: SubscriptionConfig, input: { packageCode?: st
   // Suggest a cheaper option: anything covering the selected allowances, or a named
   // package (with headroom) that still covers what the hotel uses today.
   const candidates = [
-    cheapestCovering(config, selected.roomAllowance, selected.staffAllowance, ctx.hotelDiscount),
-    ...config.packages.filter(p => p.active && p.rooms >= ctx.usage.rooms && p.staff >= ctx.usage.staff)
+    cheapestCovering(config, selected.roomAllowance, selected.staffAllowance, ctx.hotelDiscount, selected.ai),
+    ...config.packages.filter(p => p.active && (!selected.ai || p.ai) && p.rooms >= ctx.usage.rooms && p.staff >= ctx.usage.staff)
       .map(p => resolvePackage(config, p.code, undefined, undefined, ctx.hotelDiscount)),
   ].filter((o): o is NonNullable<typeof o> => !!o && o.monthlyPrice < selected.monthlyPrice);
   const cheaper = candidates.sort((a, b) => a.monthlyPrice - b.monthlyPrice)[0];

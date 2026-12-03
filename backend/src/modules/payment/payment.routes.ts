@@ -44,6 +44,7 @@ router.get('/quote', ...billing, async (req: AuthRequest, res: Response) => {
       packageCode: q.packageCode ? String(q.packageCode) : undefined,
       rooms: q.rooms === undefined ? undefined : Number(q.rooms),
       staff: q.staff === undefined ? undefined : Number(q.staff),
+      ai: q.ai === 'true',
       months: Number(q.months),
     };
     return res.json({ success: true, data: await subscriptionService.quoteSubscription(req.user!.propertyId!, input) });
@@ -54,7 +55,7 @@ router.post('/initialize', ...billing, async (req: AuthRequest, res: Response) =
   try {
     const b = req.body || {};
     const input = {
-      packageCode: b.packageCode, rooms: b.rooms, staff: b.staff,
+      packageCode: b.packageCode, rooms: b.rooms, staff: b.staff, ai: b.ai === true,
       months: Number(b.months ?? b.durationMonths),
       phone: b.phone, network: b.network,
     };

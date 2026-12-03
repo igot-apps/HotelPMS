@@ -2,8 +2,8 @@ import { randomUUID } from 'crypto';
 import { prisma } from '../../shared/utils/prisma';
 import { Prisma } from '../../../src/generated/prisma';
 import { listFreeAccess } from './free-access.service';
-import { addMonthsClamped, buildQuote, Override, SubscriptionConfig, SubscriptionError, Terms } from './subscription-plans';
-import { getLimits, getSubscriptionState, getTerms, termsFields } from './subscription-state';
+import { addMonthsClamped, buildQuote, Override, publicCatalog, SubscriptionConfig, SubscriptionError, Terms } from './subscription-plans';
+import { getAiAccess, getLimits, getSubscriptionState, getTerms, termsFields } from './subscription-state';
 import { getSubscriptionConfig, getUsage } from './subscription-access';
 
 import { checkPaymentStatus, initiatePayment, InitiateResult, normalizeChannel, normalizePayer, payerMessage, platformMoolreConfig } from './moolre.client';
@@ -17,7 +17,7 @@ const platformMoolre = () => {
 
 const termsColumns = (t: Terms) => ({
   subscriptionPackage: t.packageCode, subscriptionPlan: t.packageName,
-  roomAllowance: t.roomAllowance, staffAllowance: t.staffAllowance,
+  roomAllowance: t.roomAllowance, staffAllowance: t.staffAllowance, aiIncluded: t.ai === true,
   subscriptionMonthlyPrice: t.monthlyPrice, subscriptionDiscountPercent: t.discountPercent,
 });
 
@@ -44,8 +44,7 @@ async function loadContext(propertyId: number, db: any = prisma, now = new Date(
 }
 
 const catalog = (config: SubscriptionConfig) => ({
-  packages: config.packages.filter(p => p.active),
-  custom: config.custom.enabled ? config.custom : null,
+  packages: publicCatalog(config).packages, custom: publicCatalog(config).custom,
   minMonths: config.minMonths, maxMonths: config.maxMonths, discounts: config.discounts,
 });
 
@@ -65,6 +64,7 @@ export const getSubscriptionStatus = async (propertyId: number) => {
     subscriptionEndsAt: property.subscriptionEndsAt,
     state, current, scheduled, usage,
     limits: getLimits(property, config),
+    aiReceptionist: getAiAccess(property, config).allowed,
     hotelDiscountPercent: Number(override.discountPercent || 0),
     freeAccess: freeAccess.map(entry => entry.newData),
     payments,
@@ -91,6 +91,7 @@ async function applyPayment(tx: any, payment: any, now: Date) {
     packageCode: payment.packageCode, packageName: payment.planName,
     roomAllowance: payment.roomAllowance, staffAllowance: payment.staffAllowance,
     monthlyPrice: Number(payment.monthlyPrice), discountPercent: Number(payment.discountPercent),
+    ai: payment.aiIncluded === true,
   };
   const subscriptionEndsAt = payment.durationMonths
     ? addMonthsClamped(live ? currentEnd! : now, payment.durationMonths)
@@ -124,7 +125,7 @@ export const initializeSubscriptionPayment = async (userId: number, propertyId: 
   const orderData = {
     propertyId, initiatedBy: userId, reference, amount: quote.total, currency: 'GHS',
     durationMonths: quote.months, planName: quote.packageName, kind: quote.kind as any,
-    packageCode: quote.packageCode, roomAllowance: quote.roomAllowance, staffAllowance: quote.staffAllowance,
+    packageCode: quote.packageCode, roomAllowance: quote.roomAllowance, staffAllowance: quote.staffAllowance, aiIncluded: quote.ai,
     monthlyPrice: quote.monthlyPrice, discountPercent: quote.discountPercent, prorationAmount: quote.prorationAmount,
     pricing: quote as any,
   };
@@ -263,16 +264,21 @@ export const setSubscriptionOverride = async (propertyId: number, userId: number
   const discount = input?.discountPercent === null || input?.discountPercent === undefined || input?.discountPercent === '' ? null : Number(input.discountPercent);
   if (discount !== null && (!Number.isFinite(discount) || discount < 0 || discount > 90)) throw new SubscriptionError('Hotel discount must be between 0 and 90%.');
   const note = typeof input?.note === 'string' ? input.note.trim().slice(0, 300) : '';
+  const aiInput = input?.ai === '' ? null : input?.ai;
+  if (![undefined, null, 'on', 'off'].includes(aiInput)) throw new SubscriptionError('Choose follow plan, always on or always off for the AI receptionist.');
   const next: Override = {
     discountPercent: discount || null,
     roomAllowance: optionalInt(input?.roomAllowance, 'Room allowance'),
     staffAllowance: optionalInt(input?.staffAllowance, 'Staff allowance'),
     note: note || null,
   };
-  const empty = !next.discountPercent && !next.roomAllowance && !next.staffAllowance;
   return prisma.$transaction(async tx => {
     const before = await tx.property.findUnique({ where: { propertyId }, select: { subscriptionOverride: true } });
     if (!before) throw new SubscriptionError('Property not found', 404);
+    // A form that doesn't send the AI choice leaves it unchanged.
+    const ai = aiInput === undefined ? (before.subscriptionOverride as Override | null)?.ai : aiInput;
+    if (ai) next.ai = ai;
+    const empty = !next.discountPercent && !next.roomAllowance && !next.staffAllowance && !next.ai;
     await tx.property.update({ where: { propertyId }, data: { subscriptionOverride: empty ? Prisma.DbNull : next as any }, select: { propertyId: true } });
     await tx.auditLog.create({ data: { propertyId: propertyId,
       userId, action: 'SubscriptionOverrideChanged', entityType: 'Property', entityId: propertyId,

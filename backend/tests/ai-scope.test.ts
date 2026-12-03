@@ -4,7 +4,7 @@ import request from 'supertest';
 
 const db: any = { reservation: { findMany: jest.fn<any>() } };
 jest.mock('../src/shared/utils/prisma', () => ({ prisma: db }));
-jest.mock('../src/modules/ai/ai.service', () => ({ settings: jest.fn<any>().mockResolvedValue({ salesEnabled: false, hotelEnabled: true, enabledPropertyIds: [1] }), chat: jest.fn<any>() }));
+jest.mock('../src/modules/ai/ai.service', () => ({ settings: jest.fn<any>().mockResolvedValue({ salesEnabled: false, hotelEnabled: true }), chat: jest.fn<any>() }));
 jest.mock('../src/modules/property/website-domain.service', () => ({
   isCentralWebsiteHost: (host: string) => host === 'hideout24.com',
   defaultHotelHostname: (code: string) => `${code}.hideout24.com`,
