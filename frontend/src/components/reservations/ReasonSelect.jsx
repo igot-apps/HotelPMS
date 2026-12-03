@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 const suggestions = {
-  refund: ['Reservation was cancelled and a refund is due.', 'Guest departed early and the charges were corrected.', 'Payment arrived after the room hold expired.'],
+  refund: ['Reservation was cancelled and a refund is due.', 'Guest decided to reduce the stay.', 'Guest departed early and the charges were corrected.', 'Payment arrived after the room hold expired.'],
   'reject-correction': ['The requested correction is not appropriate for this booking.', 'Reservation details have changed. Please submit an updated request.', 'Please confirm the details with the guest before requesting this correction.'],
   cancel: ['Guest changed their plans.', 'Guest did not confirm or pay.', 'Duplicate booking.', 'Booking was created by mistake.', 'Guest booked somewhere else.'],
   extend: ['Guest requested a longer stay.', 'Travel plans changed.', 'Departure date was entered incorrectly.'],
