@@ -9,6 +9,8 @@ const failure = (message: string, statusCode = 400) => Object.assign(new Error(m
 // OtpRequired: the SMS code was sent but no payment prompt yet, so nothing can be charged.
 // Verifying: the code is being checked and the prompt may be on its way.
 const activeStatuses = ['Initializing', 'OtpRequired', 'Verifying', 'Pending', 'Unknown'];
+// Short on purpose: live Moolre did not match the SMS code on the old 77-character references.
+const guestReference = () => `RES-${randomUUID().replace(/-/g, '').slice(0, 20)}`;
 const recoveryDelayMs = 30000;
 const codeReuseMs = 5 * 60 * 1000; // an SMS code this recent is offered again instead of asking Moolre for another
 
@@ -138,7 +140,7 @@ export async function initializeGuestPayment(propertyCode: string, reservationId
     }
     // Commit the reference BEFORE contacting Moolre, so a lost response cannot create a second attempt.
     if (!bookingOpen) throw new OnlineBookingPausedError();
-    const attempt = await tx.guestPaymentAttempt.create({ data: { reservationId, reference: `RES-${reservationId}-${randomUUID()}`, amount, currency: 'GHS', payer, channel } });
+    const attempt = await tx.guestPaymentAttempt.create({ data: { reservationId, reference: guestReference(), amount, currency: 'GHS', payer, channel } });
     return { status: 'new' as const, attempt };
   });
   if (prepared.status !== 'new') return prepared;

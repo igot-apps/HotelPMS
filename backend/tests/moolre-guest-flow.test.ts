@@ -63,6 +63,7 @@ describe('Moolre guest payment flow', () => {
     const result: any = await initializeGuestPayment('h', 'r1', { guestId: 1 }, { phone: '0240000111', network: 'MTN' });
     expect(result.status).toBe('otp_required');
     const created = tx.guestPaymentAttempt.create.mock.calls[0][0].data;
+    expect(created.reference).toMatch(/^RES-[0-9a-f]{20}$/);
     expect(created).toMatchObject({ reservationId: 'r1', amount: 200, currency: 'GHS', payer: '0240000111', channel: 'MTN' });
     expect(post.mock.calls[0][1]).toEqual({ type: 1, channel: 'MTN', currency: 'GHS', payer: '0240000111', amount: '200.00', externalref: created.reference, accountnumber: '10203040' });
     expect(post.mock.calls[0][2].headers['Idempotency-Key']).toBeUndefined();

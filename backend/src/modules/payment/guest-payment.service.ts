@@ -33,7 +33,10 @@ export async function verifyGuestPayment(propertyCode: string, reference: string
   if (!reference || reference.length > 200) throw failure('Invalid payment reference.');
   const { property, moolre } = await paymentConfiguration(propertyCode);
   const recorded = await prisma.payment.findFirst({ where: { gatewayReference: reference, status: 'Completed', reservation: { propertyId: property.propertyId } }, include: { reservation: true } });
-  if (recorded && reference.startsWith(`RES-${recorded.reservationId}-`)) {
+  // Older references carry the booking id; the saved attempt proves it for the short ones.
+  const attemptOfRecorded = recorded && !reference.startsWith(`RES-${recorded.reservationId}-`)
+    ? await prisma.guestPaymentAttempt.findUnique({ where: { reference }, select: { reservationId: true } }) : null;
+  if (recorded && (reference.startsWith(`RES-${recorded.reservationId}-`) || attemptOfRecorded?.reservationId === recorded.reservationId)) {
     return { success: true, status: 'success', data: { reference, amount: Math.round(Number(recorded.amount) * 100), currency: property.currency,
       channel: recorded.paymentMethod === 'Card' ? 'card' : recorded.paymentMethod === 'MobileMoney' ? 'mobile_money' : 'online',
       confirmationCode: recorded.reservation.confirmationCode, bookingStatus: recorded.reservation.status,
@@ -42,7 +45,7 @@ export async function verifyGuestPayment(propertyCode: string, reference: string
   }
   // The saved attempt (created before Moolre was contacted) is the source of truth for booking, amount and currency.
   const savedAttempt = await prisma.guestPaymentAttempt.findUnique({ where: { reference }, include: { reservation: { select: { propertyId: true } } } });
-  if (!savedAttempt || savedAttempt.reservation.propertyId !== property.propertyId || !reference.startsWith(`RES-${savedAttempt.reservationId}-`)) {
+  if (!savedAttempt || savedAttempt.reservation.propertyId !== property.propertyId || !(/^RES-[0-9a-f]{20}$/.test(reference) || reference.startsWith(`RES-${savedAttempt.reservationId}-`))) {
     throw failure('Payment does not match this hotel booking.', 404);
   }
   const reservationId = savedAttempt.reservationId;

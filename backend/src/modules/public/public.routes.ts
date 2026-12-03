@@ -561,7 +561,8 @@ router.get('/:propertyCode/reservations/:reservationId/payment-status', requireB
 router.get('/:propertyCode/payments/verify/:reference', requireBookingGuest, async (req: any, res: Response) => {
   try {
     const { propertyCode, reference } = req.params;
-    const reservationId = /^RES-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-/i.exec(reference)?.[1];
+    const reservationId = /^RES-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-/i.exec(reference)?.[1]
+      ?? (/^RES-[0-9a-f]{20}$/.test(reference) ? (await prisma.guestPaymentAttempt.findUnique({ where: { reference }, select: { reservationId: true } }))?.reservationId : undefined);
     const owned = reservationId && await prisma.reservation.findFirst({
       where: { reservationId, platformGuestId: req.bookingGuest.guestId, source: 'Website', property: { propertyCode } },
       select: { reservationId: true },
