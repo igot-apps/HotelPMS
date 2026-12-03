@@ -2,39 +2,18 @@ import * as reservationRepository from './reservation.repository';
 import * as recovery from './recovery.service';
 
 import { createHotelReservation } from './booking-creation.service';
+import { BookingFilters, bookingViewCounts, listBookings } from './booking-views';
 
 export const createReservation = (data: any) => createHotelReservation(data);
 
-export const getReservations = async (
-  filters: {
-    propertyId?: number;
-    propertyGuestId?: number;
-    platformGuestId?: number;
-    search?: string;
-    status?: string;
-    fromDate?: string;
-    toDate?: string;
-  },
-  page: number = 1,
-  limit: number = 10
-) => {
-  if (filters.propertyId) await recovery.expireUnarrivedStays(filters.propertyId);
-  const fromDate = filters.fromDate ? new Date(filters.fromDate) : undefined;
-  const toDate = filters.toDate ? new Date(filters.toDate) : undefined;
-  
-  return reservationRepository.findReservations(
-    {
-      propertyId: filters.propertyId,
-      propertyGuestId: filters.propertyGuestId,
-      platformGuestId: filters.platformGuestId,
-      search: filters.search,
-      status: filters.status,
-      fromDate,
-      toDate,
-    },
-    page,
-    limit
-  );
+export const getReservations = async (propertyId: number, filters: BookingFilters, page: number = 1, limit: number = 10) => {
+  await recovery.expireUnarrivedStays(propertyId);
+  return listBookings(propertyId, filters, page, limit);
+};
+
+export const getViewCounts = async (propertyId: number) => {
+  await recovery.expireUnarrivedStays(propertyId);
+  return bookingViewCounts(propertyId);
 };
 
 export const getReservationById = async (reservationId: string) => {

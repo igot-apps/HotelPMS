@@ -4,6 +4,9 @@ export const getReservations = (params = {}) => {
   return api.get('/reservations', { params });
 };
 
+// How many bookings are on each tab of the Bookings page.
+export const getBookingViewCounts = () => api.get('/reservations/view-counts');
+
 export const createReservation = (data) => {
   return api.post('/reservations', data);
 };

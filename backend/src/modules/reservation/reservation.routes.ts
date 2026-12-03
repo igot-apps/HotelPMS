@@ -115,6 +115,7 @@ async function recoveryPreview(req: AuthRequest) {
 // Reservation routes
 router.post('/', reservationController.createReservation);
 router.get('/', reservationController.getReservations);
+router.get('/view-counts', reservationController.getViewCounts);
 router.get('/date-range', reservationController.getReservationsByDateRange);
 router.get('/:id', reservationController.getReservationById);
 router.get('/:id/stats', reservationController.getReservationStats);

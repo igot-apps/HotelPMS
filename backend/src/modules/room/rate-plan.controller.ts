@@ -39,10 +39,8 @@ export const getRatePlans = async (req: AuthRequest, res: Response) => {
   try {
     const { page, limit } = safePagination(req.query.page, req.query.limit);
     
-    // ✅ Fallback to user's propertyId if not provided in query
-    const propertyId = req.query.propertyId
-      ? parseInt(req.query.propertyId as string)
-      : req.user?.propertyId; 
+    // Always the signed-in hotel; any hotel ID sent by the browser is ignored
+    const propertyId = req.user!.propertyId;
       
     const roomTypeId = req.query.roomTypeId
       ? parseInt(req.query.roomTypeId as string)

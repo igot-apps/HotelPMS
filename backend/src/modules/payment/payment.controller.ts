@@ -33,13 +33,8 @@ export const getPayments = async (req: AuthRequest, res: Response) => {
 try {
 const { page, limit } = safePagination(req.query.page, req.query.limit);
 
-// 🌟 Try multiple sources for propertyId
-const propertyId = 
-  req.query.propertyId ? parseInt(req.query.propertyId as string) : 
-  req.user?.propertyId ? req.user.propertyId : 
-  1; // Fallback to property 1 (OB-hotel)
-
-console.log(`🔍 [CONTROLLER] Using propertyId: ${propertyId} (from ${req.query.propertyId ? 'query' : req.user?.propertyId ? 'user' : 'fallback'})`);
+// Always the signed-in hotel; any hotel ID sent by the browser is ignored
+const propertyId = req.user!.propertyId;
 
 if (!propertyId) {
   return res.status(400).json({ success: false, message: 'Property ID is required' });

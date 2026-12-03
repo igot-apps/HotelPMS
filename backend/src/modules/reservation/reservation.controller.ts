@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import * as reservationService from './reservation.service';
+import { parseBookingFilters } from './booking-views';
 import { updateOccupantDetails } from './recovery.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { safePagination } from '../../shared/utils/pagination';
@@ -31,15 +32,8 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
 export const getReservations = async (req: AuthRequest, res: Response) => {
   try {
     const { page, limit } = safePagination(req.query.page, req.query.limit);
-    const filters = {
-      propertyId: req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined,
-      guestId: req.query.guestId ? parseInt(req.query.guestId as string) : undefined,
-      search: req.query.search as string | undefined, // 🌟 ADDED: Pass the search parameter to the service!
-      status: req.query.status as string | undefined,
-      fromDate: req.query.fromDate as string | undefined,
-      toDate: req.query.toDate as string | undefined,
-    };
-    const result = await reservationService.getReservations(filters, page, limit);
+    // Always the signed-in hotel; any hotel ID sent by the browser is ignored.
+    const result = await reservationService.getReservations(req.user!.propertyId, parseBookingFilters(req.query), page, limit);
     return res.status(200).json({
       success: true,
       data: result.reservations,
@@ -50,6 +44,14 @@ export const getReservations = async (req: AuthRequest, res: Response) => {
         totalPages: Math.ceil(result.total / result.limit),
       },
     });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const getViewCounts = async (req: AuthRequest, res: Response) => {
+  try {
+    return res.status(200).json({ success: true, data: await reservationService.getViewCounts(req.user!.propertyId) });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.message });
   }
@@ -145,12 +147,12 @@ export const checkOutGuest = async (req: AuthRequest, res: Response) => {
 
 export const getReservationsByDateRange = async (req: AuthRequest, res: Response) => {
   try {
-    const { fromDate, toDate, propertyId } = req.query;
-    if (!fromDate || !toDate || !propertyId) {
-      return res.status(400).json({ success: false, message: 'fromDate, toDate, and propertyId are required' });
+    const { fromDate, toDate } = req.query;
+    if (!fromDate || !toDate) {
+      return res.status(400).json({ success: false, message: 'fromDate and toDate are required' });
     }
     const reservations = await reservationService.getReservationsByDateRange(
-      parseInt(propertyId as string),
+      req.user!.propertyId, // always the signed-in hotel
       fromDate as string,
       toDate as string
     );
@@ -163,6 +165,10 @@ export const getReservationsByDateRange = async (req: AuthRequest, res: Response
 export const getReservationStats = async (req: AuthRequest, res: Response) => {
   try {
     const reservationId = getParamId(req);
+    const reservation = await reservationService.getReservationById(reservationId);
+    if (reservation.propertyId !== req.user!.propertyId) {
+      return res.status(403).json({ success: false, message: 'You do not have access to this reservation' });
+    }
     const stats = await reservationService.getReservationStats(reservationId);
     return res.status(200).json({ success: true, data: stats });
   } catch (error: any) {

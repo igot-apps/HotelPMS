@@ -1,12 +1,9 @@
-import { Skeleton, SkeletonTableRows } from '../components/ui/Skeleton';
-import ReservationPaymentStatus from '../components/reservations/ReservationPaymentStatus';
 import RefundSummary from '../components/reservations/RefundSummary';
-import RefundApprovalBadge from '../components/reservations/RefundApprovalBadge';
-import { useState, useEffect, useRef, Fragment } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getReservations,
+  getBookingViewCounts,
   getReservationById,
   createReservation,
   cancelReservation,
@@ -26,7 +23,11 @@ import ShortenStayDialog from '../components/reservations/ShortenStayDialog';
 import TakePaymentDialog from '../components/reservations/TakePaymentDialog';
 import CheckoutOwingDialog from '../components/reservations/CheckoutOwingDialog';
 import BulkRoomsDialog from '../components/reservations/BulkRoomsDialog';
-import { bookingStatusLabel, roomStatusLabel, roomStatusTone } from '../lib/statusLabels';
+import BookingTabs, { TodayCounters } from '../components/reservations/BookingTabs';
+import BookingFilters from '../components/reservations/BookingFilters';
+import BookingList from '../components/reservations/BookingList';
+import { codeOf } from '../components/reservations/BookingBits';
+import { LIVE_TABS, TODAY_GROUPS, tabFromParams } from '../lib/bookingViews';
 import { expectedCheckoutAt, formatDuration, formatTime } from '../lib/stayTiming';
 
 // The hotel's calendar day as YYYY-MM-DD, using the browser's local time.
@@ -36,12 +37,7 @@ import useServerClock from '../lib/useServerClock';
 // Today on the hotel's calendar (hotel time zone), not the computer's clock; falls back to the computer's date.
 // Today on the hotel's calendar from the server's clock (never the computer's); null until server time is known.
 const localToday = (timeZone) => hotelToday(timeZone);
-import {
-  Search, Plus, CalendarDays, AlertCircle, XCircle,
-  ChevronLeft, ChevronRight, Eye, X,
-  Loader2, Undo2, SlidersHorizontal
-} from 'lucide-react';
-import EmptyState from '../components/ui/EmptyState';
+import { Plus, ChevronLeft, Loader2, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // ─────────────────────────────────────────────────────────────
@@ -151,56 +147,63 @@ export default function ReservationsPage() {
     setOwingCheckout({ ...target, balanceDue });
   };
   const [occupantDialog, setOccupantDialog] = useState(null);
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [groupPages, setGroupPages] = useState({});
+  const [total, setTotal] = useState(null);
 
-  const page = parseInt(searchParams.get('page') || '1');
-  const limit = parseInt(searchParams.get('limit') || '10');
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+  const limit = [10, 25, 50, 100].find((size) => size === Number(searchParams.get('limit'))) || 10;
   const search = searchParams.get('search') || '';
   const status = searchParams.get('status') || 'all';
   const fromDate = searchParams.get('fromDate') || '';
   const toDate = searchParams.get('toDate') || '';
+  const dateType = searchParams.get('dateType') || 'arriving';
+  const bookedBy = searchParams.get('bookedBy') || '';
+  const owing = searchParams.get('owing') === '1';
+  const sort = searchParams.get('sort') || '';
+  const tab = tabFromParams(searchParams);
+  const shownTab = search ? 'all' : tab; // a search looks through every booking
   const backPanel = searchParams.get('back');
+  // Delayed updates (the search box) must start from the address as it is then, not as it was.
+  const paramsRef = useRef(searchParams);
+  useEffect(() => { paramsRef.current = searchParams; }, [searchParams]);
 
   const updateParams = (updates) => {
-    const newParams = new URLSearchParams(searchParams);
+    const newParams = new URLSearchParams(paramsRef.current);
     Object.entries(updates).forEach(([key, value]) => {
-      if (value === '' || value === null || value === undefined || value === 'all') newParams.delete(key);
+      if (value === '' || value === null || value === undefined || (value === 'all' && key !== 'view')) newParams.delete(key);
       else newParams.set(key, String(value));
     });
+    paramsRef.current = newParams;
     setSearchParams(newParams, { replace: true });
   };
 
   const [isSearchPending, setIsSearchPending] = useState(false);
   useEffect(() => {
-    if (localSearch === search) return;
+    if (localSearch.trim() === search) { setIsSearchPending(false); return; }
     setIsSearchPending(true);
     const timer = setTimeout(() => {
-      updateParams({ search: localSearch, page: 1 });
+      updateParams({ search: localSearch.trim(), page: '' });
       setIsSearchPending(false);
     }, 500);
     return () => clearTimeout(timer);
   }, [localSearch]);
 
+  // A link or the Back button changed the search: show it in the box too.
+  useEffect(() => { setLocalSearch((text) => (text.trim() === search ? text : search)); }, [search]);
+
   useEffect(() => {
     setExpandedId(null);
-  }, [page, search, status, fromDate, toDate]);
+    setGroupPages({});
+  }, [propertyId, page, tab, search, status, dateType, fromDate, toDate, bookedBy, owing, sort]);
 
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
-    queryKey: ['reservations', propertyId, status, page, limit, search, fromDate, toDate],
-    queryFn: () => {
-      const params = { propertyId, limit, page };
-      if (status !== 'all') params.status = status;
-      if (search) params.search = search;
-      if (fromDate) params.fromDate = fromDate;
-      if (toDate) params.toDate = toDate;
-      return getReservations(params).then(res => res.data);
-    },
-    placeholderData: keepPreviousData,
+  const countsQuery = useQuery({
+    queryKey: ['reservations', propertyId, 'view-counts'],
+    queryFn: () => getBookingViewCounts().then((res) => res.data.data),
     enabled: !!propertyId,
-    refetchInterval: 15000,
+    refetchInterval: LIVE_TABS.includes(shownTab) ? 15000 : false,
   });
-
-  const reservations = data?.data || [];
+  const counts = countsQuery.data;
+  const today = counts?.date || localToday();
 
   // Links from the dashboard: ?open=<reservationId>&do=checkin|checkout|extend|pay&stay=<roomStayId>,
   // or ?new=1 to start a booking. The booking opens and the action starts, then the link params are cleared.
@@ -215,27 +218,28 @@ export default function ReservationsPage() {
       setIsModalOpen(true); updateParams({ new: null, room: null, guest: null }); return;
     }
     const open = searchParams.get('open');
-    if (!open || isLoading || isPlaceholderData || handledLink.current === searchParams.toString()) return;
-    const res = reservations.find((item) => item.reservationId === open);
-    if (!res) return;
-    handledLink.current = searchParams.toString();
-    setExpandedId(open);
     const action = searchParams.get('do');
-    const stay = res.reservationRooms?.find((item) => item.reservationRoomId === Number(searchParams.get('stay')));
-    if (action === 'checkin' && stay?.status === 'Reserved') setOccupantDialog({ room: stay, reservation: res, mode: 'checkin' });
-    if (action === 'checkout' && stay?.status === 'CheckedIn') startCheckOut(stay, res);
-    if (action === 'extend' && stay?.status === 'CheckedIn') setExtendRoom(stay);
-    if (action === 'shorten' && stay?.status === 'CheckedIn') setShortenStay({ room: stay, reservationId: res.reservationId, reservation: res });
-    if (action === 'pay') setPaymentFor(res);
-    if (action) updateParams({ do: null, stay: null });
-    setTimeout(() => [...document.querySelectorAll(`[data-booking="${open}"]`)].find((el) => el.offsetParent !== null)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    const stayId = Number(searchParams.get('stay'));
+    const link = `${open}|${action || ''}`;
+    if (!open || handledLink.current === link || (!action && handledLink.current.startsWith(`${open}|`))) return;
+    handledLink.current = link;
+    // The booking may be on any page or tab, so it is loaded on its own.
+    getReservationById(open).then(({ data: { data: res } }) => {
+      if (!res || handledLink.current !== link) return;
+      const stay = res.reservationRooms?.find((item) => item.reservationRoomId === stayId);
+      if (action === 'checkin' && stay?.status === 'Reserved') setOccupantDialog({ room: stay, reservation: res, mode: 'checkin' });
+      if (action === 'checkout' && stay?.status === 'CheckedIn') startCheckOut(stay, res);
+      if (action === 'extend' && stay?.status === 'CheckedIn') setExtendRoom(stay);
+      if (action === 'shorten' && stay?.status === 'CheckedIn') setShortenStay({ room: stay, reservationId: res.reservationId, reservation: res });
+      if (action === 'pay') setPaymentFor(res);
+      if (action) updateParams({ do: null, stay: null });
+      setExpandedId(open);
+      setTimeout(() => [...document.querySelectorAll(`[data-booking="${open}"]`)].find((el) => el.offsetParent !== null)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, reservations, isLoading, isPlaceholderData]);
-  const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
-  const totalPages = Math.ceil(pagination.total / limit);
-  const startItem = pagination.total > 0 ? (page - 1) * limit + 1 : 0;
-  const endItem = Math.min(page * limit, pagination.total);
-  const hasActiveFilters = status !== 'all' || !!fromDate || !!toDate || !!search;
+  }, [searchParams]);
+  const hasActiveFilters = status !== 'all' || !!fromDate || !!toDate || !!search || !!bookedBy || owing;
+  const datesReversed = !!fromDate && !!toDate && fromDate > toDate;
 
   // 🌟 Room action mutation
   const roomActionMutation = useMutation({
@@ -397,8 +401,11 @@ export default function ReservationsPage() {
     (pendingConfirm?.kind === 'reservation' && actionMutation.isPending) ||
     (pendingConfirm?.kind === 'room' && (roomActionMutation.isPending || extendStayMutation.isPending));
 
-  const handleFilterChange = (key, value) => updateParams({ [key]: value, page: 1 });
-  const clearFilters = () => { updateParams({ search: '', status: '', fromDate: '', toDate: '', page: 1 }); setLocalSearch(''); };
+  const changeFilters = (updates) => updateParams({ ...updates, page: '' });
+  const clearFilters = () => { updateParams({ search: '', status: '', dateType: '', fromDate: '', toDate: '', bookedBy: '', owing: '', page: '', open: '', view: tab }); setLocalSearch(''); };
+  // A tab starts fresh: its own list, without a search or the status and dates of another view.
+  const openTab = (view) => { updateParams({ view: view === 'today' ? '' : view, search: '', status: '', dateType: '', fromDate: '', toDate: '', sort: '', page: '', open: '' }); setLocalSearch(''); };
+  const askCancel = (res) => askReservationAction(res.reservationId, 'cancel', 'Cancel booking?', `This will cancel booking ${codeOf(res)}. This can't be undone from here.`, { danger: true, confirmLabel: 'Cancel booking' });
 
   // Starts checkout for one room (early-checkout choice, late note) — shared by row, room card and dashboard links.
   const startCheckOut = (room, res) => {
@@ -430,24 +437,11 @@ export default function ReservationsPage() {
     );
   };
 
-  // The next thing staff usually do with a booking, shown right on its row:
-  // check in (arrival due), check out (guest in house), take payment (balance due).
-  // Bookings with several rooms open their room list instead, so each room is handled on its own.
-  // Every room of the booking with its own status, so partly checked-in/out bookings are clear at a glance.
-  const renderRoomChips = (res, fallback) => {
-    const stays = res.reservationRooms || [];
-    if (!stays.length) return <span>{fallback}</span>;
-    if (stays.length === 1 && ['Cancelled', 'Expired', 'NoShow'].includes(res.status)) return <span>{fallback}</span>;
-    return (
-      <ul className="flex flex-wrap gap-1.5">
-        {stays.map((stay) => (
-          <li key={stay.reservationRoomId} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${roomStatusTone(stay.status)}`}>
-            {stay.room?.roomNumber || stay.roomNumberSnapshot || 'Removed'} · {roomStatusLabel(stay.status)}
-          </li>
-        ))}
-      </ul>
-    );
+  const filters = {
+    ...(search && { search }), ...(status !== 'all' && { status }), ...((fromDate || toDate) && { dateType }), ...(fromDate && { fromDate }), ...(toDate && { toDate }),
+    ...(bookedBy && { bookedBy }), ...(owing && { owing: '1' }), ...(sort && { sort }),
   };
+  const listProps = { propertyId, today, highlightedId: expandedId, canRefund: permissions?.includes('CanCancelReservation'), onCancel: askCancel };
   return (
     <div className="space-y-6">
       {backPanel && (
@@ -461,329 +455,38 @@ export default function ReservationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
           <h1 className="page-title">Bookings</h1>
-          <p className="text-text-muted text-sm mt-1">Total matching: <span className="font-bold text-text">{pagination.total}</span></p>
+          {shownTab === 'today' ? <p className="mt-1 text-sm text-text-muted">Today's departures, arrivals and guests in house</p>
+            : <p className="mt-1 text-sm text-text-muted">Total matching: <span className="font-bold text-text">{total ?? '–'}</span></p>}
         </div>
         <button onClick={() => setIsModalOpen(true)} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-primary-600 text-text-inverted text-sm font-semibold rounded-lg hover:bg-primary-700 transition shadow-sm">
           <Plus size={16} /> New Booking
         </button>
       </div>
 
-      {/* Filters UI */}
-      <div className="bg-surface border border-border rounded-xl p-3 sm:p-4 space-y-3 sm:space-y-4">
-        <div className="flex gap-2 sm:gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={16} />
-            <input
-              type="text"
-              placeholder="Search guest, phone, room, or reference"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              className="w-full pl-9 pr-9 py-2.5 sm:py-2 bg-background border border-border rounded-lg text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
-            />
-            {isSearchPending && (
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted animate-spin" size={16} aria-label="Searching" />
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowMobileFilters((value) => !value)}
-            aria-expanded={showMobileFilters}
-            className="inline-flex md:hidden items-center justify-center gap-2 px-3 rounded-lg border border-border bg-background text-sm font-semibold text-text"
-          >
-            <SlidersHorizontal size={16} />
-            <span>Filters</span>
-            {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-primary-600" aria-label="Filters active" />}
-          </button>
-          <select
-            value={status}
-            onChange={(e) => handleFilterChange('status', e.target.value)}
-            className="hidden md:block px-3 py-2 bg-background border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-          >
-            <option value="all">All Statuses</option>
-            <option value="Confirmed">Confirmed</option>
-            <option value="InHouse">In house</option>
-            <option value="Completed">Checked out</option>
-            <option value="Cancelled">Cancelled</option>
-            <option value="NoShow">Expired</option>
-          </select>
-        </div>
-        <div className={`${showMobileFilters ? 'grid' : 'hidden'} md:grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-border`}>
-          <div className="md:hidden">
-            <label className="block text-xs font-semibold text-text-muted mb-1">Status</label>
-            <select value={status} onChange={(e) => handleFilterChange('status', e.target.value)} className="w-full px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20">
-              <option value="all">All Statuses</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="InHouse">In house</option>
-              <option value="Completed">Checked out</option>
-              <option value="Cancelled">Cancelled</option>
-              <option value="NoShow">Expired</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">Check-in From</label>
-            <input type="date" value={fromDate} onChange={(e) => handleFilterChange('fromDate', e.target.value)} className="w-full min-w-0 px-3 py-2.5 md:py-1.5 bg-background border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">Departure To</label>
-            <input type="date" value={toDate} onChange={(e) => handleFilterChange('toDate', e.target.value)} className="w-full min-w-0 px-3 py-2.5 md:py-1.5 bg-background border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
-          </div>
-        </div>
-        {hasActiveFilters && (
-          <div className="flex justify-end">
-            <button onClick={clearFilters} className="inline-flex items-center gap-1 text-xs font-semibold text-danger-600 hover:text-danger-700 transition"><X size={14} /> Clear Filters</button>
-          </div>
-        )}
-      </div>
+      <BookingTabs tab={shownTab} counts={counts} onChange={openTab} />
+      <BookingFilters tab={tab} shownTab={shownTab} values={{ status, dateType, fromDate, toDate, bookedBy, owing, sort }} searchText={localSearch} onSearchText={setLocalSearch}
+        searchPending={isSearchPending} today={today} onChange={changeFilters} onClear={clearFilters} hasActiveFilters={hasActiveFilters} />
+      {search && <p role="status" className="flex items-center gap-2 text-sm font-medium text-text-muted"><Search size={14} /> Searching all bookings</p>}
 
-      {/* Mobile reservation cards */}
-      <div className={`md:hidden space-y-3 ${isPlaceholderData ? 'opacity-60 pointer-events-none' : ''}`}>
-        {isLoading ? (
-          [0, 1, 2].map((item) => <Skeleton key={item} className="h-48 rounded-xl" />)
-        ) : isError ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-center">
-            <AlertCircle size={28} className="mx-auto mb-2 text-danger-600" />
-            <p className="font-semibold text-text">Couldn't load bookings</p>
-            <p className="mt-1 text-sm text-text-muted">{error?.response?.data?.message || error?.message || 'Something went wrong'}</p>
-            <button onClick={() => refetch()} className="mt-4 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-semibold">Try again</button>
-          </div>
-        ) : reservations.length === 0 ? (
-          <EmptyState icon={CalendarDays} title="No bookings found" className="card" action={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null}>
-            {!hasActiveFilters && 'New bookings will show up here.'}
-          </EmptyState>
-        ) : reservations.map((res) => {
-          const id = res.reservationId;
-          const isExpanded = expandedId === id;
-          const guestName = res.guestNameSnapshot || res.platformGuest?.fullName || res.propertyGuest?.fullName || 'Guest name unavailable';
-          const phone = res.guestPhoneSnapshot || res.platformGuest?.phone || res.propertyGuest?.phone;
-          const rooms = res.reservationRooms?.map((room) => room.room?.roomNumber || room.roomNumberSnapshot || 'Removed').join(', ') || 'Not assigned';
-          const cardStatusClass = res.status === 'Confirmed' ? 'bg-primary-50 text-primary-700 ring-1 ring-primary-600/20' : res.status === 'InHouse' ? 'bg-success-50 text-success-700 ring-1 ring-success-600/20' : res.status === 'Cancelled' ? 'bg-danger-50 text-danger-700 ring-1 ring-danger-600/20' : res.status === 'NoShow' ? 'bg-orange-50 text-orange-700 ring-1 ring-orange-600/20' : res.status === 'Expired' ? 'bg-warning-50 text-warning-700 ring-1 ring-warning-600/20' : 'bg-secondary-100 text-secondary-700';
-          const cardStatusLabel = bookingStatusLabel(res.status, res.reservationRooms);
-
-          return (
-            <article key={id} data-booking={id} className={`overflow-hidden rounded-xl border bg-surface shadow-sm transition-shadow ${isExpanded ? 'border-primary-400 ring-2 ring-primary-500/30' : 'border-border'}`}>
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wide text-primary-700">{res.confirmationCode || `#${id.slice(0, 8)}`}</p>
-                    <p className="mt-2 text-xs text-text-muted">Booking contact</p>
-                    <h2 className="mt-1 break-words text-base font-bold leading-snug text-text">{guestName}</h2>
-                    {phone && <p className="mt-0.5 text-sm text-text-muted">{phone}</p>}
-                  </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${cardStatusClass}`}>{cardStatusLabel}</span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-secondary-50/70 p-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-text-muted">Stay dates</p>
-                    <p className="mt-1 font-semibold text-text">{new Date(res.checkInDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(res.checkOutDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-text-muted">Room{res.reservationRooms?.length === 1 ? '' : 's'}</p>
-                    <div className="mt-1">{renderRoomChips(res, rooms)}</div>
-                  </div>
-                </div>
-
-                <RefundApprovalBadge reservation={res} />
-                <div className="mt-3"><ReservationPaymentStatus reservation={res} showTotal /></div>
-
-                <div className="mt-2 flex gap-2">
-                  {['Cancelled', 'Expired'].includes(res.status) && res.refundStatus === 'Pending' && permissions?.includes('CanCancelReservation') && (
-                    <Link to={`/reservations/${id}#refunds`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-danger-200 bg-danger-50 px-3 text-sm font-semibold text-danger-700">
-                      <Undo2 size={16} /> Manage refund {parseFloat(res.refundDue || 0).toFixed(2)} GHS
-                    </Link>
-                  )}
-                  {['Cancelled', 'Expired'].includes(res.status) && Number(res.refundDue) <= 0 && res.refunds?.length > 0 && <Link to={`/reservations/${id}#refunds`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-3 text-sm font-semibold text-primary-700">Refund history</Link>}
-                  <Link to={`/reservations/${id}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3 text-sm font-semibold text-primary-700 hover:bg-primary-100">
-                    <Eye size={16} /> Open booking
-                  </Link>
-                </div>
-
-                {/* Always visible so staff don't have to look for it; it still asks for confirmation. Rooms whose guest never arrives expire automatically on the departure date. */}
-                {['Pending', 'Confirmed'].includes(res.status) && !res.reservationRooms?.some(stay => stay.status === 'CheckedIn') && (
-                  <div className="mt-2 flex gap-2">
-                    {['Pending', 'Confirmed'].includes(res.status) && !res.reservationRooms?.some(stay => stay.status === 'CheckedIn') && (
-                      <button onClick={() => askReservationAction(id, 'cancel', 'Cancel booking?', `This will cancel booking ${res.confirmationCode || `#${id.slice(0, 8)}`}. This can't be undone from here.`, { danger: true, confirmLabel: 'Cancel booking' })} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger-200 px-3 text-sm font-semibold text-danger-700 hover:bg-danger-50"><XCircle size={16} /> Cancel booking</button>
-                    )}
-                  </div>
-                )}
-
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="md:hidden flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-muted">Showing {startItem}–{endItem} of {pagination.total}</p>
-          <select value={limit} onChange={(e) => updateParams({ limit: e.target.value, page: 1 })} className="mt-1 bg-transparent text-xs font-semibold text-text outline-none">
-            <option value="10">10 per page</option>
-            <option value="25">25 per page</option>
-            <option value="50">50 per page</option>
-            <option value="100">100 per page</option>
-          </select>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button onClick={() => updateParams({ page: page - 1 })} disabled={page === 1 || isPlaceholderData} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border px-3 text-sm font-semibold text-text disabled:opacity-40"><ChevronLeft size={16} /> Prev</button>
-          <span className="text-xs font-semibold text-text-muted">{page}/{totalPages || 1}</span>
-          <button onClick={() => updateParams({ page: page + 1 })} disabled={page === totalPages || !pagination.total || isPlaceholderData} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border px-3 text-sm font-semibold text-text disabled:opacity-40">Next <ChevronRight size={16} /></button>
-        </div>
-      </div>
-
-      {/* Desktop reservation table */}
-      <div className="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-secondary-50/50 border-b border-border">
-              <tr>
-                <th className="w-10 px-2 py-3"></th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider">ID / Booking contact</th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider">Room(s)</th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider">Dates</th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider text-right">Payment</th>
-                <th className="px-6 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className={isPlaceholderData ? 'opacity-60 pointer-events-none transition-opacity' : 'transition-opacity'}>
-              {isLoading ? (
-                <SkeletonTableRows colSpan="7" cols={5} label="Loading bookings…" />
-              ) : isError ? (
-                <tr>
-                  <td colSpan="7" className="p-12 text-center">
-                    <div className="flex flex-col items-center gap-2 text-danger-600">
-                      <AlertCircle size={24} />
-                      <p className="font-semibold">Couldn't load bookings</p>
-                      <p className="text-xs text-text-muted">{error?.response?.data?.message || error?.message || 'Something went wrong'}</p>
-                      <button onClick={() => refetch()} className="mt-1 text-xs font-semibold text-primary-600 hover:underline">Try again</button>
-                    </div>
-                  </td>
-                </tr>
-              ) : reservations.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="p-0">
-                    <EmptyState icon={CalendarDays} title="No bookings found" action={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null}>
-                      {!hasActiveFilters && 'New bookings will show up here.'}
-                    </EmptyState>
-                  </td>
-                </tr>
-              ) : (
-                reservations.map((res) => {
-                  const rooms = res.reservationRooms?.map(r => r.room?.roomNumber || r.roomNumberSnapshot || 'Removed').join(', ') || 'N/A';
-                  const checkIn = new Date(res.checkInDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                  const checkOut = new Date(res.checkOutDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-                  // 🌟 UPDATED: Professional Status Colors
-                  let statusClass = 'bg-secondary-100 text-secondary-700';
-                  if (res.status === 'Confirmed') statusClass = 'bg-primary-50 text-primary-700 ring-1 ring-primary-600/20';
-                  if (res.status === 'InHouse') statusClass = 'bg-success-50 text-success-700 ring-1 ring-success-600/20';
-                  if (res.status === 'Completed') statusClass = 'bg-secondary-100 text-secondary-600';
-                  if (res.status === 'Cancelled') statusClass = 'bg-danger-50 text-danger-700 ring-1 ring-danger-600/20';
-                  if (res.status === 'Expired') statusClass = 'bg-warning-50 text-warning-700 ring-1 ring-warning-600/20';
-                  if (res.status === 'NoShow') statusClass = 'bg-orange-50 text-orange-700 ring-1 ring-orange-600/20';
-
-                  const isExpanded = expandedId === res.reservationId;
-                  // No Show only once the guest can no longer be expected (same rule as the server).
-
-                  // 🌟 UPDATED: Actions with No Show support
-                  let actions = null;
-                  if (['Cancelled', 'Expired'].includes(res.status) && res.refundStatus === 'Pending' && permissions?.includes('CanCancelReservation')) {
-                    actions = (
-                      <Link to={`/reservations/${res.reservationId}#refunds`} className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-md border border-danger-200 text-danger-600 hover:bg-danger-50 transition"><Undo2 size={14} /> Manage refund</Link>
-                    );
-                  }
-
-                  // Cancel only before anyone is in the room (same rule as the server and the mobile cards).
-                  if (['Pending', 'Confirmed'].includes(res.status) && !res.reservationRooms?.some(stay => stay.status === 'CheckedIn')) {
-                    actions = (
-                      <div className="flex items-center justify-end gap-2">
-                        {actions}
-                        <button
-                          onClick={() => askReservationAction(
-                            res.reservationId, 'cancel',
-                            'Cancel reservation?',
-                            `This will cancel reservation #${res.reservationId}. This can't be undone from here.`,
-                            { danger: true, confirmLabel: 'Cancel booking' },
-                          )}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-md border border-danger-200 text-danger-600 hover:bg-danger-50 transition"
-                        >
-                          <XCircle size={14} /> Cancel
-                        </button>
-                      </div>
-                    );
-                  }
-
-                  if (['Cancelled', 'Expired'].includes(res.status) && Number(res.refundDue) <= 0 && res.refunds?.length > 0) actions = <Link to={`/reservations/${res.reservationId}#refunds`} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary-700">Refund history</Link>;
-
-                  return (
-                    <Fragment key={res.reservationId}>
-                      <tr data-booking={res.reservationId} className={`transition-colors ${isExpanded ? 'bg-primary-50/70' : 'border-b border-border last:border-0 hover:bg-secondary-50/50'}`}>
-                        <td className={`px-2 py-4 ${isExpanded ? 'shadow-[inset_4px_0_0_0_theme(colors.primary.600)]' : ''}`}>
-                        </td>
-                     <td className="px-6 py-4">
-                       {/* 1. Confirmation Code */}
-                       <p className="text-sm font-bold text-primary-600 tracking-wider">
-                         {res.confirmationCode || `#${res.reservationId.slice(0, 8)}`}
-                       </p>
-                       {/* 2. Guest Name */}
-                       <p className="text-xs font-medium text-text mt-0.5">
-                         {res.guestNameSnapshot || res.platformGuest?.fullName || res.propertyGuest?.fullName || 'N/A'}
-                       </p>
-                       {/* 3. Phone Number (New) */}
-                       <p className="text-xs text-text-muted mt-0.5">
-                         {res.guestPhoneSnapshot || res.platformGuest?.phone || res.propertyGuest?.phone || 'N/A'}
-                       </p>
-                     </td>
-                        <td className="px-6 py-4 text-sm text-text font-medium">{renderRoomChips(res, rooms)}</td>
-                        <td className="px-6 py-4 text-sm text-text-muted">{checkIn} <span className="mx-1">→</span> {checkOut}</td>
-                        <td className="px-6 py-4">
-                          <div className="flex flex-col gap-1.5">
-                            <span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${statusClass}`}>{bookingStatusLabel(res.status, res.reservationRooms)}</span>
-                            <RefundApprovalBadge reservation={res} />
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <ReservationPaymentStatus reservation={res} showTotal align="right" compact />
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Link to={`/reservations/${res.reservationId}`} className="inline-flex items-center gap-1 rounded-md border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100" aria-label={`Open booking ${res.reservationId}`}><Eye size={14} /> Open booking</Link>
-                            {actions}
-                          </div>
-                        </td>
-                      </tr>
-
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className="px-6 py-4 border-t border-border bg-secondary-50/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <p className="text-sm text-text-muted">
-              Showing <span className="font-semibold text-text">{startItem}</span> to <span className="font-semibold text-text">{endItem}</span> of <span className="font-semibold text-text">{pagination.total}</span>
-              {isFetching && !isLoading && <Loader2 className="inline-block ml-2 animate-spin align-[-2px]" size={13} aria-label="Refreshing" />}
-            </p>
-            <select value={limit} onChange={(e) => updateParams({ limit: e.target.value, page: 1 })} className="text-sm border border-border rounded-lg px-2 py-1 bg-surface text-text outline-none focus:ring-2 focus:ring-primary-500/20">
-              <option value="10">10 / page</option>
-              <option value="25">25 / page</option>
-              <option value="50">50 / page</option>
-              <option value="100">100 / page</option>
-            </select>
-          </div>
-          <div className="flex flex-wrap justify-center items-center gap-1">
-            <button onClick={() => updateParams({ page: 1 })} disabled={page === 1 || isPlaceholderData} className="px-2 py-1 text-sm font-medium rounded-lg border border-border bg-surface hover:bg-secondary-50 disabled:opacity-40 disabled:cursor-not-allowed transition">First</button>
-            <button onClick={() => updateParams({ page: page - 1 })} disabled={page === 1 || isPlaceholderData} className="px-2 py-1 text-sm font-medium rounded-lg border border-border bg-surface hover:bg-secondary-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1"><ChevronLeft size={16} /> Prev</button>
-            <span className="px-3 py-1 text-sm font-semibold text-text bg-background border border-border rounded-lg min-w-[100px] text-center">Page {page} of {totalPages || 1}</span>
-            <button onClick={() => updateParams({ page: page + 1 })} disabled={page === totalPages || !pagination.total || isPlaceholderData} className="px-2 py-1 text-sm font-medium rounded-lg border border-border bg-surface hover:bg-secondary-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1">Next <ChevronRight size={16} /></button>
-            <button onClick={() => updateParams({ page: totalPages })} disabled={page === totalPages || !pagination.total || isPlaceholderData} className="px-2 py-1 text-sm font-medium rounded-lg border border-border bg-surface hover:bg-secondary-50 disabled:opacity-40 disabled:cursor-not-allowed transition">Last</button>
-          </div>
-        </div>
-      </div>
+      {datesReversed ? <p role="alert" className="card p-4 text-sm text-danger-700">The From date is after the To date.</p> : shownTab === 'today' ? (
+        <>
+          <TodayCounters counts={counts} />
+          {counts && counts.departing + counts.arriving + counts.staying === 0 && (
+            <p className="text-sm text-text-muted">Nothing on today. <button type="button" onClick={() => openTab('upcoming')} className="font-semibold text-primary-700 hover:underline">See upcoming bookings</button></p>
+          )}
+          {TODAY_GROUPS.map(([key, title, empty]) => (
+            <section key={key} id={`bookings-${key}`} className="scroll-mt-24 space-y-3" aria-label={title}>
+              <h2 className="text-base font-bold text-text">{title}</h2>
+              <BookingList {...listProps} compact live filters={{ ...filters, view: key }} page={groupPages[key] || 1} limit={25}
+                onPage={(next) => setGroupPages((pages) => ({ ...pages, [key]: next }))} emptyText={hasActiveFilters ? 'No bookings match these filters.' : empty} />
+            </section>
+          ))}
+        </>
+      ) : (
+        <BookingList {...listProps} key={shownTab} live={LIVE_TABS.includes(shownTab)} filters={{ ...filters, view: shownTab }} page={page} limit={limit} onTotal={setTotal}
+          onPage={(next) => updateParams({ page: next === 1 ? '' : next })} onLimit={(size) => updateParams({ limit: size, page: '' })}
+          emptyText={!hasActiveFilters && 'New bookings will show up here.'} emptyAction={hasActiveFilters ? <button onClick={clearFilters} className="btn-secondary">Clear filters and try again</button> : null} />
+      )}
 
       <ReservationModal
         isOpen={isModalOpen}

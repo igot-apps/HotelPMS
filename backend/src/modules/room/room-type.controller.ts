@@ -40,9 +40,7 @@ export const getRoomTypes = async (req: AuthRequest, res: Response) => {
     const { page, limit } = safePagination(req.query.page, req.query.limit);
     
     // ✅ Use propertyId from user token
-    const propertyId = req.query.propertyId 
-      ? parseInt(req.query.propertyId as string) 
-      : req.user?.propertyId;
+    const propertyId = req.user!.propertyId;
 
     const result = await roomTypeService.getRoomTypes(propertyId, page, limit);
     
@@ -92,6 +90,10 @@ export const getRoomTypeById = async (req: AuthRequest, res: Response) => {
 export const getRoomTypeStats = async (req: AuthRequest, res: Response) => {
   try {
     const roomTypeId = getParamId(req);
+    const roomType = await roomTypeService.getRoomTypeById(roomTypeId);
+    if (roomType.propertyId !== req.user!.propertyId) {
+      return res.status(403).json({ success: false, message: 'You do not have access to this room type' });
+    }
     const stats = await roomTypeService.getRoomTypeStats(roomTypeId);
     return res.status(200).json({
       success: true,

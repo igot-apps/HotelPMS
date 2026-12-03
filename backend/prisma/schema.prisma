@@ -538,6 +538,10 @@ model Reservation {
   @@index([platformGuestId])
   @@index([status])
   @@index([checkInDate, checkOutDate])
+  @@index([propertyId, checkInDate])
+  @@index([propertyId, checkOutDate])
+  @@index([propertyId, status])
+  @@index([propertyId, createdAt])
   @@map("reservations")
 }
 
