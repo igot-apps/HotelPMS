@@ -67,6 +67,13 @@ Code: `reservation/stay-timing.ts`, `reservation/checkout-alerts.service.ts`,
   = 1 night. Crossing midnight never adds a night. Actual check-in/out timestamps are kept
   separately and only used for display, lateness and evidence.
 - **Expected checkout** = departure date at the hotel's `checkOutTime` in the hotel's `timezone`.
+- **Early arrival** (`reservation/early-arrival.service.ts`, check with `scripts/verifyEarlyArrival.ts`): normal
+  check-in is still refused before the arrival date. The room's **Early arrival** button moves that room's arrival
+  to today and checks in, in one transaction. Staff choose: keep the departure (extra nights at the agreed rate,
+  same tax ratio) or keep the number of nights (departure moves earlier, total unchanged). Payments are never
+  written; no approval; needs `CanCheckInGuest`, a reason, and is audited with the full before/after figures.
+  `originalCheckInDate` keeps the booked arrival. **Undo early arrival** works only the same hotel day and only if
+  dates, total, room and refunds have not changed since; overpayment becomes a credit (online money is not refundable).
 - **Late departure**: checking out after checkout time shows how late and accepts an optional
   note; `lateMinutes` and the note go into the checkout audit. **No fee and no extra night.**
 - **Checkout reminders** (Dashboard panel + red sidebar badge): states `due` (within a day),

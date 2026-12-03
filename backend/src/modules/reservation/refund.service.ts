@@ -35,7 +35,7 @@ function balance(res: any) {
   return { net, eligible: released ? net : Math.max(0, net - cents(res.totalAmount)) };
 }
 // Money still refundable from payments taken at the hotel (online payments are never refunded).
-function refundableAtHotel(res: any) {
+export function refundableAtHotel(res: any) {
   return res.payments.filter((p: any) => p.status === 'Completed' && !p.verifiedProvider)
     .reduce((sum: number, p: any) => sum + cents(p.amount) - res.refunds.filter((r: any) => r.paymentId === p.paymentId).reduce((s: number, r: any) => s + cents(r.amount), 0), 0);
 }

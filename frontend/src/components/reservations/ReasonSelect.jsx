@@ -6,6 +6,8 @@ const suggestions = {
   'guest-cancel': ['My travel plans have changed.', 'I selected the wrong dates or room.', 'I made a duplicate reservation.', 'I no longer need accommodation.'],
   'undo-checkin': ['Checked in the wrong guest or room by mistake.', 'Guest has not arrived; check-in was recorded too early.', 'Check-in was recorded on the wrong reservation.'],
   'undo-checkout': ['Checked out the wrong guest or room by mistake.', 'Guest is still staying; checkout was recorded too early.'],
+  'early-arrival': ['Guest arrived before the booked date.', 'Guest asked to start the stay earlier.'],
+  'undo-early-arrival': ['Early arrival was recorded by mistake.', 'Guest decided not to stay early.', 'The wrong early-arrival choice was selected.'],
   restore: ['Cancelled the wrong reservation by mistake.', 'Guest confirmed they still need the reservation.'],
   'correct-date': ['Guest requested a longer stay.', 'Guest requested an earlier departure.', 'Departure date was entered incorrectly.'],
   transfer: ['Guest reported a maintenance problem.', 'Guest requested a different room.', 'Wrong room was assigned at check-in.'],

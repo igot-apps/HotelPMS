@@ -129,6 +129,11 @@ router.post('/:id/check-out', requirePermission('CanCheckOutGuest'), reservation
 router.patch('/rooms/:reservationRoomId/status', (req, res, next) => requirePermission(req.body.status === 'CheckedIn' ? 'CanCheckInGuest' : 'CanCheckOutGuest')(req, res, next), reservationController.updateReservationRoomStatus);
 // Who may extend is decided by the correction policy (managers; receptionists at the agreed rate).
 router.patch('/rooms/:reservationRoomId/extend', reservationController.extendReservationRoom);
+// Early arrival (dates and check-in saved together) and its same-day undo. Same permission as check-in.
+router.get('/rooms/:reservationRoomId/early-arrival', requirePermission('CanCheckInGuest'), reservationController.previewEarlyArrival);
+router.post('/rooms/:reservationRoomId/early-arrival', requirePermission('CanCheckInGuest'), reservationController.confirmEarlyArrival);
+router.get('/rooms/:reservationRoomId/early-arrival/undo', requirePermission('CanCheckInGuest'), reservationController.previewUndoEarlyArrival);
+router.post('/rooms/:reservationRoomId/early-arrival/undo', requirePermission('CanCheckInGuest'), reservationController.undoEarlyArrival);
 router.patch('/rooms/:reservationRoomId/occupant', requirePermission('CanCheckInGuest'), reservationController.updateOccupantName);
 router.patch('/rooms/:reservationRoomId/presence', reservationController.updateGuestPresence);
 export default router;

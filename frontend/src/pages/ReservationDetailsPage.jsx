@@ -27,6 +27,7 @@ import RefundPanel from '../components/reservations/RefundPanel';
 import ExtendStayDialog from '../components/reservations/ExtendStayDialog';
 import ShortenStayDialog from '../components/reservations/ShortenStayDialog';
 import MoveRoomDialog from '../components/reservations/MoveRoomDialog';
+import EarlyArrivalDialog from '../components/reservations/EarlyArrivalDialog';
 import RoomOccupantDialog from '../components/reservations/RoomOccupantDialog';
 import EarlyCheckoutDialog from '../components/reservations/EarlyCheckoutDialog';
 import CheckoutOwingDialog from '../components/reservations/CheckoutOwingDialog';
@@ -64,6 +65,7 @@ export default function ReservationDetailsPage() {
   const hasOverstay = Object.keys(overstayByRoom).length > 0;
   const [shortenRoom, setShortenRoom] = useState(null);
   const [moveRoom, setMoveRoom] = useState(null);
+  const [earlyArrival, setEarlyArrival] = useState(null);
   const [occupantDialog, setOccupantDialog] = useState(null);
   const [earlyCheckout, setEarlyCheckout] = useState(null);
   const [owingCheckout, setOwingCheckout] = useState(null);
@@ -329,6 +331,8 @@ export default function ReservationDetailsPage() {
             const active = ['Confirmed', 'InHouse'].includes(resData.status);
             const today = localToday(resData.property?.timezone);
             const canCheckIn = active && rr.status === 'Reserved' && Boolean(today) && String(rr.checkInDate).slice(0, 10) <= today;
+            const arrivesLater = active && rr.status === 'Reserved' && Boolean(today) && Boolean(rr.roomId) && String(rr.checkInDate).slice(0, 10) > today;
+            const canUndoEarly = active && ['Reserved', 'CheckedIn'].includes(rr.status) && Boolean(rr.originalCheckInDate) && String(rr.checkInDate).slice(0, 10) === today;
             const inRoom = active && rr.status === 'CheckedIn';
             const btn = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold';
             const overstay = inRoom ? overstayByRoom[rr.reservationRoomId] : null;
@@ -346,6 +350,7 @@ export default function ReservationDetailsPage() {
                   </div>
                 </div>
                 <p className="mt-2 text-sm text-text-muted">{new Date(rr.checkInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} → {new Date(rr.checkOutDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>
+                {rr.originalCheckInDate && <p className="text-xs text-text-muted">Early arrival · originally booked from {new Date(rr.originalCheckInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>}
                 <p className="break-words text-sm text-text"><span className="text-text-muted">Occupant: </span>{rr.occupantName || 'Not assigned'}{rr.occupantPhone ? ` · ${rr.occupantPhone}` : ''}</p>
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus === 'Out' && <div className="mt-1 text-xs text-warning-800"><p>{rr.guestOutAt ? `Out since ${new Date(rr.guestOutAt).toLocaleString()}` : 'Guest is temporarily out'}</p>{rr.expectedReturnAt && <p className="text-text-muted">Expected back {new Date(rr.expectedReturnAt).toLocaleString()}</p>}</div>}
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus !== 'Out' && rr.guestReturnedAt && <p className="mt-1 text-xs text-success-700">Back in room since {new Date(rr.guestReturnedAt).toLocaleString()}</p>}
@@ -362,12 +367,14 @@ export default function ReservationDetailsPage() {
                 {(canCheckIn || inRoom || (active && rr.status === 'Reserved')) && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {canCheckIn && <button type="button" onClick={() => setOccupantDialog({ room: rr, reservation: resData, mode: 'checkin' })} className={`${btn} bg-success-600 text-white hover:bg-success-700`}>Check in</button>}
+                    {arrivesLater && <button type="button" onClick={() => setEarlyArrival({ room: rr, mode: 'arrive' })} className={`${btn} bg-success-600 text-white hover:bg-success-700`}>Early arrival</button>}
                     {inRoom && <button type="button" onClick={() => startCheckout(rr)} className={`${btn} bg-primary-600 text-white hover:bg-primary-700`}>Check out</button>}
                     {inRoom && <button type="button" onClick={() => setExtendRoom(rr)} className={`${btn} ${overstay ? 'bg-success-600 text-white hover:bg-success-700' : 'border border-border bg-surface text-text hover:bg-secondary-50'}`}>{overstay ? 'Extend stay' : 'Extend'}</button>}
                     {inRoom && <button type="button" onClick={() => setShortenRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Shorten</button>}
                     {inRoom && <button type="button" onClick={() => setMoveRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Move to another room</button>}
                     {inRoom && (rr.guestPresenceStatus === 'Out' ? <button type="button" disabled={presenceMutation.isPending} onClick={() => presenceMutation.mutate({ roomId: rr.reservationRoomId, action: 'returned' })} className={`${btn} bg-success-600 text-white hover:bg-success-700 disabled:opacity-50`}>{presenceMutation.isPending && presenceMutation.variables?.roomId === rr.reservationRoomId ? 'Updating…' : 'Mark back in room'}</button> : <button type="button" disabled={presenceMutation.isPending} onClick={() => setPresenceDialog({ room: rr })} className={`${btn} border border-warning-300 bg-surface text-warning-800 hover:bg-warning-50 disabled:opacity-50`}>Mark temporarily out</button>)}
                     {['Reserved', 'CheckedIn'].includes(rr.status) && <button type="button" onClick={() => setOccupantDialog({ room: rr, reservation: resData, mode: 'edit' })} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Edit occupant</button>}
+                    {canUndoEarly && <button type="button" onClick={() => setEarlyArrival({ room: rr, mode: 'undo' })} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Undo early arrival</button>}
                   </div>
                 )}
               </li>
@@ -454,6 +461,7 @@ export default function ReservationDetailsPage() {
       {extendRoom && <ExtendStayDialog room={extendRoom} busy={extendMutation.isPending} onClose={() => setExtendRoom(null)} onConfirm={(date) => extendMutation.mutate(date)} />}
       {shortenRoom && <ShortenStayDialog room={shortenRoom} reservationId={resData.reservationId} timeZone={resData.property?.timezone} policyAllowsShortening={resData.property?.allowEarlyDepartureChargeReduction} onClose={() => setShortenRoom(null)} />}
       {moveRoom && <MoveRoomDialog room={moveRoom} reservation={resData} onClose={() => setMoveRoom(null)} />}
+      {earlyArrival && <EarlyArrivalDialog {...earlyArrival} reservation={resData} onClose={() => setEarlyArrival(null)} />}
       {occupantDialog && <RoomOccupantDialog key={`${occupantDialog.room.reservationRoomId}-${occupantDialog.mode}`} {...occupantDialog} busy={roomActionMutation.isPending || occupantMutation.isPending} onClose={() => setOccupantDialog(null)} onSubmit={(details) => occupantDialog.mode === 'checkin' ? roomActionMutation.mutateAsync({ roomId: occupantDialog.room.reservationRoomId, status: 'CheckedIn', ...details }) : occupantMutation.mutateAsync({ roomId: occupantDialog.room.reservationRoomId, ...details })} />}
       {earlyCheckout && <EarlyCheckoutDialog key={earlyCheckout.room.reservationRoomId} {...earlyCheckout} onClose={() => setEarlyCheckout(null)} onCheckOut={async () => { await completeCheckout(earlyCheckout.room); setEarlyCheckout(null); }} />}
       {owingCheckout && <CheckoutOwingDialog key={owingCheckout.room.reservationRoomId} roomNumber={owingCheckout.room.room?.roomNumber || owingCheckout.room.roomNumberSnapshot} guestName={owingCheckout.room.occupantName || resData.guestNameSnapshot || resData.propertyGuest?.fullName || 'Guest'} code={resData.confirmationCode} balanceDue={owingCheckout.balanceDue} lateText={owingCheckout.lateText} onClose={() => setOwingCheckout(null)} onTakePayment={() => { setOwingCheckout(null); openPanel('payments'); }} onCheckOut={async (overrideReason, departureNote) => { await completeCheckout(owingCheckout.room, { overrideReason, departureNote }); toast.success(`Checked out. GHS ${Number(owingCheckout.balanceDue).toFixed(2)} is still owed.`); setOwingCheckout(null); }} />}

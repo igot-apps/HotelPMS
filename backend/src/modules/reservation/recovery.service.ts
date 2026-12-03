@@ -12,9 +12,9 @@ import { cancellationRefund, hotelIsNonRefundable, paidAtHotel } from './refund-
 
 export type Actor = { userId: number; propertyId: number };
 export const correctionVersion = (res: any): string => [res.updatedAt.toISOString(), ...[...res.reservationRooms].sort((a, b) => a.reservationRoomId - b.reservationRoomId).map((room: any) => `${room.reservationRoomId}:${room.updatedAt.toISOString()}`)].join('|');
-const money = (value: unknown) => Math.round(Number(value || 0) * 100) / 100;
+export const money = (value: unknown) => Math.round(Number(value || 0) * 100) / 100;
 const snapshot = (value: unknown) => JSON.parse(JSON.stringify(value));
-const reasonText = (value: unknown) => {
+export const reasonText = (value: unknown) => {
   if (typeof value !== 'string' || value.trim().length < 5 || value.trim().length > 500) {
     throw new Error('Enter a correction reason between 5 and 500 characters.');
   }
@@ -22,7 +22,7 @@ const reasonText = (value: unknown) => {
 };
 
 // Retry serialization conflicts; never partially commit a correction.
-async function atomic<T>(work: (tx: any) => Promise<T>): Promise<T> {
+export async function atomic<T>(work: (tx: any) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       let released: number[] = [];
@@ -40,7 +40,7 @@ async function atomic<T>(work: (tx: any) => Promise<T>): Promise<T> {
 }
 // Rooms set to "needs cleaning" inside a transaction, announced once it commits.
 const releasedRooms = new WeakMap<object, number[]>();
-async function booking(tx: any, id: string, actor: Actor) {
+export async function booking(tx: any, id: string, actor: Actor) {
   const rows = await tx.$queryRaw`SELECT "reservationId" FROM reservations WHERE "reservationId" = ${id} AND "propertyId" = ${actor.propertyId} FOR UPDATE`;
   if (!rows.length) throw new Error('Reservation not found for this hotel.');
   const user = await tx.user.findFirst({ where: { userId: actor.userId, ...atProperty(actor.propertyId), isActive: true }, include: { role: true } });
@@ -49,21 +49,21 @@ async function booking(tx: any, id: string, actor: Actor) {
   return { res, user };
 }
 // actor null = done automatically by the system (e.g. reservation expiry).
-async function audit(tx: any, actor: Actor | null, id: string, action: string, reason: string, before: unknown, after: unknown) {
+export async function audit(tx: any, actor: Actor | null, id: string, action: string, reason: string, before: unknown, after: unknown) {
   await tx.auditLog.create({ data: { propertyId: actor?.propertyId ?? null, userId: actor?.userId ?? null, entityType: 'Reservation', action,
     oldData: snapshot({ reservationId: id, value: before }),
     newData: snapshot({ reservationId: id, reason, value: after }),
   } });
 }
-async function lockRooms(tx: any, ids: number[]) {
+export async function lockRooms(tx: any, ids: number[]) {
   for (const id of [...new Set(ids)].sort((a, b) => a - b)) {
     await tx.$queryRaw`SELECT "roomId" FROM rooms WHERE "roomId" = ${id} FOR UPDATE`;
   }
 }
-const shortDate = (value: Date) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export const shortDate = (value: Date) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 // Throws a clear, actionable message naming the stay that blocks the room. The blocking stay is in the
 // same room, so always the same hotel.
-async function noConflict(tx: any, roomId: number, stayId: number, from: Date, to: Date, occupying = false) {
+export async function noConflict(tx: any, roomId: number, stayId: number, from: Date, to: Date, occupying = false) {
   const clash = await tx.reservationRoom.findFirst({ where: {
     roomId, reservationRoomId: { not: stayId }, status: { in: ['Reserved', 'CheckedIn'] },
     reservation: { status: { in: ['Pending', 'Confirmed', 'InHouse'] } },
@@ -88,7 +88,7 @@ async function arrivalDue(tx: any, propertyId: number, stay: any) {
   if (dateOnly(stay.checkOutDate) <= today) throw expiredError();
   if (dateOnly(stay.checkInDate) > today) throw Object.assign(new Error(`Room ${stay.room?.roomNumber || stay.roomNumberSnapshot || ''} arrives on ${shortDate(stay.checkInDate)}; it cannot be checked in before its arrival date. If the guest is here early, change the booking's arrival date first.`), { statusCode: 409, code: 'ARRIVAL_NOT_DUE' });
 }
-const dateOnly = (value: Date) => new Date(value).toISOString().slice(0, 10);
+export const dateOnly = (value: Date) => new Date(value).toISOString().slice(0, 10);
 // Restoring a whole cancelled booking: on or after the departure date
 // (hotel calendar) no night is left, so a new reservation is needed. Otherwise only the nights still ahead
 // need the room; nights already passed cannot be used anyway. Returns the first night to check.
@@ -96,11 +96,11 @@ function restoreFrom(stay: any, today: string, label: string) {
   if (dateOnly(stay.checkOutDate) <= today) throw new Error(`${label}: the booked dates have ended (departure was ${dateOnly(stay.checkOutDate)}). Create a new reservation for this guest instead.`);
   return new Date(Math.max(new Date(stay.checkInDate).getTime(), new Date(`${today}T00:00:00.000Z`).getTime()));
 }
-async function hotelToday(tx: any, propertyId: number) {
+export async function hotelToday(tx: any, propertyId: number) {
   const timeZone = (await tx.property.findUnique({ where: { propertyId }, select: { timezone: true } }))?.timezone || 'Africa/Accra';
   return hotelDate(new Date(), timeZone);
 }
-async function availableInventory(tx: any, roomId: number | null, propertyId: number, clean = false) {
+export async function availableInventory(tx: any, roomId: number | null, propertyId: number, clean = false) {
   if (roomId === null) throw new Error('This stay has no active room. It cannot be restored or moved.');
   const room = await tx.room.findFirst({ where: { roomId, propertyId }, include: { roomType: true } });
   if (!room || !room.roomType.isActive || room.operationalStatus === 'Maintenance') throw new Error('The room is missing, inactive, or under maintenance.');
@@ -134,7 +134,7 @@ export function repriceDeparture(res: any, selected: any[], date: Date, penaltyP
   return { revised, totalAmount, credit, penaltyKept: money(kept * scale) };
 }
 
-async function derive(tx: any, id: string) {
+export async function derive(tx: any, id: string) {
   const rooms = await tx.reservationRoom.findMany({ where: { reservationId: id } });
   // Expired rooms (stored as 'NoShow': the guest never arrived before the departure date) do not keep the
   // booking open. The booking is only expired ('NoShow') when every remaining room expired (nobody stayed);
@@ -145,7 +145,7 @@ async function derive(tx: any, id: string) {
     : !active.length && rooms.some((r: any) => r.status === 'NoShow') ? 'NoShow' : 'Confirmed';
   await tx.reservation.update({ where: { reservationId: id }, data: { status } });
 }
-async function releaseOccupiedRoom(tx: any, stay: any) {
+export async function releaseOccupiedRoom(tx: any, stay: any) {
   if (stay.roomId === null || stay.status !== 'CheckedIn') return;
   const other = await tx.reservationRoom.findFirst({ where: { roomId: stay.roomId, reservationRoomId: { not: stay.reservationRoomId }, status: 'CheckedIn' } });
   if (!other) {
@@ -195,6 +195,31 @@ export async function cancelSafely(id: string, actor: Actor, reason = 'Staff can
   return cancelled;
 }
 
+// The check-in rules for one room, shared by normal check-in and early arrival. Runs inside the caller's transaction.
+export async function checkInStay(tx: any, actor: Actor, res: any, stay: any, details: any) {
+  await arrivalDue(tx, actor.propertyId, stay);
+  const occupant = occupantDetails(details.occupantName, details.occupantPhone);
+  let occupantConfirmation: any = await confirmOccupant(tx, actor.propertyId, stay, occupant, details.duplicateOccupantConfirmation, true);
+  const room = await availableInventory(tx, stay.roomId, actor.propertyId);
+  if (!['Clean', 'Inspected'].includes(room.housekeepingStatus)) {
+    if (details.uncleanRoomConfirmed !== true) {
+      throw Object.assign(new Error(`Room ${room.roomNumber} ${room.housekeepingStatus === 'Dirty' ? 'needs cleaning' : 'is not ready yet'}. Confirm to check the guest in anyway.`), {
+        statusCode: 409, code: 'ROOM_NOT_CLEAN', details: { roomNumber: room.roomNumber, housekeepingStatus: room.housekeepingStatus },
+      });
+    }
+    occupantConfirmation = { ...occupantConfirmation, uncleanRoomConfirmed: room.housekeepingStatus };
+    await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Room', action: 'HousekeepingStatusChanged',
+      oldData: { roomId: stay.roomId, status: room.housekeepingStatus },
+      newData: { roomId: stay.roomId, propertyId: actor.propertyId, status: 'Clean', reason: 'Staff confirmed the room was ready during check-in', reservationId: res.reservationId },
+    } });
+  }
+  await noConflict(tx, stay.roomId, stay.reservationRoomId, stay.checkInDate, stay.checkOutDate, true);
+  const data = { status: 'CheckedIn', actualCheckIn: new Date(), actualCheckOut: null, ...occupant,
+    guestPresenceStatus: 'InRoom', guestOutAt: null, expectedReturnAt: null };
+  await tx.room.update({ where: { roomId: stay.roomId }, data: { operationalStatus: 'Occupied', ...(!['Clean', 'Inspected'].includes(room.housekeepingStatus) ? { housekeepingStatus: 'Clean' } : {}) } });
+  return { data, occupantConfirmation };
+}
+
 export async function transitionStay(stayId: number, status: string, actor: Actor, details: any = {}) {
   const initial = await prisma.reservationRoom.findUnique({ where: { reservationRoomId: stayId }, select: { reservationId: true } });
   if (!initial) throw new Error('Reservation room not found.');
@@ -210,26 +235,7 @@ export async function transitionStay(stayId: number, status: string, actor: Acto
     let reason = 'Normal room lifecycle transition';
     let creditReason = '';
     if (status === 'CheckedIn' && stay.status === 'Reserved') {
-      await arrivalDue(tx, actor.propertyId, stay);
-      const occupant = occupantDetails(details.occupantName, details.occupantPhone);
-      occupantConfirmation = await confirmOccupant(tx, actor.propertyId, stay, occupant, details.duplicateOccupantConfirmation, true);
-      const room = await availableInventory(tx, stay.roomId, actor.propertyId);
-      if (!['Clean', 'Inspected'].includes(room.housekeepingStatus)) {
-        if (details.uncleanRoomConfirmed !== true) {
-          throw Object.assign(new Error(`Room ${room.roomNumber} ${room.housekeepingStatus === 'Dirty' ? 'needs cleaning' : 'is not ready yet'}. Confirm to check the guest in anyway.`), {
-            statusCode: 409, code: 'ROOM_NOT_CLEAN', details: { roomNumber: room.roomNumber, housekeepingStatus: room.housekeepingStatus },
-          });
-        }
-        occupantConfirmation = { ...occupantConfirmation, uncleanRoomConfirmed: room.housekeepingStatus };
-        await tx.auditLog.create({ data: { propertyId: actor.propertyId, userId: actor.userId, entityType: 'Room', action: 'HousekeepingStatusChanged',
-          oldData: { roomId: stay.roomId, status: room.housekeepingStatus },
-          newData: { roomId: stay.roomId, propertyId: actor.propertyId, status: 'Clean', reason: 'Staff confirmed the room was ready during check-in', reservationId: res.reservationId },
-        } });
-      }
-      await noConflict(tx, stay.roomId, stayId, stay.checkInDate, stay.checkOutDate, true);
-      data = { status, actualCheckIn: new Date(), actualCheckOut: null, ...occupant,
-        guestPresenceStatus: 'InRoom', guestOutAt: null, expectedReturnAt: null };
-      await tx.room.update({ where: { roomId: stay.roomId }, data: { operationalStatus: 'Occupied', ...(!['Clean', 'Inspected'].includes(room.housekeepingStatus) ? { housekeepingStatus: 'Clean' } : {}) } });
+      ({ data, occupantConfirmation } = await checkInStay(tx, actor, res, stay, details));
     } else if (status === 'CheckedOut' && stay.status === 'CheckedIn') {
       // The balance belongs to the whole booking. While other rooms of the booking are still checked in,
       // one room may leave without the money-owed reason; the last occupied room applies the usual rule.

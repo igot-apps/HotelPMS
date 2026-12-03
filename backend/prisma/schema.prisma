@@ -577,6 +577,7 @@ model ReservationRoom {
   roomNumberSnapshot  String?   @db.VarChar(20)
   roomTypeNameSnapshot String?  @db.VarChar(100)
   checkInDate         DateTime
+  originalCheckInDate DateTime? // scheduled arrival before an early arrival moved it
   checkOutDate        DateTime
   originalCheckOutDate DateTime?
   agreedPricePerNight Decimal   @db.Decimal(10, 2)

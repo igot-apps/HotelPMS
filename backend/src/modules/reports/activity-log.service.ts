@@ -18,6 +18,7 @@ const LABELS: Record<string, string> = {
   ReservationCancelled: 'Booking cancelled', CreditCheckoutApproved: 'Checked out with money owed',
   'Correction:correct-date': 'Correction: departure date', 'Correction:undo-checkin': 'Correction: undo check-in',
   'Correction:undo-checkout': 'Correction: undo checkout', 'Correction:restore': 'Correction: restore booking',
+  'Correction:early-arrival': 'Early arrival: dates changed and checked in', 'Correction:undo-early-arrival': 'Early arrival undone',
   'Correction:transfer': 'Correction: room move', 'Correction:correct-payment': 'Correction: payment',
   'Correction:credit-checkout': 'Correction: checkout with money owed', 'Correction:record-departure': 'Correction: record departure',
   CorrectionRequested: 'Correction requested', CorrectionRequestApproved: 'Request approved', CorrectionRequestRejected: 'Request rejected',
@@ -59,6 +60,7 @@ function detailOf(action: string, data: any, roomNumber?: string | null): string
   if (room) parts.push(`Room ${room}`);
   if (data?.roomNumbers?.length) parts.push(`${data.roomNumbers.length > 1 ? 'Rooms' : 'Room'} ${data.roomNumbers.join(', ')}`);
   if (data?.value?.rooms?.length) parts.push(data.value.rooms.join(', '));
+  if (action.endsWith('early-arrival') && data?.value?.summary) parts.push(data.value.summary);
   const late = Number(data?.value?.lateMinutes || 0);
   if (late > 0) parts.push(`${late >= 1440 ? `${Math.floor(late / 1440)}d ` : ''}${late >= 60 ? `${Math.floor((late % 1440) / 60)}h ` : ''}${late % 60}m late`);
   if (data?.amount != null) parts.push(`GHS ${Number(data.amount).toFixed(2)}${data.method ? ` · ${data.method}` : ''}`);

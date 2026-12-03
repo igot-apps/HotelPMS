@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import * as reservationService from './reservation.service';
 import { parseBookingFilters } from './booking-views';
 import { updateOccupantDetails } from './recovery.service';
+import * as earlyArrival from './early-arrival.service';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { safePagination } from '../../shared/utils/pagination';
 
@@ -251,6 +252,19 @@ export const extendReservationRoom = async (req: AuthRequest, res: Response) => 
     });
   }
 };
+
+const earlyArrivalAction = (work: (stayId: number, actor: { userId: number; propertyId: number }, body: any) => Promise<any>) =>
+  async (req: AuthRequest, res: Response) => {
+    try {
+      return res.json({ success: true, data: await work(Number(req.params.reservationRoomId), { userId: req.user!.userId, propertyId: req.user!.propertyId }, req.body || {}) });
+    } catch (error: any) {
+      return res.status(error.statusCode || 400).json({ success: false, message: error.message, code: error.code, details: error.details });
+    }
+  };
+export const previewEarlyArrival = earlyArrivalAction(earlyArrival.previewEarlyArrival);
+export const confirmEarlyArrival = earlyArrivalAction(earlyArrival.confirmEarlyArrival);
+export const previewUndoEarlyArrival = earlyArrivalAction(earlyArrival.previewUndoEarlyArrival);
+export const undoEarlyArrival = earlyArrivalAction(earlyArrival.undoEarlyArrival);
 
 export const updateOccupantName = async (req: AuthRequest, res: Response) => {
   try {
