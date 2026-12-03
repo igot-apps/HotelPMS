@@ -10,6 +10,7 @@ const failure = (message: string, statusCode = 400) => Object.assign(new Error(m
 // Verifying: the code is being checked and the prompt may be on its way.
 const activeStatuses = ['Initializing', 'OtpRequired', 'Verifying', 'Pending', 'Unknown'];
 const recoveryDelayMs = 30000;
+const codeReuseMs = 5 * 60 * 1000; // an SMS code this recent is offered again instead of asking Moolre for another
 
 async function ownedBooking(propertyCode: string, reservationId: string, guestId: number) {
   const booking = await prisma.reservation.findFirst({ where: { reservationId, platformGuestId: guestId, property: { propertyCode } } });
@@ -93,7 +94,7 @@ async function releasedOrPaid(propertyCode: string, reservationId: string, guest
   return null;
 }
 
-export async function initializeGuestPayment(propertyCode: string, reservationId: string, guest: { guestId: number }, payment: { phone?: unknown; network?: unknown }) {
+export async function initializeGuestPayment(propertyCode: string, reservationId: string, guest: { guestId: number }, payment: { phone?: unknown; network?: unknown; newCode?: unknown }) {
   const payer = normalizePayer(payment.phone);
   const channel = normalizeChannel(payment.network);
   if (!payer) throw failure('Enter a valid 10-digit mobile money number, e.g. 0241234567.');
@@ -120,6 +121,10 @@ export async function initializeGuestPayment(propertyCode: string, reservationId
         const attempt = await tx.guestPaymentAttempt.update({ where: { attemptId: existing.attemptId }, data: { status: 'Initializing', amount, currency: 'GHS', payer, channel } });
         return { status: 'new' as const, attempt };
       } else if (existing.status === 'OtpRequired' && checked.checkedReference === existing.reference && checked.status === 'otp_required') {
+        if (payment.newCode !== true && !changedBalance && existing.payer === payer && existing.channel === channel && Date.now() - existing.createdAt.getTime() < codeReuseMs) {
+          if (!bookingOpen) throw new OnlineBookingPausedError();
+          return { status: 'otp_required' as const, reference: existing.reference, message: `We already sent a code by SMS to ${maskPhone(payer)}. Enter it here.` };
+        }
         // Only an SMS code was sent; no prompt ever reached the phone. Keep the old reference for
         // reconciliation and start fresh (e.g. a different number or an expired code).
         await tx.guestPaymentAttempt.update({ where: { attemptId: existing.attemptId }, data: { status: 'Superseded' } });

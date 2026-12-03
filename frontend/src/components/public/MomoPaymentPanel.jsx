@@ -123,6 +123,7 @@ export default function MomoPaymentPanel({ propertyCode, reservationId, amount, 
     if (busy) return;
     run(() => api.post(`/public/${propertyCode}/payments/initialize`, { reservationId, phone, network }, { skipErrorToast: true }));
   };
+  const sendNewCode = () => run(() => api.post(`/public/${propertyCode}/payments/initialize`, { reservationId, phone, network, newCode: true }, { skipErrorToast: true }));
   const submitOtp = (e) => {
     e.preventDefault();
     if (busy) return;
@@ -165,6 +166,7 @@ export default function MomoPaymentPanel({ propertyCode, reservationId, amount, 
           <button type="button" onClick={submitOtp} disabled={busy || otp.length < 4} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-700 disabled:opacity-50">
             {busy ? <><Loader2 size={16} className="animate-spin" /> Checking code…</> : 'Confirm code'}
           </button>
+          <button type="button" onClick={sendNewCode} disabled={busy} className="min-h-11 w-full text-center text-xs font-semibold text-primary-700 hover:underline">Send a new code</button>
           <button type="button" onClick={() => { setStep('form'); setError(''); }} disabled={busy} className="w-full text-center text-xs font-semibold text-text-muted hover:underline">Use a different number</button>
         </div>
       )}

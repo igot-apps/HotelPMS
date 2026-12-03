@@ -530,7 +530,7 @@ router.post('/:propertyCode/payments/initialize', requireBookingGuest, idempoten
   try {
     if (typeof req.body.reservationId !== 'string') return res.status(400).json({ success: false, message: 'Reservation ID is required.' });
     return res.json({ success: true, data: await initializeGuestPayment(
-      req.params.propertyCode, req.body.reservationId, req.bookingGuest, { phone: req.body.phone, network: req.body.network },
+      req.params.propertyCode, req.body.reservationId, req.bookingGuest, { phone: req.body.phone, network: req.body.network, newCode: req.body.newCode === true },
     ) });
   } catch (error: any) {
     return res.status(error.statusCode || 400).json({ success: false, code: error instanceof OnlineBookingPausedError ? error.code : undefined, message: error.message || 'Could not start payment. Check payment status before retrying.' });

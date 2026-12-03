@@ -115,4 +115,25 @@ describe('Moolre guest payment flow', () => {
     expect(result.status).toBe('failed');
     expect(updates()).toContainEqual({ where: { attemptId: 8, status: { in: ['Initializing'] } }, data: { status: 'Failed' } });
   });
+
+  it('offers the code already sent instead of asking for another SMS', async () => {
+    const start = (existing: any, payment: any = {}) => {
+      (prisma.guestPaymentAttempt.findFirst as any).mockResolvedValue(existing);
+      tx.guestPaymentAttempt.findFirst.mockResolvedValue(existing);
+      return initializeGuestPayment('h', 'r1', { guestId: 1 }, { phone: '0240000111', network: 'MTN', ...payment }) as Promise<any>;
+    };
+    const { verifyGuestPayment } = require('../src/modules/payment/guest-payment.service');
+    verifyGuestPayment.mockResolvedValue({ status: 'not_found' });
+    const recent = { ...attempt, createdAt: new Date() };
+    expect(await start(recent)).toMatchObject({ status: 'otp_required', reference });
+    expect(post).not.toHaveBeenCalled(); expect(tx.guestPaymentAttempt.create).not.toHaveBeenCalled();
+    // A new code, another number, another network, a changed amount or an old code all ask Moolre again.
+    post.mockResolvedValue(reply('TP14'));
+    await start(recent, { newCode: true });
+    await start(recent, { phone: '0240000222' });
+    await start(recent, { network: 'AT' });
+    await start({ ...recent, amount: 150 });
+    await start({ ...recent, createdAt: new Date(Date.now() - 6 * 60 * 1000) });
+    expect(post).toHaveBeenCalledTimes(5); expect(tx.guestPaymentAttempt.create).toHaveBeenCalledTimes(5);
+  });
 });
