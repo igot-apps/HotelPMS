@@ -15,7 +15,19 @@ const tokenData = () => {
   return { token, invitationTokenHash: digest(token), invitationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) };
 };
 
-export async function inviteStaff(propertyId: number, data: any) {
+// Hotel and sender shown in the email. A lookup problem never blocks the invitation.
+async function emailDetails(propertyId: number, invitedBy: number | undefined, staffName: string, role?: string) {
+  try {
+    const property = await prisma.property.findUnique({ where: { propertyId }, select: { propertyName: true } });
+    const inviter = invitedBy ? await prisma.user.findUnique({ where: { userId: invitedBy }, select: { fullName: true, email: true } }) : null;
+    return { hotelName: property?.propertyName, staffName, role, inviterName: inviter?.fullName, replyTo: inviter?.email };
+  } catch (error) {
+    console.warn('Staff invitation details unavailable', { propertyId, error });
+    return { staffName, role };
+  }
+}
+
+export async function inviteStaff(propertyId: number, data: any, invitedBy?: number) {
   if (!propertyId) throw new Error('A hotel account is required.');
   if (!data.fullName?.trim() || !data.username?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email || '')) {
     throw new Error('Name, username, and a valid email are required.');
@@ -52,7 +64,7 @@ export async function inviteStaff(propertyId: number, data: any) {
   }, select: { userId: true } });
   let delivery;
   try {
-    delivery = await deliverStaffInvitation(email, token, fields.invitationTokenHash);
+    delivery = await deliverStaffInvitation(email, token, fields.invitationTokenHash, await emailDetails(propertyId, invitedBy, data.fullName.trim(), roleName));
   } catch (error) {
     console.error('Staff invitation delivery failed', { userId: user.userId, error });
     delivery = { mode: 'failed' as const, to: email, message: deliveryFailureMessage(error) };
@@ -60,14 +72,14 @@ export async function inviteStaff(propertyId: number, data: any) {
   return { user, delivery };
 }
 
-export async function resendInvitation(propertyId: number, userId: number) {
-  const user = await prisma.user.findFirst({ where: { userId, propertyId, invitationPending: true } });
+export async function resendInvitation(propertyId: number, userId: number, invitedBy?: number) {
+  const user = await prisma.user.findFirst({ where: { userId, propertyId, invitationPending: true }, include: { role: { select: { roleName: true } } } });
   if (!user?.email) throw new Error('Pending invitation not found.');
   const { token, ...fields } = tokenData();
   const updated = await prisma.user.updateMany({ where: { userId, propertyId, invitationPending: true }, data: fields });
   if (!updated.count) throw new Error('Invitation is no longer pending.');
   try {
-    const delivery = await deliverStaffInvitation(user.email, token, fields.invitationTokenHash);
+    const delivery = await deliverStaffInvitation(user.email, token, fields.invitationTokenHash, await emailDetails(propertyId, invitedBy, user.fullName, user.role?.roleName));
     return { delivery };
   } catch (error) {
     console.error('Staff invitation resend failed', { userId, error });

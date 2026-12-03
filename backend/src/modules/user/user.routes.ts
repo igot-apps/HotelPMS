@@ -33,14 +33,14 @@ router.use(authorize(PERMISSIONS.CAN_MANAGE_STAFF_AND_ROLES));
 
 router.post('/invitations', async (req: import('../../shared/middleware/auth.middleware').AuthRequest, res) => {
   try {
-    return res.status(201).json({ success: true, data: await invitations.inviteStaff(req.user!.propertyId!, req.body) });
+    return res.status(201).json({ success: true, data: await invitations.inviteStaff(req.user!.propertyId!, req.body, req.user!.userId) });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.code === 'P2002' ? 'Username or email already exists.' : error.message });
   }
 });
 router.post('/:id/resend-invitation', async (req: import('../../shared/middleware/auth.middleware').AuthRequest, res) => {
   try {
-    return res.json({ success: true, data: await invitations.resendInvitation(req.user!.propertyId!, Number(req.params.id)) });
+    return res.json({ success: true, data: await invitations.resendInvitation(req.user!.propertyId!, Number(req.params.id), req.user!.userId) });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.message });
   }

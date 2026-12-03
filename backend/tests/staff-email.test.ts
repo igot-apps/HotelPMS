@@ -1,5 +1,5 @@
 import { jest, test, expect, beforeEach, afterEach } from '@jest/globals';
-import { deliverStaffInvitation } from '../src/shared/utils/staffEmail';
+import { buildStaffInvitation, deliverStaffInvitation, deliverStaffPasswordReset, hotelSender } from '../src/shared/utils/staffEmail';
 import { Resend } from 'resend';
 
 jest.mock('resend', () => ({ Resend: jest.fn() }));
@@ -51,4 +51,41 @@ test('rejects a Resend API error', async () => {
   process.env.RESEND_FROM_EMAIL = 'staff@mail.example.test';
   send.mockResolvedValue({ data: null, error: { message: 'Invalid sender' } });
   await expect(deliverStaffInvitation('staff@example.test', 'fixture-token')).rejects.toThrow('Invalid sender');
+});
+
+const FROM = 'HideOut24 <staff@hideout24.com>';
+test.each([
+  ['OB-hotel', '"OB-hotel" <ob-hotel@hideout24.com>'],
+  ['Hôtel Élite & Spa', '"Hôtel Élite & Spa" <hotel-elite-spa@hideout24.com>'],
+  ['Support', '"Support" <staff@hideout24.com>'],
+  ['Evil" <a@evil.test>\r\nBcc: x', '"Evil aevil.test Bcc: x" <evil-aevil-test-bcc-x@hideout24.com>'],
+  ['Hide Out 24 Security', FROM], ['东京', FROM], ['', FROM], [null, FROM],
+])('builds a safe sender for %j', (name, expected) => { expect(hotelSender(FROM, name)).toBe(expected); });
+test("keeps Resend's shared test address", () => { expect(hotelSender('onboarding@resend.dev', 'OB-hotel')).toBe('"OB-hotel" <onboarding@resend.dev>'); });
+test('invitation names the hotel, person, role and inviter, with replies to the inviter', async () => {
+  delete process.env.STAFF_EMAIL_MODE; process.env.RESEND_API_KEY = 'fixture-key'; process.env.RESEND_FROM_EMAIL = 'staff@hideout24.com';
+  send.mockResolvedValue({ data: { id: 'x' }, error: null });
+  await deliverStaffInvitation('s@example.test', 't', undefined, { hotelName: 'OB-hotel', staffName: 'Ama', role: 'Receptionist', inviterName: 'Obinim', replyTo: 'boss@example.test' });
+  const sent: any = send.mock.calls[0][0];
+  expect(sent).toMatchObject({ from: '"OB-hotel" <ob-hotel@hideout24.com>', replyTo: 'boss@example.test', subject: 'Obinim invited you to join OB-hotel' });
+  for (const part of ['Hello Ama', 'Receptionist', '24 hours', 'Sent by HideOut24 for OB-hotel']) { expect(sent.text).toContain(part); expect(sent.html).toContain(part); }
+});
+test('never uses an invalid reply address', async () => {
+  delete process.env.STAFF_EMAIL_MODE; process.env.RESEND_API_KEY = 'fixture-key'; process.env.RESEND_FROM_EMAIL = 'staff@hideout24.com';
+  send.mockResolvedValue({ data: { id: 'x' }, error: null });
+  await deliverStaffInvitation('s@example.test', 't', undefined, { hotelName: 'H', replyTo: 'a@b.test, c@d.test' });
+  expect(send.mock.calls[0][0]).not.toHaveProperty('replyTo');
+});
+test('escapes names in the html and keeps the subject on one line', () => {
+  const mail = buildStaffInvitation('https://x.test/staff/setup#t', { hotelName: 'A<script>\r\nB', staffName: '<b>Ama</b>', inviterName: 'O\nK' });
+  expect(mail.html).not.toContain('<script>'); expect(mail.html).not.toContain('<b>Ama');
+  expect(mail.subject).not.toMatch(/[\r\n]/);
+});
+test('password reset uses the hotel sender and has no reply address', async () => {
+  delete process.env.STAFF_EMAIL_MODE; process.env.RESEND_API_KEY = 'fixture-key'; process.env.RESEND_FROM_EMAIL = 'staff@hideout24.com';
+  send.mockResolvedValue({ data: { id: 'x' }, error: null });
+  await deliverStaffPasswordReset('s@example.test', 'tok', { hotelName: 'OB-hotel', staffName: 'Ama' });
+  const sent: any = send.mock.calls[0][0];
+  expect(sent).toMatchObject({ from: '"OB-hotel" <ob-hotel@hideout24.com>', subject: 'Reset your OB-hotel staff password' });
+  expect(sent.text).toContain('/staff/reset-password#tok'); expect(sent.html).toContain('30 minutes'); expect(sent).not.toHaveProperty('replyTo');
 });

@@ -11,7 +11,7 @@ export async function requestStaffPasswordReset(email: unknown): Promise<void> {
   }
   const user = await prisma.user.findUnique({
     where: { email: email.trim().toLowerCase() },
-    select: { userId: true, email: true, isActive: true, invitationPending: true, propertyId: true, isPlatformAdmin: true, property: { select: { isActive: true, status: true } } },
+    select: { userId: true, email: true, fullName: true, isActive: true, invitationPending: true, propertyId: true, isPlatformAdmin: true, property: { select: { propertyName: true, isActive: true, status: true } } },
   });
   if (!user?.isActive || user.invitationPending || !user.propertyId || user.isPlatformAdmin || !user.property?.isActive || user.property.status !== 'Active' || !user.email) return;
 
@@ -21,7 +21,7 @@ export async function requestStaffPasswordReset(email: unknown): Promise<void> {
     data: { passwordResetTokenHash: digest(token), passwordResetExpiresAt: new Date(Date.now() + 30 * 60_000) },
   });
   try {
-    await deliverStaffPasswordReset(user.email, token);
+    await deliverStaffPasswordReset(user.email, token, { hotelName: user.property.propertyName, staffName: user.fullName });
   } catch (error) {
     console.error('Staff password reset delivery failed', { userId: user.userId, error });
   }
