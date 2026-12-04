@@ -14,7 +14,7 @@ export default function ReservationRecoveryPanel({ reservation, embedded = false
   const id = reservation.reservationId;
   const [form, setForm] = useState({ action: initialAction ? initialAction : reservation.status === 'NoShow' ? 'correct-payment' : reservation.status === 'Cancelled' ? 'restore' : reservation.reservationRooms?.some(stay => stay.status === 'CheckedIn') ? 'undo-checkin' : reservation.reservationRooms?.some(stay => stay.status === 'CheckedOut') ? 'undo-checkout' : 'correct-date', stayId: initialStayId ? String(initialStayId) : '', targetRoomId: '', paymentId: '', newAmount: '', newMethod: '', newPaymentDate: '', targetConfirmationCode: '', newCheckOutDate: '', newCheckInDate: '', option: 'keepNights', newPrice: '', reason: '' });
   const [preview, setPreview] = useState(null);
-  const [stayIds, setStayIds] = useState(initialStayId && initialAction === 'change-arrival' ? [Number(initialStayId)] : []);
+  const [stayIds, setStayIds] = useState(initialStayId && ['change-arrival', 'correct-date'].includes(initialAction) ? [Number(initialStayId)] : []);
   const multiRoom = ['undo-checkin', 'undo-checkout', 'correct-date', 'credit-checkout', 'change-arrival'].includes(form.action);
   const [pendingRequest, setPendingRequest] = useState(false);
   const access = useQuery({ queryKey: ['correctionAccess', userId], queryFn: async () => (await api.get('/reservations/correction-access')).data.data, refetchInterval: 15000 });
