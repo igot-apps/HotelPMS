@@ -3,6 +3,7 @@ import { addDays, defaultToday } from '../../lib/period';
 import useServerClock from '../../lib/useServerClock';
 import { X, Loader2, AlertCircle, Check, ChevronLeft, ChevronRight, CreditCard, UserPlus, Printer } from 'lucide-react';
 import { getAvailableRooms } from '../../api/rooms';
+import AmenityTags from './AmenityTags';
 import { getGuests, lookupGuestByPhone, createGuest, updateGuest } from '../../api/guests';
 import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
@@ -535,6 +536,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                           <span className="text-lg font-bold text-text">{room.roomNumber}</span>
                         </div>
                         <p className="text-xs text-text-muted mb-3">Floor {room.floor} · {room.roomType.typeName}</p>
+                        <AmenityTags roomType={room.roomType} max={3} className="mb-3" />
                         <div className="border-t border-border pt-2 mt-auto">
                           <p className="text-sm font-bold text-primary-600">GHS {formatCurrency(price)} / night</p>
                           <p className="text-xs text-text-muted">{nights} night{nights > 1 ? 's' : ''} = GHS {formatCurrency(price * nights)}</p>

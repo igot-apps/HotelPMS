@@ -463,6 +463,9 @@ export default function ReservationsPage() {
             : <p className="mt-1 text-sm text-text-muted">Total matching: <span className="font-bold text-text">{total ?? '–'}</span></p>}
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <Link to="/availability" className="inline-flex min-h-11 items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 border border-border bg-surface text-text text-sm font-semibold rounded-lg hover:bg-secondary-50 transition">
+          <Search size={16} /> Check availability
+        </Link>
         <button onClick={() => setLateEntry(true)} className="inline-flex min-h-11 items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 border border-border bg-surface text-text text-sm font-semibold rounded-lg hover:bg-secondary-50 transition">
           Late entry
         </button>

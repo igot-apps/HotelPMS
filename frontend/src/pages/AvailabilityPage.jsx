@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, defaultToday } from '../lib/period';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import AmenityTags from '../components/reservations/AmenityTags';
 import { getAvailableRooms } from '../api/rooms';
 import { createReservation } from '../api/reservations';
 import { recordPayment } from '../api/payments';
@@ -332,6 +333,7 @@ export default function AvailabilityPage() {
                           <Users size={14} />
                           <span>Up to {room.roomType?.maxOccupancy || 2} Guests</span>
                         </div>
+                        <AmenityTags roomType={room.roomType} className="pt-1" />
                       </div>
                       
                       {/* Pricing Display */}

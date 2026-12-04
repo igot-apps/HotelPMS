@@ -196,7 +196,7 @@ export const findAvailableRooms = async (
       },
     },
     include: {
-      roomType: true,
+      roomType: { include: { amenities: { include: { amenity: { select: { name: true } } } } } },
     },
   });
 };
