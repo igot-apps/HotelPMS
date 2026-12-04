@@ -11,6 +11,7 @@ import BackButton from '../components/ui/BackButton';
 import MomoPaymentPanel from '../components/public/MomoPaymentPanel';
 import { reusableCheckoutBooking, checkoutBookingKey } from '../lib/checkout-booking.mjs';
 import StayNights from '../components/ui/StayNights';
+import NightsStepper from '../components/public/NightsStepper';
 import { publicImageSrc } from '../lib/publicImages';
 import './landing.css';
 
@@ -319,6 +320,7 @@ export default function PublicCheckoutPage() {
                     <label htmlFor="checkout-check-out" className="lp-mono mb-1 block text-[10px] font-semibold uppercase text-[var(--ink-soft)]">Check Out<StayNights checkIn={checkIn} checkOut={checkOut} /></label>
                     <input id="checkout-check-out" type="date" value={checkOut} onChange={(e) => updateStayDate('checkOut', e.target.value)} min={checkIn} className={dateInputClass} />
                   </div>
+                  <NightsStepper checkIn={checkIn} checkOut={checkOut} onChange={(value) => updateStayDate('checkOut', value)} className="sm:col-span-2" />
                 </div>
               </details>
 

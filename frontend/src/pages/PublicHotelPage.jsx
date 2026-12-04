@@ -12,6 +12,7 @@ import BackButton from '../components/ui/BackButton';
 import { useHotelWebsite } from '../lib/hotelWebsite';
 import { publicImageSrc } from '../lib/publicImages';
 import StayNights from '../components/ui/StayNights';
+import NightsStepper from '../components/public/NightsStepper';
 import useReveal from '../hooks/useReveal';
 import './landing.css';
 
@@ -259,10 +260,11 @@ const formatStayDate = value => isStayDate(value) ? new Date(`${value}T00:00:00Z
                 <input id="hotel-check-out" type="date" value={checkOut} onChange={(e) => updateStayDate('checkOut', e.target.value)} min={earliestDeparture} aria-invalid={hasInvalidDates} aria-describedby={hasInvalidDates ? 'hotel-date-error' : undefined} required className="responsive-date-input rounded-xl border border-[#0c2a21]/15 bg-[var(--paper)]/50 px-4 py-3 text-[var(--ink)] outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20" />
               </div>
             </div>
+            <NightsStepper checkIn={checkIn} checkOut={checkOut} onChange={(value) => updateStayDate('checkOut', value)} className="md:order-last md:col-span-3" />
             <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-8 py-3 font-bold text-white transition hover:bg-[var(--leaf)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300 md:w-auto">
               <Calendar size={18} /> See available rooms
             </button>
-            {hasInvalidDates && <p id="hotel-date-error" role="alert" className="text-sm text-danger-600 md:col-span-3">Choose arrival and departure dates. Departure must be after arrival.</p>}
+            {hasInvalidDates && <p id="hotel-date-error" role="alert" className="text-sm text-danger-600 md:order-last md:col-span-3">Choose arrival and departure dates. Departure must be after arrival.</p>}
           </form>
         )}
       </div>
