@@ -8,7 +8,7 @@ import { serverNow } from '../../lib/serverClock';
 import { hotelToday } from '../../lib/period';
 
 const MAX_PAYMENT_LINES = 3;
-export default function ThermalReceiptModal({ isOpen, onClose, reservation, stats }) {
+export default function ThermalReceiptModal({ isOpen, onClose, reservation, stats, highlightPaymentId = null }) {
   const [printUnavailable, setPrintUnavailable] = useState(false);
   const { record, recordThenPrint } = useReceiptPrint(reservation?.reservationId, 'Thermal');
   if (!isOpen || !reservation) return null;
@@ -187,6 +187,7 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
                       <span>{formatDate(p.paymentDate)} {formatPaymentMethod(p.paymentMethod)}{p.status === 'Refunded' ? ' (refunded)' : ''}</span>
                       <span>{formatCurrency(p.amount)}</span>
                     </div>
+                    {highlightPaymentId != null && String(p.paymentId) === String(highlightPaymentId) && <p className="pl-2 text-[10px] font-bold">** THIS PAYMENT **</p>}
                     {p.gatewayReference && <p className="pl-2 text-[9px]">Ref: {p.gatewayReference}</p>}
                   </div>
                 ))}

@@ -9,6 +9,7 @@ import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 import ThermalReceiptModal from './ThermalReceiptModal';
 import StayNights from '../ui/StayNights';
+import PaymentMethodPicker, { referenceHint, takesReference } from '../payments/PaymentMethodPicker';
 
 const toPhoneInputValue = (phone = '') => {
   const digits = String(phone).replace(/\D/g, '');
@@ -49,7 +50,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   // 🌟 CHANGED: guestId → propertyGuestId
   const [formData, setFormData] = useState({
     propertyGuestId: '', checkInDate: '', checkOutDate: '', source: 'Walk-in',
-    selectedRooms: [], recordPayment: true, amountPaid: '', paymentMethod: 'Cash', gatewayReference: '',
+    selectedRooms: [], recordPayment: true, amountPaid: '', paymentMethod: '', gatewayReference: '',
   });
 
   // Prices agreed with the guest, by room; empty means the hotel price.
@@ -85,7 +86,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
         selectedRooms: [], 
         recordPayment: true, 
         amountPaid: '', 
-        paymentMethod: 'Cash', 
+        paymentMethod: '', 
         gatewayReference: '',
       });
       
@@ -360,6 +361,10 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
         toast.error(`Payment can't be more than the total due (GHS ${exactTotal.toFixed(2)}).`);
         return;
       }
+      if (amount > 0 && !formData.paymentMethod) {
+        toast.error('Choose how the guest paid: Cash, Mobile Money or Card.');
+        return;
+      }
     }
     if (formData.selectedRooms.some(room => !(rateOf(room) > 0))) { toast.error('Enter a price above zero for every room.'); return; }
     if (agreedRooms.length && priceReason.trim().length < 5) { toast.error('Enter why this price was agreed (at least 5 characters).'); return; }
@@ -382,7 +387,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       amountPaid: 0, 
       initialPayment: exactPaid, 
       paymentMethod: formData.paymentMethod, 
-      gatewayReference: formData.gatewayReference || null,
+      gatewayReference: (takesReference(formData.paymentMethod) && formData.gatewayReference.trim()) || null,
     };
     onSubmit(payload);
   };
@@ -759,7 +764,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                 </div>
                 {formData.recordPayment && (
                   <div className="space-y-3 pt-2 border-t border-border">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-text-muted mb-1">Initial Payment Amount (GHS) <span className="font-normal">(optional)</span></label>
                         <div className="flex gap-2">
@@ -786,18 +791,13 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                           </button>
                         </div>
                       </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-text-muted mb-1">Payment Method</label>
-                        <select name="paymentMethod" value={formData.paymentMethod} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20">
-                          <option value="Cash">Cash</option>
-                          <option value="Card">Credit/Debit Card</option>
-                          <option value="MobileMoney">Mobile Money</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-text-muted mb-1">Reference (optional)</label>
-                        <input type="text" name="gatewayReference" maxLength={60} value={formData.gatewayReference} onChange={handleChange} placeholder="e.g. transaction ID" className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20" />
-                      </div>
+                      <PaymentMethodPicker compact label="Payment method" value={formData.paymentMethod} onChange={(paymentMethod) => setFormData((current) => ({ ...current, paymentMethod }))} />
+                      {takesReference(formData.paymentMethod) && (
+                        <div>
+                          <label htmlFor="booking-payment-reference" className="block text-xs font-semibold text-text-muted mb-1">Reference (optional)</label>
+                          <input id="booking-payment-reference" type="text" name="gatewayReference" maxLength={60} value={formData.gatewayReference} onChange={handleChange} placeholder={referenceHint(formData.paymentMethod)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-primary-500/20" />
+                        </div>
+                      )}
                     </div>
                     <div className="flex justify-between items-center p-3 bg-secondary-50 rounded-lg border border-border">
                       <span className="text-sm font-semibold text-text">Remaining Balance to Collect:</span>

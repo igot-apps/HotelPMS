@@ -1,7 +1,8 @@
 import { SkeletonTableRows } from '../components/ui/Skeleton';
 import ResponsiveTable from '../components/ui/ResponsiveTable';
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { getPayments, getPaymentStats, recordPayment, refundPayment } from '../api/payments';
 import PaymentModal from '../components/payments/PaymentModal';
@@ -14,6 +15,7 @@ import RequirePermission from '../components/RequirePermission';
 
 export default function PaymentsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchParams.get('search') || '');
@@ -78,11 +80,18 @@ export default function PaymentsPage() {
 
   const recordMutation = useMutation({
     mutationFn: recordPayment,
-    onSuccess: () => {
+    onSuccess: (response, variables) => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['paymentStats'] });
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       setIsModalOpen(false);
+      // Offer the guest's receipt: opens the booking with the receipt ready, this payment marked.
+      const paymentId = response?.data?.data?.paymentId;
+      toast.success((t) => (
+        <span className="flex flex-wrap items-center gap-2">Payment recorded.
+          <button type="button" className="font-semibold text-primary-700 underline" onClick={() => { toast.dismiss(t.id); navigate(`/bookings/${variables.reservationId}?do=receipt${paymentId ? `&payment=${paymentId}` : ''}`); }}>Print receipt</button>
+        </span>
+      ), { duration: 8000 });
     },
   });
 

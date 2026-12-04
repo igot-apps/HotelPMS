@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PaymentMethodPicker from '../payments/PaymentMethodPicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -15,7 +16,7 @@ export default function LateEntryDialog({ timeZone, onClose, onSaved }) {
   const client = useQueryClient();
   const today = defaultToday(timeZone);
   const yesterday = addDays(today, -1);
-  const [form, setForm] = useState({ guestName: '', guestPhone: '', roomId: '', arrivedAt: `${yesterday}T20:00`, left: false, departedAt: '', checkOutDate: addDays(today, 1), price: '', priceReason: '', amount: '', method: 'Cash', reason: '' });
+  const [form, setForm] = useState({ guestName: '', guestPhone: '', roomId: '', arrivedAt: `${yesterday}T20:00`, left: false, departedAt: '', checkOutDate: addDays(today, 1), price: '', priceReason: '', amount: '', method: '', reason: '' });
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.type === 'checkbox' ? event.target.checked : event.target.value }));
   const { data: rooms = [] } = useQuery({ queryKey: ['rooms', 'late-entry'], queryFn: async () => (await api.get('/rooms', { params: { limit: 500 } })).data.data });
   const room = rooms.find((item) => String(item.roomId) === form.roomId);
@@ -60,13 +61,13 @@ export default function LateEntryDialog({ timeZone, onClose, onSaved }) {
           <label className="block text-sm font-semibold text-text">Price per night (GHS)<input type="number" min="0.01" step="0.01" inputMode="decimal" value={form.price} placeholder={list ? list.toFixed(2) : ''} onChange={set('price')} className={field} /></label>
           {price !== list && <label className="block text-sm font-semibold text-text">Why was this price agreed?<input required minLength={5} maxLength={300} value={form.priceReason} onChange={set('priceReason')} className={field} /></label>}
           <label className="block text-sm font-semibold text-text">Paid now (GHS)<input type="number" min="0" step="0.01" inputMode="decimal" value={form.amount} onChange={set('amount')} className={field} /></label>
-          <label className="block text-sm font-semibold text-text">Payment method<select value={form.method} onChange={set('method')} className={field}><option value="Cash">Cash</option><option value="Card">Card</option><option value="MobileMoney">Mobile money</option></select></label>
         </div>
+        {Number(form.amount) > 0 && <PaymentMethodPicker value={form.method} onChange={(method) => setForm((current) => ({ ...current, method }))} />}
         {room && <p className="rounded-lg bg-secondary-50 p-3 text-sm text-text">{nights} night{nights === 1 ? '' : 's'} × GHS {price.toFixed(2)} = <strong>GHS {(nights * price).toFixed(2)}</strong></p>}
         <ReasonSelect action="late-entry" value={form.reason} onChange={(reason) => setForm((current) => ({ ...current, reason }))} className={field} disabled={busy} />
         <div className="flex justify-end gap-2">
           <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-lg border border-border px-4 text-sm text-text">Cancel</button>
-          <button disabled={busy || form.reason.trim().length < 5} className="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save stay'}</button>
+          <button disabled={busy || form.reason.trim().length < 5 || (Number(form.amount) > 0 && !form.method)} className="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save stay'}</button>
         </div>
       </form>
     </div>

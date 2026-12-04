@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Loader2, AlertCircle } from 'lucide-react';
 import { getActiveReservationsForPayment } from '../../api/payments';
 import { useAuthStore } from '../../store/authStore';
+import PaymentMethodPicker, { methodLabel, referenceHint, takesReference } from './PaymentMethodPicker';
 
 export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, error }) {
   const user = useAuthStore((state) => state.user);
@@ -10,7 +11,7 @@ export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, err
   const [formData, setFormData] = useState({
     reservationId: '',
     amount: '',
-    paymentMethod: 'Cash',
+    paymentMethod: '',
     gatewayReference: '',
     notes: '',
   });
@@ -34,11 +35,13 @@ export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, err
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!formData.paymentMethod) return;
     onSubmit({
-      reservationId: parseInt(formData.reservationId),
+      // Booking IDs are UUID strings; parseInt broke them.
+      reservationId: formData.reservationId,
       amount: parseFloat(formData.amount),
       paymentMethod: formData.paymentMethod,
-      gatewayReference: formData.gatewayReference || null,
+      gatewayReference: (takesReference(formData.paymentMethod) && formData.gatewayReference.trim()) || null,
       notes: formData.notes || null,
     });
   };
@@ -84,7 +87,7 @@ export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, err
             </select>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
             <div>
               <label className="block text-sm font-semibold text-text mb-1.5">Amount (GHS) *</label>
               <input
@@ -98,33 +101,20 @@ export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, err
                 placeholder="0.00"
               />
             </div>
-            <div>
-              <label className="block text-sm font-semibold text-text mb-1.5">Payment Method *</label>
-              <select
-                name="paymentMethod"
-                value={formData.paymentMethod}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition"
-              >
-                <option value="Cash">Cash</option>
-                <option value="Card">Credit/Debit Card</option>
-                <option value="MobileMoney">Mobile Money</option>
-              </select>
-            </div>
           </div>
+          <PaymentMethodPicker value={formData.paymentMethod} onChange={(paymentMethod) => setFormData((current) => ({ ...current, paymentMethod }))} />
 
-          <div>
-            <label className="block text-sm font-semibold text-text mb-1.5">Gateway / Reference ID</label>
+          {takesReference(formData.paymentMethod) && <div>
+            <label className="block text-sm font-semibold text-text mb-1.5">Reference (optional)</label>
             <input
               type="text"
               name="gatewayReference"
               value={formData.gatewayReference}
               onChange={handleChange}
               className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition"
-              placeholder="e.g., MM-REF-12345 (Optional)"
+              placeholder={referenceHint(formData.paymentMethod)}
             />
-          </div>
+          </div>}
 
           <div>
             <label className="block text-sm font-semibold text-text mb-1.5">Notes</label>
@@ -148,11 +138,11 @@ export default function PaymentModal({ isOpen, onClose, onSubmit, isLoading, err
             </button>
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !formData.paymentMethod}
               className="px-5 py-2.5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 transition disabled:opacity-50 flex items-center gap-2"
             >
               {isLoading && <Loader2 className="animate-spin" size={16} />}
-              Record Payment
+              {formData.paymentMethod ? `Record Payment · ${methodLabel(formData.paymentMethod)}` : 'Choose how the guest paid'}
             </button>
           </div>
         </form>

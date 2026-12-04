@@ -19,11 +19,12 @@ import api from '../lib/axios';
 import { recordPayment } from '../api/payments';
 import {
   BedDouble, CreditCard, X, Loader2,
-  CalendarDays, AlertCircle, Plus, Printer, ChevronDown, Smartphone, Undo2, Wrench, ChevronRight, XCircle, AlarmClock, Phone
+  CalendarDays, AlertCircle, Plus, Printer, ChevronDown, Smartphone, Undo2, Wrench, ChevronRight, XCircle, AlarmClock, Phone, CheckCircle2
 } from 'lucide-react';
 import ReceiptModal from '../components/reservations/ReceiptModal';
 import ThermalReceiptModal from '../components/reservations/ThermalReceiptModal';
 import { formatPaymentMethod } from '../utils/payment';
+import PaymentMethodPicker, { methodLabel, referenceHint, takesReference } from '../components/payments/PaymentMethodPicker';
 import ReservationRecoveryPanel from '../components/reservations/ReservationRecoveryPanel';
 import ChargesPanel from '../components/reservations/ChargesPanel';
 import RefundPanel from '../components/reservations/RefundPanel';
@@ -90,9 +91,12 @@ export default function ReservationDetailsPage() {
 
   // States for Form Data
   const [editData, setEditData] = useState({ notes: '', source: '' });
+  // After a payment: the success step, and which payment to mark on the receipt.
+  const [paymentSaved, setPaymentSaved] = useState(null);
+  const [receiptPaymentId, setReceiptPaymentId] = useState(null);
   const [paymentData, setPaymentData] = useState({
     amount: '',
-    paymentMethod: 'Cash',
+    paymentMethod: '',
     gatewayReference: '',
     notes: ''
   });
@@ -127,11 +131,11 @@ export default function ReservationDetailsPage() {
   const paymentMutation = useMutation({
     // 🌟 FIXED: reservationId is now a UUID string, not parseInt
     mutationFn: (data) => recordPayment({ ...data, reservationId: id }),
-    onSuccess: () => {
+    onSuccess: (response, variables) => {
       queryClient.invalidateQueries({ queryKey: ['reservation', id] });
       queryClient.invalidateQueries({ queryKey: ['reservationStats', id] });
-      setIsPaymentModalOpen(false);
-      setPaymentData({ amount: '', paymentMethod: 'Cash', gatewayReference: '', notes: '' });
+      setPaymentSaved({ amount: variables.amount, method: variables.paymentMethod, paymentId: response?.data?.data?.paymentId });
+      setPaymentData({ amount: '', paymentMethod: '', gatewayReference: '', notes: '' });
     },
   });
 
@@ -213,10 +217,11 @@ export default function ReservationDetailsPage() {
 
   const handleRecordPayment = (e) => {
     e.preventDefault();
+    if (!paymentData.paymentMethod) return;
     paymentMutation.mutate({
       amount: parseFloat(paymentData.amount),
       paymentMethod: paymentData.paymentMethod,
-      gatewayReference: paymentData.gatewayReference || null,
+      gatewayReference: (takesReference(paymentData.paymentMethod) && paymentData.gatewayReference.trim()) || null,
       notes: paymentData.notes || null,
     });
   };
@@ -233,6 +238,7 @@ export default function ReservationDetailsPage() {
     else if (action === 'checkout' && room?.status === 'CheckedIn') startCheckout(room);
     else if (action === 'extend' && room?.status === 'CheckedIn') setExtendRoom(room);
     else if (action === 'shorten' && room?.status === 'CheckedIn') setShortenRoom(room);
+    else if (action === 'receipt') { setReceiptPaymentId(params.get('payment') || null); setIsThermalReceiptOpen(true); }
     else if (action === 'pay') {
       navigate({ search: '', hash: 'payments' }, { replace: true });
       return;
@@ -510,6 +516,17 @@ export default function ReservationDetailsPage() {
       {/* ========================================== */}
       {isPaymentModalOpen && (
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          {paymentSaved ? (
+            <div role="dialog" aria-modal="true" aria-labelledby="payment-saved-title" className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border p-6 text-center">
+              <CheckCircle2 size={40} className="mx-auto text-success-600" />
+              <h2 id="payment-saved-title" className="mt-3 text-xl font-bold text-text">Payment recorded</h2>
+              <p className="mt-1 text-sm text-text-muted">GHS {fmt(paymentSaved.amount)} · {methodLabel(paymentSaved.method)} · Booking {resData.confirmationCode}</p>
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+                <button type="button" onClick={() => { setPaymentSaved(null); setIsPaymentModalOpen(false); }} className="min-h-11 rounded-lg border border-border px-5 text-sm font-semibold text-text hover:bg-secondary-50">Done</button>
+                <button type="button" onClick={() => { setReceiptPaymentId(paymentSaved.paymentId || null); setPaymentSaved(null); setIsPaymentModalOpen(false); setIsThermalReceiptOpen(true); }} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-text-inverted hover:bg-primary-700"><Printer size={16} /> Print receipt</button>
+              </div>
+            </div>
+          ) : (
           <div className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b border-border">
               <div>
@@ -529,30 +546,27 @@ export default function ReservationDetailsPage() {
                 <label className="block text-sm font-semibold text-text mb-1.5">Amount (GHS) *</label>
                 <input type="number" step="0.01" name="amount" value={paymentData.amount} onChange={handlePaymentChange} required placeholder={fmt(balanceDue)} className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
               </div>
-              <div>
-                <label className="block text-sm font-semibold text-text mb-1.5">Payment Method *</label>
-                <select name="paymentMethod" value={paymentData.paymentMethod} onChange={handlePaymentChange} required className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition">
-                  <option value="Cash">Cash</option>
-                  <option value="Card">Credit/Debit Card</option>
-                  <option value="MobileMoney">Mobile Money</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-text mb-1.5">Gateway Reference</label>
-                <input type="text" name="gatewayReference" value={paymentData.gatewayReference} onChange={handlePaymentChange} placeholder="e.g., MM-REF-12345 (Optional)" className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
-              </div>
+              <PaymentMethodPicker value={paymentData.paymentMethod} onChange={(paymentMethod) => setPaymentData((current) => ({ ...current, paymentMethod }))} />
+              {takesReference(paymentData.paymentMethod) && (
+                <div>
+                  <label htmlFor="payment-reference" className="block text-sm font-semibold text-text mb-1.5">Reference (optional)</label>
+                  <input id="payment-reference" type="text" name="gatewayReference" maxLength={60} value={paymentData.gatewayReference} onChange={handlePaymentChange} placeholder={referenceHint(paymentData.paymentMethod)} className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-semibold text-text mb-1.5">Notes</label>
                 <input type="text" name="notes" value={paymentData.notes} onChange={handlePaymentChange} placeholder="e.g., Partial payment (Optional)" className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
               </div>
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <button type="button" onClick={() => setIsPaymentModalOpen(false)} className="px-5 py-2.5 text-sm font-semibold text-text bg-surface border border-border rounded-lg hover:bg-secondary-50">Cancel</button>
-                <button type="submit" disabled={paymentMutation.isPending} className="px-5 py-2.5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">
-                  {paymentMutation.isPending && <Loader2 className="animate-spin" size={16} />} Save Payment
+                <button type="submit" disabled={paymentMutation.isPending || !paymentData.paymentMethod || !(parseFloat(paymentData.amount) > 0)} className="px-5 py-2.5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">
+                  {paymentMutation.isPending && <Loader2 className="animate-spin" size={16} />}
+                  {!paymentData.paymentMethod ? 'Choose how the guest paid' : `Record${parseFloat(paymentData.amount) > 0 ? ` GHS ${fmt(parseFloat(paymentData.amount))}` : ''} · ${methodLabel(paymentData.paymentMethod)}`}
                 </button>
               </div>
             </form>
           </div>
+          )}
         </div>
       )}
 
@@ -608,8 +622,9 @@ export default function ReservationDetailsPage() {
       />
       <ThermalReceiptModal
         isOpen={isThermalReceiptOpen}
-        onClose={() => setIsThermalReceiptOpen(false)}
+        onClose={() => { setIsThermalReceiptOpen(false); setReceiptPaymentId(null); }}
         reservation={resData}
+        highlightPaymentId={receiptPaymentId}
         stats={{
           totalAmount,
           totalPaid: amountPaid,
