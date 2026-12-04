@@ -338,12 +338,13 @@ export default function AvailabilityPage() {
                       
                       {/* Pricing Display */}
                       <div className="border-t border-border pt-4 mt-auto">
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-xs text-text-muted">GHS {formatCurrency(basePrice)} × {nights} nights</span>
-                          <span className={`text-xl font-bold ${isSelected ? 'text-primary-600' : 'text-text'}`}>
-                            GHS {formatCurrency(roomTotal)}
-                          </span>
-                        </div>
+                        {/* Price per night is what guests ask for, so it is the main figure; the stay total is labelled below. */}
+                        <p className={`whitespace-nowrap text-xl font-bold ${isSelected ? 'text-primary-600' : 'text-text'}`}>
+                          GHS {formatCurrency(basePrice)}<span className="text-sm font-semibold text-text-muted"> / night</span>
+                        </p>
+                        <p className="mt-1 text-xs text-text-muted">
+                          Total for {nights} night{nights !== 1 ? 's' : ''}: <span className="font-semibold text-text">GHS {formatCurrency(roomTotal)}</span>
+                        </p>
                       </div>
                     </div>
                   );
