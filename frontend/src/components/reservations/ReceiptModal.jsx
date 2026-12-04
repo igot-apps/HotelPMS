@@ -4,6 +4,7 @@ import PrintUnavailableNotice from './PrintUnavailableNotice';
 import { X, Printer } from 'lucide-react';
 import { formatPaymentMethod } from '../../utils/payment';
 import { serverNow } from '../../lib/serverClock';
+import { hotelToday } from '../../lib/period';
 
 export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
   const [printUnavailable, setPrintUnavailable] = useState(false);
@@ -20,6 +21,12 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
   const printedAt = serverNow() || new Date(); // hotel (and test) clock, not the computer's
   const nightsLabel = (n) => `${n} night${n === 1 ? '' : 's'}`;
   const penaltyOf = (room) => parseFloat(room.earlyDeparturePenalty || 0);
+  // Checked out before the booked departure without shortening the stay: every booked night stays charged.
+  const leftEarlyOn = (room) => {
+    if (room.status !== 'CheckedOut' || !room.actualCheckOut) return null;
+    const left = hotelToday(reservation.property?.timezone, new Date(room.actualCheckOut));
+    return left && left < String(room.checkOutDate).slice(0, 10) ? new Date(`${left}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null;
+  };
   const getRoomNights = (room) => Math.max(0, Math.ceil(
     (new Date(room.checkOutDate || reservation.checkOutDate) - new Date(room.checkInDate || reservation.checkInDate))
       / (1000 * 60 * 60 * 24)
@@ -145,6 +152,11 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
                         <tr className="border-b border-gray-100">
                           <td className="py-2 text-gray-700" colSpan={3}>Early departure charge · Room {rr.room?.roomNumber || rr.roomNumberSnapshot || 'Removed'}</td>
                           <td className="text-right py-2 font-semibold text-gray-900">{formatCurrency(penaltyOf(rr))}</td>
+                        </tr>
+                      )}
+                      {leftEarlyOn(rr) && (
+                        <tr className="border-b border-gray-100">
+                          <td className="py-2 text-xs text-gray-500" colSpan={4}>Guest left early on {leftEarlyOn(rr)}. All booked nights are charged.</td>
                         </tr>
                       )}
                       </Fragment>

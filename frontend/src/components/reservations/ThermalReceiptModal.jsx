@@ -4,6 +4,7 @@ import { printWithFallback } from '../../lib/printReceipt';
 import PrintUnavailableNotice from './PrintUnavailableNotice';
 import { formatPaymentMethod } from '../../utils/payment';
 import { serverNow } from '../../lib/serverClock';
+import { hotelToday } from '../../lib/period';
 
 const MAX_PAYMENT_LINES = 3;
 export default function ThermalReceiptModal({ isOpen, onClose, reservation, stats }) {
@@ -25,6 +26,12 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
   const printedAt = serverNow() || new Date(); // hotel (and test) clock, not the computer's
   const nightsLabel = (n) => `${n} night${n === 1 ? '' : 's'}`;
   const penaltyOf = (room) => parseFloat(room.earlyDeparturePenalty || 0);
+  // Checked out before the booked departure without shortening the stay: every booked night stays charged.
+  const leftEarlyOn = (room) => {
+    if (room.status !== 'CheckedOut' || !room.actualCheckOut) return null;
+    const left = hotelToday(reservation.property?.timezone, new Date(room.actualCheckOut));
+    return left && left < String(room.checkOutDate).slice(0, 10) ? new Date(`${left}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null;
+  };
   const getRoomNights = (room) => Math.max(0, Math.ceil(
     (new Date(room.checkOutDate || reservation.checkOutDate) - new Date(room.checkInDate || reservation.checkInDate))
       / (1000 * 60 * 60 * 24)
@@ -138,6 +145,7 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
                       <span>{formatCurrency(penaltyOf(rr))}</span>
                     </div>
                   )}
+                  {leftEarlyOn(rr) && <div className="pl-2 text-[10px]">Left early on {leftEarlyOn(rr)}. All booked nights charged.</div>}
                 </div>
               );
             })}
