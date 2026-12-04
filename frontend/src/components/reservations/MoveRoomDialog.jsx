@@ -41,7 +41,16 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
   const sameTypeAvailable = available.filter(item => item.roomTypeId === room.roomTypeId);
   const target = available.find(item => String(item.roomId) === targetRoomId);
   const targetNeedsCleaning = !booked && target && !['Clean', 'Inspected'].includes(target.housekeepingStatus);
-  const correction = { action: 'transfer', stayId: room.reservationRoomId, targetRoomId: Number(targetRoomId), reason, uncleanRoomConfirmed: targetNeedsCleaning ? uncleanConfirmed : undefined };
+  // Price: the guest keeps the agreed price, or pays the new room's price for the nights not used yet.
+  // Default: a guest's own request, or a cheaper room, uses the new price; a hotel-caused upgrade keeps it.
+  const oldRate = Number(room.agreedPricePerNight || 0);
+  const newRate = Number(target?.roomType?.basePrice || 0);
+  const priceDiffers = Boolean(target) && newRate > 0 && newRate !== oldRate;
+  const [chosenPrice, setChosenPrice] = useState(null);
+  const priceOption = !priceDiffers ? 'keep' : chosenPrice || (reason === 'Guest requested a different room.' || newRate < oldRate ? 'new' : 'keep');
+  const nightsLeft = Math.max(0, Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${booked ? arrival : (hotelToday || arrival)}T00:00:00Z`)) / 86400000));
+  const money = (value) => `GHS ${Number(value || 0).toFixed(2)}`;
+  const correction = { action: 'transfer', stayId: room.reservationRoomId, targetRoomId: Number(targetRoomId), reason, priceOption, uncleanRoomConfirmed: targetNeedsCleaning ? uncleanConfirmed : undefined };
 
   const submit = async () => {
     if (busy) return;
@@ -80,19 +89,42 @@ export default function MoveRoomDialog({ room, reservation, onClose }) {
         </div>
 
         <label className="block text-sm font-semibold text-text">{booked ? 'Choose a room that is free for these dates' : 'Choose an available clean room'}
-          <select value={targetRoomId} disabled={busy || roomsQuery.isLoading || availabilityQuery.isLoading} onChange={(event) => { setTargetRoomId(event.target.value); setUncleanConfirmed(false); setPreview(null); setError(''); }} className="mt-1.5 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm">
+          <select value={targetRoomId} disabled={busy || roomsQuery.isLoading || availabilityQuery.isLoading} onChange={(event) => { setTargetRoomId(event.target.value); setUncleanConfirmed(false); setChosenPrice(null); setPreview(null); setError(''); }} className="mt-1.5 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm">
             <option value="">Select new room</option>
-            {available.map(item => <option key={item.roomId} value={item.roomId}>Room {item.roomNumber} — {item.roomType?.typeName}{!booked && !['Clean', 'Inspected'].includes(item.housekeepingStatus) ? ' · needs cleaning' : ''}</option>)}
+            {available.map(item => <option key={item.roomId} value={item.roomId}>Room {item.roomNumber} — {item.roomType?.typeName} · {money(item.roomType?.basePrice)} a night{!booked && !['Clean', 'Inspected'].includes(item.housekeepingStatus) ? ' · needs cleaning' : ''}</option>)}
           </select>
         </label>
-        {!roomsQuery.isLoading && !availabilityQuery.isLoading && sameTypeAvailable.length === 0 && available.length > 0 && <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">No {roomTypeName} room is available for the rest of this stay. The list contains available rooms of other types; the guest's agreed price will stay the same.</p>}
+        {!roomsQuery.isLoading && !availabilityQuery.isLoading && sameTypeAvailable.length === 0 && available.length > 0 && <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">No {roomTypeName} room is available for the rest of this stay. The list contains available rooms of other types with their prices.</p>}
         {!roomsQuery.isLoading && !availabilityQuery.isLoading && available.length === 0 && <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">No {roomTypeName} room is available for the rest of this stay. No suitable room of another type is currently available either.</p>}
         {targetNeedsCleaning && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-semibold">Room {target.roomNumber} needs cleaning</p><p className="mt-1">Only continue after checking that the room is actually ready. Your name will be recorded as the person who marked it clean.</p><label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 font-medium"><input type="checkbox" checked={uncleanConfirmed} disabled={busy} onChange={(event) => { setUncleanConfirmed(event.target.checked); setPreview(null); }} />I checked the room; mark it clean and continue</label></div>}
 
         <ReasonSelect action="transfer" context={{ arrived: !booked }} value={reason} onChange={(value) => { setReason(value); setPreview(null); }} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm" />
 
-        <p className="rounded-lg bg-primary-50 p-3 text-sm text-primary-800">{booked ? 'The dates, agreed nightly price and payments stay the same. The old room becomes free for these dates.' : 'The agreed nightly price and departure date stay the same. The old room will become available and marked as needing cleaning.'}</p>
-        {preview && <p className="rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-800">Ready to move {booked ? 'this booking' : 'the guest'} from Room {currentNumber} to Room {target?.roomNumber}. This change will be recorded in correction history.</p>}
+        {priceDiffers && (
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-semibold text-text">Price per night</legend>
+            {[
+              ['keep', `Keep the agreed price · ${money(oldRate)}`, 'For the hotel’s own reasons, such as maintenance or the booked room type not being available.'],
+              ['new', `Use Room ${target.roomNumber}’s price · ${money(newRate)}`, booked ? 'For the whole stay.' : `From tonight. Nights already used keep ${money(oldRate)}.`],
+            ].map(([value, title, hint]) => (
+              <label key={value} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-sm ${priceOption === value ? 'border-primary-400 bg-primary-50' : 'border-border'}`}>
+                <input type="radio" name="move-price" value={value} checked={priceOption === value} disabled={busy} onChange={() => { setChosenPrice(value); setPreview(null); }} className="mt-0.5 h-4 w-4 accent-primary-600" />
+                <span><span className="block font-semibold text-text">{title}</span><span className="block text-xs text-text-muted">{hint}</span></span>
+              </label>
+            ))}
+            {priceOption === 'new' && nightsLeft > 0 && <p className="text-xs text-text-muted">About {money(Math.abs(newRate - oldRate) * nightsLeft)} {newRate > oldRate ? 'more' : 'less'} for {nightsLeft} night{nightsLeft === 1 ? '' : 's'}, before tax. The review shows the exact total.</p>}
+          </fieldset>
+        )}
+
+        <p className="rounded-lg bg-primary-50 p-3 text-sm text-primary-800">{booked ? 'The dates and payments stay the same. The old room becomes free for these dates.' : 'The departure date and payments stay the same. The old room will become available and marked as needing cleaning.'}{priceOption === 'keep' ? ' The agreed nightly price stays the same.' : ''}</p>
+        {preview && <div className="space-y-1 rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-800">
+          <p>Ready to move {booked ? 'this booking' : 'the guest'} from Room {currentNumber} to Room {target?.roomNumber}. This change will be recorded in correction history.</p>
+          {preview.priceOption === 'new' && <>
+            <p>Booking total: {money(preview.oldTotal)} → <strong>{money(preview.newTotal)}</strong></p>
+            {preview.balanceDue > 0 && <p>Balance due: <strong>{money(preview.balanceDue)}</strong>. Take it from Payments.</p>}
+            {preview.credit > 0 && <p>Guest credit: <strong>{money(preview.credit)}</strong>. Nothing is returned automatically; record it in Refunds if you give it back.</p>}
+          </>}
+        </div>}
         {error && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
         <div className="flex justify-end gap-2">

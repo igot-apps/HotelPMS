@@ -42,13 +42,14 @@ export async function changeBooking(tx: any, actor: any, res: any, input: any, s
     const rate = validRate(input.newPrice);
     const old = Number(stay.agreedPricePerNight);
     if (rate === old) throw new Error('The price is unchanged.');
-    const { totalAmount } = repriceStays(res, new Map([[stay.reservationRoomId, { agreedPricePerNight: rate }]]));
+    // Every night takes the new price, so an earlier room change's hold on used nights is cleared.
+    const { totalAmount } = repriceStays(res, new Map([[stay.reservationRoomId, { agreedPricePerNight: rate, usedNightsAdjustment: 0 }]]));
     figures(totalAmount);
     result.oldPrice = old; result.newPrice = rate; result.listPrice = stay.listPricePerNight === null ? null : Number(stay.listPricePerNight);
     result.summary = `price per night ${gh(old)} to ${gh(rate)}`;
     result.message = `Change the price for every night of this room's stay from ${gh(old)} to ${gh(rate)}. Payments are not changed.`;
     if (preview) return;
-    await tx.reservationRoom.update({ where: { reservationRoomId: stay.reservationRoomId }, data: { agreedPricePerNight: rate } });
+    await tx.reservationRoom.update({ where: { reservationRoomId: stay.reservationRoomId }, data: { agreedPricePerNight: rate, usedNightsAdjustment: 0 } });
     await settleTotal(tx, id, totalAmount, actor.propertyId);
     return;
   }

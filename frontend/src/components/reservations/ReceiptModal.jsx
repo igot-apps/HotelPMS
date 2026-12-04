@@ -135,6 +135,12 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
                         <td className="text-right py-2 text-gray-700">{formatCurrency(rate)}</td>
                         <td className="text-right py-2 font-semibold text-gray-900">{formatCurrency(subtotal)}</td>
                       </tr>
+                      {parseFloat(rr.usedNightsAdjustment || 0) !== 0 && (
+                        <tr className="border-b border-gray-100">
+                          <td className="py-2 text-gray-700" colSpan={3}>Nights before the room change (earlier price)</td>
+                          <td className="text-right py-2 font-semibold text-gray-900">{formatCurrency(parseFloat(rr.usedNightsAdjustment))}</td>
+                        </tr>
+                      )}
                       {penaltyOf(rr) > 0 && (
                         <tr className="border-b border-gray-100">
                           <td className="py-2 text-gray-700" colSpan={3}>Early departure charge · Room {rr.room?.roomNumber || rr.roomNumberSnapshot || 'Removed'}</td>

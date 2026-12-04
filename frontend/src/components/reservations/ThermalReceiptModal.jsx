@@ -126,6 +126,12 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
                     <span>{nightsLabel(roomNights)} x {formatCurrency(rate)}</span>
                     <span>{formatCurrency(subtotal)}</span>
                   </div>
+                  {parseFloat(rr.usedNightsAdjustment || 0) !== 0 && (
+                    <div className="flex justify-between pl-2">
+                      <span>Nights before room change (earlier price)</span>
+                      <span>{formatCurrency(parseFloat(rr.usedNightsAdjustment))}</span>
+                    </div>
+                  )}
                   {penaltyOf(rr) > 0 && (
                     <div className="flex justify-between pl-2">
                       <span>Early departure charge</span>

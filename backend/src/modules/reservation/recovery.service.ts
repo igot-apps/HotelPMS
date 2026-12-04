@@ -9,8 +9,8 @@ import { FINANCIAL_ACTIONS, financialDecision } from './financial-delegation';
 import { checkoutDueAt, minutesLate } from './stay-timing';
 import { dayBounds, hotelDate } from '../reports/daily-overview.service';
 import { correctDepartureTime } from './late-entry.service';
-import { repriceStays } from './stay-pricing';
-import { BOOKING_CHANGES, changeBooking } from './booking-changes';
+import { nightsBetween, repriceStays } from './stay-pricing';
+import { BOOKING_CHANGES, changeBooking, settleTotal, validRate } from './booking-changes';
 import { cancellationRefund, hotelIsNonRefundable, paidAtHotel } from './refund-policy';
 
 export type Actor = { userId: number; propertyId: number };
@@ -452,8 +452,28 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
       }
       if (res.reservationRooms.some((r: any) => r.roomId === targetId)) throw new Error('This room is already assigned to this reservation.');
       await noConflict(tx, targetId, stay.reservationRoomId, booked ? new Date(Math.max(stay.checkInDate.getTime(), new Date(`${today}T00:00:00.000Z`).getTime())) : stay.checkInDate, stay.checkOutDate, !booked);
-      result.summary = `${roomLabels[0]} to Room ${target.roomNumber}${booked ? ' (before arrival)' : ''}`;
-      result.message = booked ? `Change the booked room to Room ${target.roomNumber}. The dates, agreed nightly price and payments stay the same. No room status changes.` : `Move to Room ${target.roomNumber}. Keep the agreed nightly price. The original assignment is preserved in correction history; the old room is marked as needing cleaning.${targetNeedsCleaning ? ' Staff confirmation marks the new room clean.' : ''}`;
+      // Price: keep the agreed price (default), or use the new room's hotel price for the nights not used yet.
+      // Nights already used keep what they cost, through usedNightsAdjustment.
+      if (input.priceOption !== undefined && input.priceOption !== '' && !['keep', 'new'].includes(input.priceOption)) throw new Error('Choose to keep the agreed price or use the new room price.');
+      const oldRate = Number(stay.agreedPricePerNight);
+      const newRoomRate = Number(target.roomType?.basePrice) || 0;
+      if (input.priceOption === 'new') validRate(newRoomRate);
+      const usedNights = booked ? 0 : Math.max(0, Math.min(nightsBetween(stay.checkInDate, stay.checkOutDate), nightsBetween(stay.checkInDate, new Date(`${today}T00:00:00.000Z`))));
+      const remainingNights = nightsBetween(stay.checkInDate, stay.checkOutDate) - usedNights;
+      const repriced = input.priceOption === 'new' && newRoomRate !== oldRate;
+      let priceChange: any = null;
+      if (repriced) {
+        if (res.totalAmount === null || !Number.isFinite(Number(res.totalAmount))) throw new Error('The booking total must be reconciled first.');
+        if (await tx.correctionRequest.findFirst({ where: { reservationId: id, action: 'refund', status: { in: ['Pending', 'Approved'] } } })) throw new Error('This booking has an open refund request. Complete or withdraw it first.');
+        const usedNightsAdjustment = money(Number(stay.usedNightsAdjustment || 0) + usedNights * (oldRate - newRoomRate));
+        const { totalAmount } = repriceStays(res, new Map([[stay.reservationRoomId, { agreedPricePerNight: newRoomRate, usedNightsAdjustment }]]));
+        priceChange = { agreedPricePerNight: newRoomRate, usedNightsAdjustment, totalAmount };
+        Object.assign(result, { oldTotal: money(res.totalAmount), newTotal: totalAmount, credit: Math.max(0, money(Number(res.amountPaid) - totalAmount)), balanceDue: Math.max(0, money(totalAmount - Number(res.amountPaid))) });
+      }
+      Object.assign(result, { priceOption: repriced ? 'new' : 'keep', oldPrice: oldRate, newRoomPrice: newRoomRate, usedNights, remainingNights });
+      const priceText = repriced ? ` Price per night changes from GHS ${oldRate.toFixed(2)} to GHS ${newRoomRate.toFixed(2)} for ${remainingNights} night(s) not used yet${usedNights ? `; ${usedNights} night(s) already used keep the old price` : ''}. Payments are not changed.` : newRoomRate > 0 && newRoomRate !== oldRate ? ` The agreed price of GHS ${oldRate.toFixed(2)} a night is kept (this room's price is GHS ${newRoomRate.toFixed(2)}).` : '';
+      result.summary = `${roomLabels[0]} to Room ${target.roomNumber}${booked ? ' (before arrival)' : ''}${repriced ? `, price GHS ${oldRate.toFixed(2)} to GHS ${newRoomRate.toFixed(2)} a night` : ''}`;
+      result.message = (booked ? `Change the booked room to Room ${target.roomNumber}. The dates and payments stay the same. No room status changes.` : `Move to Room ${target.roomNumber}. The original assignment is preserved in correction history; the old room is marked as needing cleaning.${targetNeedsCleaning ? ' Staff confirmation marks the new room clean.' : ''}`) + priceText;
       result.targetRoomLabel = `Room ${target.roomNumber}`;
       result.targetMarkedClean = targetNeedsCleaning;
       if (preview) return result;
@@ -463,7 +483,9 @@ export async function correctBookingInTransaction(tx: any, id: string, actor: Ac
         oldData: { roomId: targetId, status: target.housekeepingStatus },
         newData: { roomId: targetId, propertyId: actor.propertyId, status: 'Clean', reason: 'Staff confirmed the room was ready during guest transfer', reservationId: id },
       } });
-      await tx.reservationRoom.update({ where: { reservationRoomId: stay.reservationRoomId }, data: { roomId: targetId, roomTypeId: target.roomTypeId, roomNumberSnapshot: target.roomNumber, roomTypeNameSnapshot: target.roomType.typeName, ratePlanId: null } });
+      await tx.reservationRoom.update({ where: { reservationRoomId: stay.reservationRoomId }, data: { roomId: targetId, roomTypeId: target.roomTypeId, roomNumberSnapshot: target.roomNumber, roomTypeNameSnapshot: target.roomType.typeName, ratePlanId: null,
+        ...(priceChange ? { agreedPricePerNight: priceChange.agreedPricePerNight, usedNightsAdjustment: priceChange.usedNightsAdjustment } : {}) } });
+      if (priceChange) await settleTotal(tx, id, priceChange.totalAmount, actor.propertyId);
     } else if (input.action === 'credit-checkout') {
       if (selected.some(stay => stay.status !== 'CheckedIn' || stay.roomId === null) || res.status !== 'InHouse') throw new Error('Choose checked-in rooms.');
       if (res.totalAmount === null || !Number.isFinite(Number(res.totalAmount)) || Number(res.totalAmount) < 0) throw new Error('Reconcile the reservation total before credit checkout.');

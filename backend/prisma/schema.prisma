@@ -596,6 +596,7 @@ model ReservationRoom {
   removedAt           DateTime? // this room alone was cancelled from the booking
   removedBy           Int?
   earlyDeparturePenalty Decimal @default(0) @db.Decimal(10, 2) // charge kept for unused nights removed by an early departure (before tax)
+  usedNightsAdjustment Decimal @default(0) @db.Decimal(10, 2) // keeps nights already used at their earlier price after a room change re-priced the stay (before tax; can be negative)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
