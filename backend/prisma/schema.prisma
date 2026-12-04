@@ -14,6 +14,9 @@ model AiSettings {
   hotelEnabled       Boolean  @default(false)
   salesModel         String   @default("") @db.VarChar(120)
   hotelModel         String   @default("") @db.VarChar(120)
+  managerEnabled     Boolean  @default(false)
+  managerModel       String   @default("") @db.VarChar(120)
+  managerLimitUsd    Decimal  @default(0) @db.Decimal(12, 6)
   monthlyLimitUsd    Decimal  @default(0) @db.Decimal(12, 6)
   salesLimitUsd      Decimal  @default(0) @db.Decimal(12, 6)
   hotelLimitUsd      Decimal  @default(0) @db.Decimal(12, 6)
@@ -530,6 +533,7 @@ model Reservation {
   cancellationDate  DateTime?
   enteredLate       Boolean   @default(false) // typed in after the stay had already started (late entry)
   extrasTotal       Decimal   @default(0) @db.Decimal(10, 2) // extra charges; already included in totalAmount
+  originalTerms     Json?     // the booking exactly as first created (dates, rooms, prices, total); never updated. Null on bookings made before it was kept
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -543,6 +547,7 @@ model Reservation {
   guestPaymentAttempts GuestPaymentAttempt[]
   correctionRequests CorrectionRequest[]
   refunds Refund[]
+  receiptPrints     ReceiptPrint[]
 
   @@index([propertyId])
   @@index([propertyGuestId])
@@ -771,6 +776,7 @@ model AuditLog {
   auditLogId        Int       @id @default(autoincrement())
   userId            Int?
   propertyId        Int?      // property the action happened in (null on older rows: use the user's home property)
+  reservationId     String?   @db.VarChar(64) // booking the action concerns; filled by a database trigger from the JSON when not given
   action            String    @db.VarChar(100)
   entityType        String    @db.VarChar(50)
   entityId          Int?
@@ -785,7 +791,32 @@ model AuditLog {
   @@index([userId])
   @@index([propertyId, createdAt])
   @@index([createdAt])
+  @@index([reservationId, createdAt])
   @@map("audit_logs")
+}
+
+// Every receipt printed (or shared) from the staff app, with the figures exactly as they were printed.
+// Rows are never changed: a reprint is a new row with the next copy number, so the original stays on record.
+model ReceiptPrint {
+  receiptPrintId Int      @id @default(autoincrement())
+  propertyId     Int
+  reservationId  String
+  copyNumber     Int      // 1 = the original receipt, 2+ = reprints
+  format         String   @db.VarChar(20) // A4 | Thermal
+  printedBy      Int?
+  printedByName  String   @db.VarChar(200)
+  printedAt      DateTime @default(now())
+  status         String   @db.VarChar(20) // booking status printed
+  totalAmount    Decimal  @db.Decimal(10, 2)
+  amountPaid     Decimal  @db.Decimal(10, 2)
+  balanceDue     Decimal  @db.Decimal(10, 2)
+  snapshot       Json     // dates, nights, room lines, extra charges and payments as printed
+
+  reservation Reservation @relation(fields: [reservationId], references: [reservationId], onDelete: Cascade)
+
+  @@unique([reservationId, copyNumber])
+  @@index([propertyId, printedAt])
+  @@map("receipt_prints")
 }
 
 // ============================================================

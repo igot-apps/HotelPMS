@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 export const ACTIVITY_KINDS = ['stays', 'bookings', 'money', 'corrections', 'settings', 'exceptions'] as const;
 type Kind = typeof ACTIVITY_KINDS[number];
 
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   CheckedIn: 'Checked in', CheckedOut: 'Checked out', GuestMarkedOut: 'Guest marked out', GuestMarkedReturned: 'Guest marked back',
   DepartureVerified: 'Departure verified', RoomNoShow: 'Room marked no-show', ReservationNoShow: 'Booking marked no-show',
   ReservationCancelled: 'Booking cancelled', CreditCheckoutApproved: 'Checked out with money owed',
@@ -42,6 +42,7 @@ const LABELS: Record<string, string> = {
   CashPaidOut: 'Cash paid out', CashPaidOutReversed: 'Cash paid-out reversed', ShiftNoteAdded: 'Shift note added', ShiftNoteAcknowledged: 'Shift note read',
   ChargeAdded: 'Extra charge added', ChargeReversed: 'Extra charge reversed',
   BookingCreated: 'Booking created', PaymentReceived: 'Payment received',
+  ManagerAssistantAsked: 'Asked the manager assistant',
   RoomMaintenanceStarted: 'Room put in maintenance', RoomMaintenanceEnded: 'Room back from maintenance', RoomMaintenanceUpdated: 'Maintenance reason changed',
 };
 
@@ -97,7 +98,7 @@ const roomIdOf = (data: any): number | null => {
   return Number.isInteger(id) ? id : null;
 };
 
-function detailOf(action: string, data: any, roomNumber?: string | null): string {
+export function detailOf(action: string, data: any, roomNumber?: string | null): string {
   const parts: string[] = [];
   const reason = data?.reason ?? data?.value?.result?.reason ?? data?.value?.reason;
   if (action === 'DepartureVerified') parts.push({ present: 'Guest still in the room', departed: 'Guest has left', unlocated: 'Guest cannot be found' }[data?.result as string] || String(data?.result || ''));

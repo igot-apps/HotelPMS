@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { printWithFallback } from '../../lib/printReceipt';
 import PrintUnavailableNotice from './PrintUnavailableNotice';
+import useReceiptPrint, { reprintLabel } from '../../hooks/useReceiptPrint';
 import { X, Printer } from 'lucide-react';
 import { formatPaymentMethod } from '../../utils/payment';
 import { serverNow } from '../../lib/serverClock';
@@ -8,10 +9,11 @@ import { hotelToday } from '../../lib/period';
 
 export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
   const [printUnavailable, setPrintUnavailable] = useState(false);
+  const { record, recordThenPrint } = useReceiptPrint(reservation?.reservationId, 'A4');
   if (!isOpen || !reservation) return null;
 
   // Prints as before; if a phone never opens its print screen, offer Share instead.
-  const handlePrint = () => { setPrintUnavailable(false); printWithFallback(() => setPrintUnavailable(true)); };
+  const handlePrint = () => { setPrintUnavailable(false); recordThenPrint(() => printWithFallback(() => setPrintUnavailable(true))); };
 
   const formatDate = (dateStr) => new Date(dateStr).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const formatCurrency = (val) => parseFloat(val || 0).toFixed(2);
@@ -76,6 +78,7 @@ export default function ReceiptModal({ isOpen, onClose, reservation, stats }) {
               <div>
                 <p className="font-bold text-gray-900">GUEST FOLIO / RECEIPT</p>
                 <p className="text-gray-600">Date: {formatDate(printedAt)}</p>
+                {reprintLabel(record) && <p className="text-xs text-gray-600">{reprintLabel(record)}</p>}
               </div>
               <div className="text-right">
                 <p className="text-gray-600">Status: <span className="font-bold text-gray-900">{reservation.status}</span></p>

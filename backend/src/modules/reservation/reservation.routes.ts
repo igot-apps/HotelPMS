@@ -9,6 +9,7 @@ import * as refunds from './refund.service';
 import { notifyRefundRecorded } from '../notifications/push-events';
 import * as refundQueue from './refund-inbox.service';
 import * as charges from './charges.service';
+import * as receipts from './receipt.service';
 import * as lateEntry from './late-entry.service';
 import * as simulation from './refund-simulation.service';
 import * as checkoutAlertsService from './checkout-alerts.service';
@@ -104,6 +105,15 @@ router.post('/:id/correction-requests', (_req: AuthRequest, res) => res.status(4
   success: false, message: 'Approval requests are no longer used. Ask a manager to make this change.',
 }));
 
+// Receipts: every print or reprint is recorded with the figures as printed (never changed later).
+router.post('/:id/receipts', async (req: AuthRequest, res) => {
+  try { return res.status(201).json({ success: true, data: await receipts.recordReceiptPrint(actor(req), String(req.params.id), req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+router.get('/:id/receipts', async (req: AuthRequest, res) => {
+  try { return res.json({ success: true, data: await receipts.listReceiptPrints(actor(req), String(req.params.id)) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
 router.get('/:id/corrections', async (req: AuthRequest, res) => {
   try { return res.json({ success: true, data: await recovery.correctionHistory(String(req.params.id), { userId: req.user!.userId, propertyId: req.user!.propertyId }) }); }
   catch (error: any) { return res.status(400).json({ success: false, message: error.message }); }

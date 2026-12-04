@@ -5,6 +5,17 @@ import { canBookOnline, OnlineBookingPausedError } from './public-booking-policy
 import { hotelDate } from '../reports/daily-overview.service';
 import { onlineBookableRoom, overdueOccupancyClause } from './stay-timing';
 
+/** The booking exactly as first created. Stored once on the reservation and never updated, so later changes can be compared with it. */
+export function originalTerms(t: { source: string; staffId: number | null; checkInDate: Date; checkOutDate: Date; totalAmount: number; taxPercent: number; rooms: any[]; priceReason?: string | null; amountPaidAtCreation?: number; enteredLate?: boolean }) {
+  const nights = Math.round((t.checkOutDate.getTime() - t.checkInDate.getTime()) / 86400000);
+  return {
+    recordedAt: new Date().toISOString(), source: t.source, createdByStaffId: t.staffId, checkInDate: t.checkInDate.toISOString().slice(0, 10), checkOutDate: t.checkOutDate.toISOString().slice(0, 10), nights,
+    rooms: t.rooms.map(r => ({ roomId: r.roomId, roomNumber: r.roomNumberSnapshot, roomType: r.roomTypeNameSnapshot, agreedPricePerNight: Number(r.agreedPricePerNight), listPricePerNight: r.listPricePerNight == null ? null : Number(r.listPricePerNight), nights })),
+    taxPercent: t.taxPercent, totalAmount: t.totalAmount, ...(t.priceReason ? { priceReason: t.priceReason } : {}),
+    ...(t.amountPaidAtCreation ? { amountPaidAtCreation: t.amountPaidAtCreation } : {}), ...(t.enteredLate ? { enteredLate: true } : {}),
+  };
+}
+
 // Allocation shares SERIALIZABLE transactions and room locks with recovery actions.
 export async function createHotelReservation(input: any, online = false): Promise<any> {
   const from = new Date(input.checkInDate), to = new Date(input.checkOutDate);
@@ -62,12 +73,15 @@ export async function createHotelReservation(input: any, online = false): Promis
         }
         const nights = (to.getTime() - from.getTime()) / 86400000;
         const subtotal = allocations.reduce((sum, r) => sum + r.agreedPricePerNight * nights, 0);
+        const totalAmount = Math.round(subtotal * (online ? 1 + Number(property.taxPercentage) / 100 : 1) * 100) / 100;
         const created = await tx.reservation.create({ data: {
+          originalTerms: originalTerms({ source: online ? 'Website' : input.source || 'WalkIn', staffId: input.staffId ?? null, checkInDate: from, checkOutDate: to, totalAmount,
+            taxPercent: online ? Number(property.taxPercentage) : 0, rooms: allocations, priceReason: agreedPrices.length ? priceReason : null }),
           propertyId: property.propertyId, propertyGuestId: input.propertyGuestId ? Number(input.propertyGuestId) : null,
           platformGuestId: input.propertyGuestId ? null : Number(input.platformGuestId), staffId: input.staffId,
           source: online ? 'Website' : input.source || 'WalkIn', checkInDate: from, checkOutDate: to, status: online ? 'Pending' : 'Confirmed', notes: input.notes || '',
           guestNameSnapshot: guest.fullName, guestPhoneSnapshot: guest.phone,
-          totalAmount: Math.round(subtotal * (online ? 1 + Number(property.taxPercentage) / 100 : 1) * 100) / 100,
+          totalAmount,
           amountPaid: 0, confirmationCode: `RES-${randomUUID().slice(0, 12).toUpperCase()}`,
           reservationRooms: { create: allocations },
         }, include: { reservationRooms: { include: { room: { include: { roomType: true } } } }, propertyGuest: true, platformGuest: { select: { fullName: true, phone: true, email: true } } } });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Printer } from 'lucide-react';
 import { printWithFallback } from '../../lib/printReceipt';
 import PrintUnavailableNotice from './PrintUnavailableNotice';
+import useReceiptPrint, { reprintLabel } from '../../hooks/useReceiptPrint';
 import { formatPaymentMethod } from '../../utils/payment';
 import { serverNow } from '../../lib/serverClock';
 import { hotelToday } from '../../lib/period';
@@ -9,10 +10,11 @@ import { hotelToday } from '../../lib/period';
 const MAX_PAYMENT_LINES = 3;
 export default function ThermalReceiptModal({ isOpen, onClose, reservation, stats }) {
   const [printUnavailable, setPrintUnavailable] = useState(false);
+  const { record, recordThenPrint } = useReceiptPrint(reservation?.reservationId, 'Thermal');
   if (!isOpen || !reservation) return null;
 
   // Prints as before; if a phone never opens its print screen, offer Share instead.
-  const handlePrint = () => { setPrintUnavailable(false); printWithFallback(() => setPrintUnavailable(true)); };
+  const handlePrint = () => { setPrintUnavailable(false); recordThenPrint(() => printWithFallback(() => setPrintUnavailable(true))); };
 
   const formatDate = (dateStr) => new Date(dateStr).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const formatTime = (dateStr) => new Date(dateStr).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -98,6 +100,7 @@ export default function ThermalReceiptModal({ isOpen, onClose, reservation, stat
                 <span>Time: {formatTime(printedAt)}</span>
               </div>
               <p className="mt-0.5">Cashier: {reservation.staff?.fullName || 'System'}</p>
+              {reprintLabel(record) && <p className="mt-0.5">{reprintLabel(record)}</p>}
             </div>
 
             <div className="border-t border-dashed border-black my-2"></div>

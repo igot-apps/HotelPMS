@@ -15,11 +15,11 @@ function Num({ label, value, onChange, step = 1 }) {
   );
 }
 
-function AiFields({ label, value, path, set }) {
+function AiFields({ label, value, path, set, on = 'ai', limit = 'aiLimitUsd' }) {
   return (
     <div className="col-span-full flex flex-wrap items-end gap-3">
-      <label className="flex min-h-11 items-center gap-1.5 text-xs text-text"><input type="checkbox" checked={!!value.ai} onChange={(e) => set([...path, 'ai'], e.target.checked)} /> {label}</label>
-      {value.ai && <Num label="AI limit per hotel (USD / month)" step="0.01" value={value.aiLimitUsd} onChange={(v) => set([...path, 'aiLimitUsd'], v)} />}
+      <label className="flex min-h-11 items-center gap-1.5 text-xs text-text"><input type="checkbox" checked={!!value[on]} onChange={(e) => set([...path, on], e.target.checked)} /> {label}</label>
+      {value[on] && <Num label="AI limit per hotel (USD / month)" step="0.01" value={value[limit]} onChange={(v) => set([...path, limit], v)} />}
     </div>
   );
 }
@@ -82,6 +82,7 @@ export default function SubscriptionSettingsDialog({ onClose }) {
                   <label className="flex items-center gap-1.5 pb-2 text-xs text-text"><input type="checkbox" checked={p.active} onChange={(e) => set(['packages', i, 'active'], e.target.checked)} /> Offered</label>
                   <button type="button" aria-label={`Remove ${p.name || 'package'}`} onClick={() => set(['packages'], config.packages.filter((_, j) => j !== i))} className="rounded-lg p-2 text-danger-600 hover:bg-danger-50"><Trash2 size={15} /></button>
                   <AiFields label="AI receptionist included" value={p} path={['packages', i]} set={set} />
+                  <AiFields label="Manager assistant included" value={p} path={['packages', i]} set={set} on="managerAi" limit="managerAiLimitUsd" />
                 </div>
               ))}
             </div>
@@ -104,6 +105,7 @@ export default function SubscriptionSettingsDialog({ onClose }) {
               <Num label="Max staff" value={config.custom.maxStaff} onChange={(v) => set(['custom', 'maxStaff'], v)} />
               <AiFields label="Offer AI receptionist as a paid extra" value={config.custom} path={['custom']} set={set} />
               {config.custom.ai && <Num label="AI price (GHS / month)" step="0.01" value={config.custom.aiPrice} onChange={(v) => set(['custom', 'aiPrice'], v)} />}
+              <AiFields label="Manager assistant included" value={config.custom} path={['custom']} set={set} on="managerAi" limit="managerAiLimitUsd" />
             </div>
           </section>
 
@@ -120,6 +122,7 @@ export default function SubscriptionSettingsDialog({ onClose }) {
                 <Num label="Rooms" value={config.trial.rooms} onChange={(v) => set(['trial', 'rooms'], v)} />
                 <Num label="Staff" value={config.trial.staff} onChange={(v) => set(['trial', 'staff'], v)} />
                 <AiFields label="AI receptionist during trial" value={config.trial} path={['trial']} set={set} />
+                <AiFields label="Manager assistant during trial" value={config.trial} path={['trial']} set={set} on="managerAi" limit="managerAiLimitUsd" />
               </div>
             </div>
             <div>

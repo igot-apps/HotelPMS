@@ -16,7 +16,7 @@ function describe(entry) {
     return `${d.kind}: ${from} → ${d.packageName} (${d.roomAllowance} rooms/${d.staffAllowance} staff) · ${money(d.amount)}${d.months ? ` · ${d.months} mo` : ''} · applies ${day(d.appliesAt)}`;
   }
   if (entry.action === 'SubscriptionOverrideChanged') {
-    return d.cleared ? 'Overrides cleared' : [d.discountPercent && `${d.discountPercent}% discount`, d.roomAllowance && `${d.roomAllowance} rooms`, d.staffAllowance && `${d.staffAllowance} staff`, d.ai && `AI receptionist always ${d.ai}`, d.note].filter(Boolean).join(' · ');
+    return d.cleared ? 'Overrides cleared' : [d.discountPercent && `${d.discountPercent}% discount`, d.roomAllowance && `${d.roomAllowance} rooms`, d.staffAllowance && `${d.staffAllowance} staff`, d.ai && `AI receptionist always ${d.ai}`, d.managerAi && `Manager assistant always ${d.managerAi}`, d.note].filter(Boolean).join(' · ');
   }
   return `${d.days} days until ${day(d.endsAt)} · ${d.reason || ''}`;
 }
@@ -29,7 +29,7 @@ export default function HotelSubscriptionDialog({ property, onClose }) {
   useEffect(() => {
     if (view.data && !form) {
       const o = view.data.override || {};
-      setForm({ discountPercent: o.discountPercent ?? '', roomAllowance: o.roomAllowance ?? '', staffAllowance: o.staffAllowance ?? '', ai: o.ai ?? '', note: o.note ?? '' });
+      setForm({ discountPercent: o.discountPercent ?? '', roomAllowance: o.roomAllowance ?? '', staffAllowance: o.staffAllowance ?? '', ai: o.ai ?? '', managerAi: o.managerAi ?? '', note: o.note ?? '' });
     }
   }, [view.data, form]);
 
@@ -62,6 +62,7 @@ export default function HotelSubscriptionDialog({ property, onClose }) {
             <p><span className="text-text-muted">Staff:</span> {d.usage.staff} used / {d.limits.staff} allowed</p>
             <p><span className="text-text-muted">Locked price:</span> {money(d.current.monthlyPrice)}/mo{d.current.discountPercent ? ` (−${d.current.discountPercent}%)` : ''}</p>
             <p><span className="text-text-muted">AI receptionist:</span> {d.aiReceptionist ? 'On' : 'Off'}{d.override?.ai && !d.state.expired ? ' (hotel override)' : ''}</p>
+            <p><span className="text-text-muted">Manager assistant:</span> {d.managerAssistant ? 'On' : 'Off'}{d.override?.managerAi && !d.state.expired ? ' (hotel override)' : ''}</p>
             {d.scheduled && <p><span className="text-text-muted">Scheduled:</span> {d.scheduled.packageName} on {day(d.scheduled.effectiveAt)}</p>}
           </div>
 
@@ -74,6 +75,7 @@ export default function HotelSubscriptionDialog({ property, onClose }) {
                 <label className="text-xs font-medium text-text-muted">Staff allowance override<input type="number" min="1" value={form.staffAllowance} onChange={(e) => setForm({ ...form, staffAllowance: e.target.value })} className={input} /></label>
               </div>
               <label className="block text-xs font-medium text-text-muted">AI receptionist<select value={form.ai} onChange={(e) => setForm({ ...form, ai: e.target.value })} className={input}><option value="">Follow plan</option><option value="on">Always on</option><option value="off">Always off</option></select></label>
+              <label className="block text-xs font-medium text-text-muted">Manager assistant<select value={form.managerAi} onChange={(e) => setForm({ ...form, managerAi: e.target.value })} className={input}><option value="">Follow plan</option><option value="on">Always on</option><option value="off">Always off</option></select></label>
               <label className="block text-xs font-medium text-text-muted">Note<input maxLength={300} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={input} placeholder="Why this hotel has special terms" /></label>
               <p className="text-xs text-text-muted">Leave a field empty to use the purchased plan. Allowance overrides replace the plan's limits until cleared. AI turns off for any hotel whose plan has expired.</p>
               <div className="flex justify-end"><button type="submit" disabled={save.isPending} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-text-inverted disabled:opacity-50">{save.isPending ? 'Saving…' : 'Save overrides'}</button></div>

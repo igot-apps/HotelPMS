@@ -60,3 +60,6 @@ export const updateGuestPresence = (reservationRoomId, action, expectedReturnAt)
   api.patch(`/reservations/rooms/${reservationRoomId}/presence`, { action, expectedReturnAt });
 
    // Whole booking (no stayIds) or only the selected rooms (stayIds); reason is optional.
+
+// Records a receipt print (or reprint) on the server with the figures as printed. Returns the copy number.
+export const recordReceiptPrint = (id, format) => api.post(`/reservations/${id}/receipts`, { format }, { skipErrorToast: true, timeout: 5000 });

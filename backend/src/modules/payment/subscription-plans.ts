@@ -2,29 +2,32 @@
 // The platform admin edits the config at runtime (subscription_settings row);
 // DEFAULT_CONFIG is only used until that row exists.
 
-export type PackageDef = { code: string; name: string; monthlyPrice: number; rooms: number; staff: number; active: boolean; ai?: boolean; aiLimitUsd?: number | null };
+// managerAi: the manager assistant inside the staff app (separate from the website AI receptionist). Follows the
+// hotel's current plan in these settings, so a change here applies to every hotel on that plan at once.
+export type ManagerAiDef = { managerAi?: boolean; managerAiLimitUsd?: number | null };
+export type PackageDef = { code: string; name: string; monthlyPrice: number; rooms: number; staff: number; active: boolean; ai?: boolean; aiLimitUsd?: number | null } & ManagerAiDef;
 export type CustomDef = {
   enabled: boolean; name: string; baseFee: number; perRoom: number; perStaff: number;
   minRooms: number; maxRooms: number; minStaff: number; maxStaff: number;
   ai?: boolean; aiPrice?: number; aiLimitUsd?: number | null; // AI receptionist as a paid extra
-};
+} & ManagerAiDef;
 export type SubscriptionConfig = {
   packages: PackageDef[];
   custom: CustomDef;
   minMonths: number;
   maxMonths: number;
   discounts: { minMonths: number; percent: number }[];
-  trial: { days: number; rooms: number; staff: number; ai?: boolean; aiLimitUsd?: number | null };
+  trial: { days: number; rooms: number; staff: number; ai?: boolean; aiLimitUsd?: number | null } & ManagerAiDef;
 };
 
 export const CUSTOM_CODE = 'custom';
 
 export const DEFAULT_CONFIG: SubscriptionConfig = {
   packages: [
-    { code: 'standard', name: 'Standard', monthlyPrice: 200, rooms: 10, staff: 2, active: true, ai: false, aiLimitUsd: null },
-    { code: 'pro', name: 'Pro', monthlyPrice: 350, rooms: 20, staff: 4, active: true, ai: true, aiLimitUsd: null },
+    { code: 'standard', name: 'Standard', monthlyPrice: 200, rooms: 10, staff: 2, active: true, ai: false, aiLimitUsd: null, managerAi: false, managerAiLimitUsd: null },
+    { code: 'pro', name: 'Pro', monthlyPrice: 350, rooms: 20, staff: 4, active: true, ai: true, aiLimitUsd: null, managerAi: true, managerAiLimitUsd: null },
   ],
-  custom: { enabled: true, name: 'Custom', baseFee: 50, perRoom: 5, perStaff: 10, minRooms: 1, maxRooms: 200, minStaff: 1, maxStaff: 50, ai: false, aiPrice: 0, aiLimitUsd: null },
+  custom: { enabled: true, name: 'Custom', baseFee: 50, perRoom: 5, perStaff: 10, minRooms: 1, maxRooms: 200, minStaff: 1, maxStaff: 50, ai: false, aiPrice: 0, aiLimitUsd: null, managerAi: true, managerAiLimitUsd: null },
   minMonths: 1,
   maxMonths: 24,
   discounts: [
@@ -34,14 +37,14 @@ export const DEFAULT_CONFIG: SubscriptionConfig = {
     { minMonths: 12, percent: 16.67 },
     { minMonths: 24, percent: 20 },
   ],
-  trial: { days: 14, rooms: 20, staff: 5, ai: true, aiLimitUsd: 0.5 },
+  trial: { days: 14, rooms: 20, staff: 5, ai: true, aiLimitUsd: 0.5, managerAi: true, managerAiLimitUsd: 0.5 },
 };
 
 export type Terms = {
   packageCode: string; packageName: string; roomAllowance: number; staffAllowance: number;
   monthlyPrice: number; discountPercent: number; ai?: boolean;
 };
-export type Override = { discountPercent?: number | null; roomAllowance?: number | null; staffAllowance?: number | null; ai?: 'on' | 'off' | null; note?: string | null };
+export type Override = { discountPercent?: number | null; roomAllowance?: number | null; staffAllowance?: number | null; ai?: 'on' | 'off' | null; managerAi?: 'on' | 'off' | null; note?: string | null };
 
 const MONTH_MS = (365 / 12) * 86_400_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -68,6 +71,9 @@ export function validateConfig(input: any): SubscriptionConfig {
     monthlyPrice: Number(p?.monthlyPrice), rooms: Number(p?.rooms), staff: Number(p?.staff), active: p?.active !== false,
     // Settings saved before AI was a plan feature start with the agreed default: Pro only.
     ai: p?.ai === undefined ? String(p?.code || '').trim().toLowerCase() === 'pro' : p.ai === true, aiLimitUsd: aiLimit(p?.aiLimitUsd, String(p?.name || 'Package')),
+    // Settings saved before the manager assistant existed start with the agreed default: off on Standard, on elsewhere.
+    managerAi: p?.managerAi === undefined ? String(p?.code || '').trim().toLowerCase() !== 'standard' : p.managerAi === true,
+    managerAiLimitUsd: aiLimit(p?.managerAiLimitUsd, `${String(p?.name || 'Package')} manager assistant`),
   })) : [];
   const codes = new Set<string>();
   for (const p of packages) {
@@ -84,6 +90,7 @@ export function validateConfig(input: any): SubscriptionConfig {
     baseFee: Number(c.baseFee), perRoom: Number(c.perRoom), perStaff: Number(c.perStaff),
     minRooms: Number(c.minRooms), maxRooms: Number(c.maxRooms), minStaff: Number(c.minStaff), maxStaff: Number(c.maxStaff),
     ai: c.ai === true, aiPrice: Number(c.aiPrice ?? 0), aiLimitUsd: aiLimit(c.aiLimitUsd, 'Custom'),
+    managerAi: c.managerAi === undefined ? true : c.managerAi === true, managerAiLimitUsd: aiLimit(c.managerAiLimitUsd, 'Custom manager assistant'),
   };
   if (![custom.baseFee, custom.perRoom, custom.perStaff, custom.aiPrice].every(n => isNum(n, 0, 100000))) fail('Custom pricing values must be between 0 and 100,000.');
   if (!isInt(custom.minRooms, 1, 10000) || !isInt(custom.maxRooms, custom.minRooms, 10000)) fail('Custom room limits: minimum must be at least 1 and not above the maximum.');
@@ -100,7 +107,8 @@ export function validateConfig(input: any): SubscriptionConfig {
   if (new Set(discounts.map((d: any) => d.minMonths)).size !== discounts.length) fail('Each discount threshold must be unique.');
   const t = input.trial || {};
   const trial = { days: Number(t.days), rooms: Number(t.rooms), staff: Number(t.staff),
-    ai: t.ai === undefined ? true : t.ai === true, aiLimitUsd: t.ai === undefined ? 0.5 : aiLimit(t.aiLimitUsd, 'Trial') };
+    ai: t.ai === undefined ? true : t.ai === true, aiLimitUsd: t.ai === undefined ? 0.5 : aiLimit(t.aiLimitUsd, 'Trial'),
+    managerAi: t.managerAi === undefined ? true : t.managerAi === true, managerAiLimitUsd: t.managerAi === undefined ? 0.5 : aiLimit(t.managerAiLimitUsd, 'Trial manager assistant') };
   if (!isInt(trial.days, 1, 365) || !isInt(trial.rooms, 1, 10000) || !isInt(trial.staff, 1, 10000)) fail('Trial needs 1–365 days and room/staff allowances of at least 1.');
   return { packages, custom, minMonths, maxMonths, discounts, trial };
 }
@@ -116,7 +124,7 @@ export const customMonthly = (config: SubscriptionConfig, rooms: number, staff: 
 
 /** Plans as hotels and visitors may see them: the platform's internal AI cost caps stay private. */
 export function publicCatalog(config: SubscriptionConfig) {
-  const hide = <T extends { aiLimitUsd?: number | null }>({ aiLimitUsd: _hidden, ...rest }: T) => rest;
+  const hide = <T extends { aiLimitUsd?: number | null; managerAiLimitUsd?: number | null }>({ aiLimitUsd: _hidden, managerAiLimitUsd: _hiddenManager, ...rest }: T) => rest;
   return {
     packages: config.packages.filter(p => p.active).map(hide),
     custom: config.custom.enabled ? hide(config.custom) : null,

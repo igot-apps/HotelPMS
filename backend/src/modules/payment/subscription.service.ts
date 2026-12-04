@@ -3,7 +3,7 @@ import { prisma } from '../../shared/utils/prisma';
 import { Prisma } from '../../../src/generated/prisma';
 import { listFreeAccess } from './free-access.service';
 import { addMonthsClamped, buildQuote, Override, publicCatalog, SubscriptionConfig, SubscriptionError, Terms } from './subscription-plans';
-import { getAiAccess, getLimits, getSubscriptionState, getTerms, termsFields } from './subscription-state';
+import { getAiAccess, getManagerAiAccess, getLimits, getSubscriptionState, getTerms, termsFields } from './subscription-state';
 import { getSubscriptionConfig, getUsage } from './subscription-access';
 
 import { checkPaymentStatus, initiatePayment, InitiateResult, normalizeChannel, normalizePayer, payerMessage, platformMoolreConfig } from './moolre.client';
@@ -65,6 +65,7 @@ export const getSubscriptionStatus = async (propertyId: number) => {
     state, current, scheduled, usage,
     limits: getLimits(property, config),
     aiReceptionist: getAiAccess(property, config).allowed,
+    managerAssistant: getManagerAiAccess(property, config).allowed,
     hotelDiscountPercent: Number(override.discountPercent || 0),
     freeAccess: freeAccess.map(entry => entry.newData),
     payments,
@@ -266,6 +267,8 @@ export const setSubscriptionOverride = async (propertyId: number, userId: number
   const note = typeof input?.note === 'string' ? input.note.trim().slice(0, 300) : '';
   const aiInput = input?.ai === '' ? null : input?.ai;
   if (![undefined, null, 'on', 'off'].includes(aiInput)) throw new SubscriptionError('Choose follow plan, always on or always off for the AI receptionist.');
+  const managerAiInput = input?.managerAi === '' ? null : input?.managerAi;
+  if (![undefined, null, 'on', 'off'].includes(managerAiInput)) throw new SubscriptionError('Choose follow plan, always on or always off for the manager assistant.');
   const next: Override = {
     discountPercent: discount || null,
     roomAllowance: optionalInt(input?.roomAllowance, 'Room allowance'),
@@ -278,7 +281,9 @@ export const setSubscriptionOverride = async (propertyId: number, userId: number
     // A form that doesn't send the AI choice leaves it unchanged.
     const ai = aiInput === undefined ? (before.subscriptionOverride as Override | null)?.ai : aiInput;
     if (ai) next.ai = ai;
-    const empty = !next.discountPercent && !next.roomAllowance && !next.staffAllowance && !next.ai;
+    const managerAi = managerAiInput === undefined ? (before.subscriptionOverride as Override | null)?.managerAi : managerAiInput;
+    if (managerAi) next.managerAi = managerAi;
+    const empty = !next.discountPercent && !next.roomAllowance && !next.staffAllowance && !next.ai && !next.managerAi;
     await tx.property.update({ where: { propertyId }, data: { subscriptionOverride: empty ? Prisma.DbNull : next as any }, select: { propertyId: true } });
     await tx.auditLog.create({ data: { propertyId: propertyId,
       userId, action: 'SubscriptionOverrideChanged', entityType: 'Property', entityId: propertyId,

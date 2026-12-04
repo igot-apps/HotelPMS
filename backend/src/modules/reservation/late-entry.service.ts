@@ -9,6 +9,7 @@ import { hotelWallTime, overdueOccupancyClause } from './stay-timing';
 import { nightsBetween } from './stay-pricing';
 import { normalizePropertyGuestPhone } from '../guest/guest.service';
 import { validRate } from './booking-changes';
+import { originalTerms } from './booking-creation.service';
 
 const DAY = 86_400_000;
 const CUT_OFF = '06:00';
@@ -78,6 +79,8 @@ export async function enterLateStay(actor: Actor, input: any) {
       propertyId: actor.propertyId, propertyGuestId: guest.guestId, staffId: actor.userId, source: 'Walk-in', checkInDate: yesterday, checkOutDate: to, status: 'Confirmed',
       notes: '', guestNameSnapshot: occupant.occupantName, guestPhoneSnapshot: phone, totalAmount: total, amountPaid: paying, confirmationCode: `RES-${randomUUID().slice(0, 12).toUpperCase()}`,
       enteredLate: finished || !afterMidnight,
+      originalTerms: originalTerms({ source: 'Walk-in', staffId: actor.userId, checkInDate: yesterday, checkOutDate: to, totalAmount: total, taxPercent: 0, amountPaidAtCreation: paying, enteredLate: finished || !afterMidnight,
+        rooms: [{ roomId, roomNumberSnapshot: room.roomNumber, roomTypeNameSnapshot: room.roomType.typeName, agreedPricePerNight: rate, listPricePerNight: list }], priceReason: rate !== list ? priceReason : null }),
       reservationRooms: { create: [{ roomId, roomTypeId: room.roomTypeId, checkInDate: yesterday, checkOutDate: to, agreedPricePerNight: rate, listPricePerNight: list, roomNumberSnapshot: room.roomNumber, roomTypeNameSnapshot: room.roomType.typeName }] },
     }, include: { reservationRooms: true } });
     const stay = created.reservationRooms[0];

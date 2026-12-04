@@ -6,6 +6,7 @@ import { requireBookingGuest } from '../public/public.routes';
 import { hotelAiAccess } from '../payment/subscription-access';
 import { prisma } from '../../shared/utils/prisma';
 import { checkGuestPaymentStatus } from '../payment/guest-payment-attempt.service';
+import { askManager, managerStatus } from './manager-ai.service';
 
 const router = Router();
 const errorResponse = (res: Response, error: any) => res.status(error.statusCode || 503).json({ success: false, message: error.message || 'Assistant unavailable.' });
@@ -109,6 +110,20 @@ router.get('/hotel/reservations', requireBookingGuest, async (req: any, res: Res
     return res.json({ success: true, data: records.map(r => ({ ...r, totalAmount: Number(r.totalAmount), amountPaid: Number(r.amountPaid),
       balanceDue: Math.max(0, Math.round((Number(r.totalAmount) - Number(r.amountPaid)) * 100) / 100) })) });
   } catch (error) { return errorResponse(res, error); }
+});
+
+// Manager assistant (staff app): managers only, for the hotel in their session. Read-only.
+router.get('/manager/status', authenticate, async (req: AuthRequest, res: Response) => {
+  try { return res.json({ success: true, data: await managerStatus(req.user!.userId, req.user!.propertyId) }); }
+  catch { return res.json({ success: true, data: { available: false, reason: 'error' } }); }
+});
+router.post('/manager', authenticate, async (req: AuthRequest, res: Response) => {
+  try { return res.json({ success: true, data: await askManager({ userId: req.user!.userId, propertyId: req.user!.propertyId, message: req.body?.message, history: req.body?.history }) }); }
+  catch (error: any) {
+    // Unexpected errors never reach the browser with internal details.
+    if (!error?.statusCode) console.error('[ai] manager assistant failed:', error?.message);
+    return errorResponse(res, error?.statusCode ? error : { statusCode: 503, message: 'The assistant is temporarily unavailable. Please try again.' });
+  }
 });
 
 export const aiAdminRoutes = Router();

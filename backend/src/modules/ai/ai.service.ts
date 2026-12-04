@@ -1,5 +1,5 @@
 import { prisma } from '../../shared/utils/prisma';
-import { getSubscriptionConfig, hotelAiAccess } from '../payment/subscription-access';
+import { getSubscriptionConfig, hotelAiAccess, managerAiAccess } from '../payment/subscription-access';
 import { publicCatalog } from '../payment/subscription-plans';
 import { getAiAccess, termsFields } from '../payment/subscription-state';
 import { resolveWebsiteHostname } from '../property/website-domain.service';
@@ -8,6 +8,7 @@ import { canBookOnline } from '../reservation/public-booking-policy';
 import { resolveStay } from './hotel-stay';
 
 type Kind = 'sales' | 'hotel';
+export type UsageKind = Kind | 'manager';
 const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); };
 const fail = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const modelName = (value: unknown) => typeof value === 'string' && /^[a-z0-9._-]+\/[a-z0-9._:-]+$/i.test(value) && value.length <= 120;
@@ -16,6 +17,7 @@ const finiteLimit = (value: unknown) => typeof value === 'number' && Number.isFi
 export async function settings() {
   return (await prisma.aiSettings.findUnique({ where: { id: 1 } })) || {
     id: 1, salesEnabled: false, hotelEnabled: false, salesModel: 'deepseek/deepseek-v4.1-flash-1017', hotelModel: 'deepseek/deepseek-v4.1-flash-1017',
+    managerEnabled: false, managerModel: 'deepseek/deepseek-v4.1-flash-1017', managerLimitUsd: 0,
     monthlyLimitUsd: 0, salesLimitUsd: 0, hotelLimitUsd: 0, propertyLimitUsd: 0, updatedAt: new Date(),
   };
 }
@@ -24,12 +26,18 @@ export async function saveSettings(input: any, userId: number) {
   if (typeof input?.salesEnabled !== 'boolean' || typeof input?.hotelEnabled !== 'boolean'
     || !modelName(input.salesModel) || !modelName(input.hotelModel)
     || ![input.monthlyLimitUsd, input.salesLimitUsd, input.hotelLimitUsd, input.propertyLimitUsd].every(finiteLimit)) throw fail('Invalid AI settings.');
+  // Manager assistant fields are optional so an older settings form never switches it off by accident.
+  const before = await settings();
+  if (input.managerEnabled !== undefined && typeof input.managerEnabled !== 'boolean') throw fail('Invalid AI settings.');
+  if (input.managerModel !== undefined && !modelName(input.managerModel)) throw fail('Invalid AI settings.');
+  if (input.managerLimitUsd !== undefined && !finiteLimit(input.managerLimitUsd)) throw fail('Invalid AI settings.');
   const data = { salesEnabled: input.salesEnabled, hotelEnabled: input.hotelEnabled,
     salesModel: input.salesModel, hotelModel: input.hotelModel,
+    managerEnabled: input.managerEnabled ?? before.managerEnabled, managerModel: input.managerModel ?? (before.managerModel || input.hotelModel),
+    managerLimitUsd: input.managerLimitUsd ?? Number(before.managerLimitUsd),
     monthlyLimitUsd: input.monthlyLimitUsd, salesLimitUsd: input.salesLimitUsd, hotelLimitUsd: input.hotelLimitUsd, propertyLimitUsd: input.propertyLimitUsd };
-  const before = await settings();
   const saved = await prisma.aiSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  await prisma.auditLog.create({ data: { userId, entityType: 'AiSettings', entityId: 1, action: 'AiSettingsChanged', oldData: before ? { ...data, salesEnabled: before.salesEnabled, hotelEnabled: before.hotelEnabled, salesModel: before.salesModel, hotelModel: before.hotelModel } : undefined, newData: data } });
+  await prisma.auditLog.create({ data: { userId, entityType: 'AiSettings', entityId: 1, action: 'AiSettingsChanged', oldData: before ? { ...data, salesEnabled: before.salesEnabled, hotelEnabled: before.hotelEnabled, salesModel: before.salesModel, hotelModel: before.hotelModel, managerEnabled: before.managerEnabled, managerModel: before.managerModel, managerLimitUsd: Number(before.managerLimitUsd) } : undefined, newData: data } });
   return saved;
 }
 
@@ -58,19 +66,20 @@ export async function usageReport() {
 // Reserve a conservative allowance before a provider call. The transaction lock
 // makes this safe across multiple backend instances; unresolved calls retain
 // their allowance until an administrator reconciles them.
-export async function reserveUsage(kind: Kind, propertyId: number | null, model: string) {
+export async function reserveUsage(kind: UsageKind, propertyId: number | null, model: string) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(701, 24)::text`;
     const config = await tx.aiSettings.findUnique({ where: { id: 1 } });
-    const access = kind === 'hotel' && propertyId ? await hotelAiAccess(propertyId, tx) : null;
-    if (!config || !(kind === 'sales' ? config.salesEnabled : config.hotelEnabled)
-      || (kind === 'hotel' && !access?.allowed)) throw fail('The assistant is unavailable.', 503);
+    const access = kind === 'hotel' && propertyId ? await hotelAiAccess(propertyId, tx) : kind === 'manager' && propertyId ? await managerAiAccess(propertyId, tx) : null;
+    const enabled = kind === 'sales' ? config?.salesEnabled : kind === 'hotel' ? config?.hotelEnabled : config?.managerEnabled;
+    if (!config || !enabled || (kind !== 'sales' && !access?.allowed)) throw fail('The assistant is unavailable.', 503);
     const sums = await tx.aiUsage.groupBy({ by: ['kind'], where: { createdAt: { gte: monthStart() } }, _sum: { costUsd: true } });
     const total = sums.reduce((n, row) => n + Number(row._sum.costUsd || 0), 0);
     const own = Number(sums.find(row => row.kind === kind)?._sum.costUsd || 0);
-    const propertySpent = propertyId ? await tx.aiUsage.aggregate({ where: { propertyId, createdAt: { gte: monthStart() } }, _sum: { costUsd: true } }) : null;
+    // Each hotel's allowance is per assistant: manager questions never use up the website receptionist's allowance.
+    const propertySpent = propertyId ? await tx.aiUsage.aggregate({ where: { propertyId, kind, createdAt: { gte: monthStart() } }, _sum: { costUsd: true } }) : null;
     const allowance = 0.1;
-    if (total + allowance > Number(config.monthlyLimitUsd) || own + allowance > Number(kind === 'sales' ? config.salesLimitUsd : config.hotelLimitUsd)
+    if (total + allowance > Number(config.monthlyLimitUsd) || own + allowance > Number(kind === 'sales' ? config.salesLimitUsd : kind === 'hotel' ? config.hotelLimitUsd : config.managerLimitUsd)
       || (propertyId && Number(propertySpent?._sum.costUsd || 0) + allowance > (access?.limitUsd ?? Number(config.propertyLimitUsd)))) throw fail('The assistant has reached its usage limit. Please use the normal website.', 503);
     return tx.aiUsage.create({ data: { kind, propertyId, model, costUsd: allowance } });
   });

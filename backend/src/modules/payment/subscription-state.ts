@@ -87,3 +87,18 @@ export function getAiAccess(property: TermsProperty & Parameters<typeof getSubsc
   if (override === 'on' || override === 'off') return { allowed: override === 'on', source: 'override' as const, limitUsd };
   return { allowed: current.ai === true, source: 'plan' as const, limitUsd };
 }
+
+/**
+ * Whether a hotel's managers may use the manager assistant, why, and the monthly cost cap (null = AI page default).
+ * Follows the hotel's current plan as configured now in Super admin (not the terms bought earlier), so changing a plan's
+ * setting applies straight away; a per-hotel override wins; an expired plan always turns it off.
+ */
+export function getManagerAiAccess(property: TermsProperty & Parameters<typeof getSubscriptionState>[0], config: SubscriptionConfig, now = new Date()) {
+  const { current } = getTerms(property, config, now);
+  const plan = current.packageCode === 'trial' ? config.trial : current.packageCode === 'custom' ? config.custom : config.packages.find(p => p.code === current.packageCode);
+  const limitUsd = plan?.managerAiLimitUsd ?? null;
+  const override = ((property.subscriptionOverride as Override | null) || {}).managerAi;
+  if (getSubscriptionState(property, now).expired) return { allowed: false, source: 'expired' as const, limitUsd };
+  if (override === 'on' || override === 'off') return { allowed: override === 'on', source: 'override' as const, limitUsd };
+  return { allowed: plan?.managerAi === true, source: 'plan' as const, limitUsd };
+}
