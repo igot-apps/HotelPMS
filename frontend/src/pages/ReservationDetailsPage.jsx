@@ -593,7 +593,7 @@ export default function ReservationDetailsPage() {
       {/* ========================================== */}
       {/* 3. RECEIPT MODALS                          */}
       {/* ========================================== */}
-      {confirmCancel && <CancelBookingDialog code={resData.confirmationCode || `#${id.slice(0, 8)}`} busy={cancelMutation.isPending} onClose={() => setConfirmCancel(false)} onConfirm={(reason) => cancelMutation.mutate(reason)} />}
+      {confirmCancel && <CancelBookingDialog code={resData.confirmationCode || `#${id.slice(0, 8)}`} paid={Number(resData.amountPaid) > 0} busy={cancelMutation.isPending} onClose={() => setConfirmCancel(false)} onConfirm={(reason) => cancelMutation.mutate(reason)} />}
       <ReceiptModal
         isOpen={isReceiptOpen}
         onClose={() => setIsReceiptOpen(false)}

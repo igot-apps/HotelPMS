@@ -1,10 +1,17 @@
 import { useState } from 'react';
+import { OWING_REASONS } from './CheckoutOwingDialog';
 
+// A suggestion is plain text, or { text, when } shown only when `when(context)` is true.
+// Context (all optional; unknown = show): status (booking status), arrived (guest is in or was in the room), paid (money taken or booking confirmed).
+const cancelled = c => c.status === undefined || c.status === 'Cancelled';
+const notCancelled = c => c.status === undefined || c.status !== 'Cancelled';
+const arrived = c => c.arrived !== false;
+const notArrived = c => c.arrived !== true;
 const suggestions = {
-  refund: ['Reservation was cancelled and a refund is due.', 'Guest decided to reduce the stay.', 'Guest departed early and the charges were corrected.', 'Payment arrived after the room hold expired.'],
+  refund: [{ text: 'Reservation was cancelled and a refund is due.', when: cancelled }, 'Guest paid more than the booking total.', { text: 'Guest decided to reduce the stay.', when: notCancelled }, { text: 'Guest departed early and the charges were corrected.', when: notCancelled }, { text: 'Payment arrived after the room hold expired.', when: c => c.status === undefined || c.status === 'Expired' }],
   'reject-correction': ['The requested correction is not appropriate for this booking.', 'Reservation details have changed. Please submit an updated request.', 'Please confirm the details with the guest before requesting this correction.'],
-  cancel: ['Guest changed their plans.', 'Guest did not confirm or pay.', 'Duplicate booking.', 'Booking was created by mistake.', 'Guest booked somewhere else.'],
-  extend: ['Guest requested a longer stay.', 'Travel plans changed.', 'Departure date was entered incorrectly.'],
+  cancel: ['Guest changed their plans.', { text: 'Guest did not confirm or pay.', when: c => c.paid !== true }, 'Duplicate booking.', 'Booking was created by mistake.', 'Guest booked somewhere else.'],
+  extend: ['Guest requested a longer stay.', 'Travel plans changed.'],
   'reverse-refund': ['Refund was recorded but the money was not returned.', 'Refund was recorded twice.', 'Refund amount was entered incorrectly.', 'Refund was recorded on the wrong booking.'],
   'guest-cancel': ['My travel plans have changed.', 'I selected the wrong dates or room.', 'I made a duplicate reservation.', 'I no longer need accommodation.'],
   'undo-checkin': ['Checked in the wrong guest or room by mistake.', 'Guest has not arrived; check-in was recorded too early.', 'Check-in was recorded on the wrong reservation.'],
@@ -14,20 +21,22 @@ const suggestions = {
   restore: ['Cancelled the wrong reservation by mistake.', 'Guest confirmed they still need the reservation.'],
   'correct-date': ['Guest requested a longer stay.', 'Guest requested an earlier departure.', 'Departure date was entered incorrectly.'],
   'change-arrival': ['Guest asked to arrive on another day.', 'Arrival date was entered incorrectly.', 'Travel plans changed.'],
-  'correct-price': ['Price agreed with the guest.', 'Price was entered incorrectly.', 'Discount for a problem during the stay.'],
+  'correct-price': ['Price agreed with the guest.', 'Price was entered incorrectly.', { text: 'Discount for a problem during the stay.', when: arrived }],
   'cancel-room': ['Guest needs fewer rooms.', 'Room was added by mistake.'],
   'add-room': ['Guest needs another room.', 'Room was left out of the booking.'],
   'late-entry': ['Guest arrived after midnight.', 'No power or internet when the guest arrived.', 'The stay was not recorded by the previous shift.'],
   'actual-departure': ['Guest left earlier than check-out was recorded.', 'Check-out was recorded late.'],
   'reverse-charge': ['Charge was added to the wrong booking.', 'Charge was added twice.', 'Amount was entered incorrectly.', 'Guest did not use this.'],
-  transfer: ['Guest reported a maintenance problem.', 'Guest requested a different room.', 'Wrong room was assigned at check-in.'],
+  transfer: ['The room is under maintenance.', { text: 'Guest reported a maintenance problem.', when: arrived }, 'Guest requested a different room.', { text: 'Wrong room was assigned at check-in.', when: arrived }, { text: 'Wrong room was assigned when booking.', when: notArrived }],
   'correct-payment': ['Payment amount was entered incorrectly.', 'Payment was recorded twice.', 'Payment was recorded against the wrong reservation.', 'Payment was recorded but no money was received.'],
-  'credit-checkout': ['Guest will pay the balance later.', 'Company account will settle the outstanding balance.', 'Guest and manager agreed on a payment arrangement.'],
+  'credit-checkout': OWING_REASONS.filter(reason => reason !== 'Other'),
 };
 
-export default function ReasonSelect({ action, value, onChange, className, disabled }) {
+export default function ReasonSelect({ action, value, onChange, className, disabled, context = {} }) {
   const [custom, setCustom] = useState(false);
-  const options = suggestions[action] || ['Incorrect details were recorded.', 'Guest requested a change.'];
+  const options = (suggestions[action] || ['Incorrect details were recorded.', 'Guest requested a change.'])
+    .filter(item => typeof item === 'string' || item.when(context))
+    .map(item => (typeof item === 'string' ? item : item.text));
   const selected = custom || (value && !options.includes(value)) ? 'other' : value;
   return <div className="space-y-2">
     <label className="block text-sm text-text">Reason

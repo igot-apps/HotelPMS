@@ -5,6 +5,8 @@ const OTHER = 'Other';
 export const OWING_REASONS = [
   'Guest promised to pay later.',
   'Guest disputed the outstanding amount.',
+  'Company account will settle the outstanding balance.',
+  'Guest and manager agreed on a payment arrangement.',
   OTHER,
 ];
 

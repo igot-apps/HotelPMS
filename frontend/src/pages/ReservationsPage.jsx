@@ -566,7 +566,7 @@ export default function ReservationsPage() {
           }}
         />
       )}
-      {cancelTarget && <CancelBookingDialog code={codeOf(cancelTarget)} busy={actionMutation.isPending} onClose={() => setCancelTarget(null)} onConfirm={(reason) => actionMutation.mutate({ id: cancelTarget.reservationId, action: 'cancel', reason })} />}
+      {cancelTarget && <CancelBookingDialog code={codeOf(cancelTarget)} paid={Number(cancelTarget.amountPaid) > 0} busy={actionMutation.isPending} onClose={() => setCancelTarget(null)} onConfirm={(reason) => actionMutation.mutate({ id: cancelTarget.reservationId, action: 'cancel', reason })} />}
       <ConfirmDialog
         open={!!pendingConfirm}
         title={pendingConfirm?.title}
