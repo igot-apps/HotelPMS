@@ -538,8 +538,9 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                         <p className="text-xs text-text-muted mb-3">Floor {room.floor} · {room.roomType.typeName}</p>
                         <AmenityTags roomType={room.roomType} max={3} className="mb-3" />
                         <div className="border-t border-border pt-2 mt-auto">
-                          <p className="text-sm font-bold text-primary-600">GHS {formatCurrency(price)} / night</p>
-                          <p className="text-xs text-text-muted">{nights} night{nights > 1 ? 's' : ''} = GHS {formatCurrency(price * nights)}</p>
+                          {/* Price per night is what guests ask for, so it is the main figure (same as Check Availability). */}
+                          <p className={`whitespace-nowrap text-xl font-bold ${isSelected ? 'text-primary-600' : 'text-text'}`}>GHS {formatCurrency(price)}<span className="text-sm font-semibold text-text-muted"> / night</span></p>
+                          <p className="mt-1 text-xs text-text-muted">Total for {nights} night{nights !== 1 ? 's' : ''}: <span className="font-semibold text-text">GHS {formatCurrency(price * nights)}</span></p>
                         </div>
                       </button>
                     );
