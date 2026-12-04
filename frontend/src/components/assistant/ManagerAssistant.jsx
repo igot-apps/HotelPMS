@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileSearch, RotateCcw, Send, X } from 'lucide-react';
+import { FileSearch, RotateCcw, Send, Square, Volume2, X } from 'lucide-react';
 import { askManagerAssistant } from '../../api/managerAssistant';
 import { SkeletonLines } from '../ui/Skeleton';
+import useReadAloud from '../../hooks/useReadAloud';
 
 const ReactMarkdown = lazy(() => import('react-markdown'));
 
@@ -43,6 +44,7 @@ export default function ManagerAssistant({ userId, propertyId, onClose }) {
   const [error, setError] = useState('');
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const voice = useReadAloud();
 
   useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify(chat.slice(-30))); } catch { /* private window: chat still works */ } }, [key, chat]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [chat, busy]);
@@ -78,7 +80,7 @@ export default function ManagerAssistant({ userId, propertyId, onClose }) {
             <p className="mt-0.5 text-xs text-text-muted">Answers from this hotel's records. It can look things up but cannot change anything.</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {chat.length > 0 && <button type="button" onClick={() => { setChat([]); setError(''); }} disabled={busy} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-text-muted hover:bg-secondary-50 disabled:opacity-50" aria-label="Start a new conversation"><RotateCcw size={16} /><span className="hidden sm:inline">New</span></button>}
+            {chat.length > 0 && <button type="button" onClick={() => { voice.stop(); setChat([]); setError(''); }} disabled={busy} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-text-muted hover:bg-secondary-50 disabled:opacity-50" aria-label="Start a new conversation"><RotateCcw size={16} /><span className="hidden sm:inline">New</span></button>}
             <button type="button" onClick={onClose} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-muted hover:bg-secondary-50" aria-label="Close the assistant"><X size={20} /></button>
           </div>
         </header>
@@ -107,6 +109,9 @@ export default function ManagerAssistant({ userId, propertyId, onClose }) {
                   </div>
                 )}
                 {item.lookups?.length > 0 && <p className="mt-2 text-xs text-text-muted">Looked at: {[...new Set(item.lookups.map((l) => LOOKUP_NAMES[l.name] || l.name))].join(', ')}</p>}
+                {voice.supported && (voice.speakingId === index
+                  ? <button type="button" onClick={voice.stop} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-primary-700 hover:bg-secondary-50" aria-label="Stop reading this answer"><Square size={13} /> Stop</button>
+                  : <button type="button" onClick={() => voice.speak(index, item.content)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-primary-700 hover:bg-secondary-50" aria-label="Read this answer aloud"><Volume2 size={14} /> Listen</button>)}
               </div>
             ))}
           {busy && <div className="rounded-lg border border-border bg-background p-3"><SkeletonLines lines={4} label="Checking the records…" /><p className="mt-2 text-xs text-text-muted">Checking the records…</p></div>}
