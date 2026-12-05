@@ -49,13 +49,17 @@ async function usesPlatformWallet(propertyId: number) {
   return Boolean(config && platform && config.account === platform.account);
 }
 
-export async function getWallet(userId: number, propertyId: number) {
+const ENTRY_PAGE_SIZE = 10;
+
+export async function getWallet(userId: number, propertyId: number, entryPage = 1) {
   await requireManager(userId, propertyId);
   const mode = payoutMode();
-  const [balance, account, entries, withdrawals, switches, platformWallet] = await Promise.all([
+  const page = Math.max(1, Math.floor(Number(entryPage)) || 1);
+  const [balance, account, entries, entriesTotal, withdrawals, switches, platformWallet] = await Promise.all([
     walletBalance(prisma, propertyId, mode),
     prisma.hotelPayoutAccount.findUnique({ where: { propertyId } }),
-    prisma.hotelWalletEntry.findMany({ where: { propertyId, mode }, orderBy: { entryId: 'desc' }, take: 50 }),
+    prisma.hotelWalletEntry.findMany({ where: { propertyId, mode }, orderBy: { entryId: 'desc' }, skip: (page - 1) * ENTRY_PAGE_SIZE, take: ENTRY_PAGE_SIZE }),
+    prisma.hotelWalletEntry.count({ where: { propertyId, mode } }),
     prisma.hotelWithdrawal.findMany({ where: { propertyId, mode }, orderBy: { withdrawalId: 'desc' }, take: 50 }),
     payoutSwitches(),
     usesPlatformWallet(propertyId),
@@ -66,6 +70,7 @@ export async function getWallet(userId: number, propertyId: number) {
     mode, balance, paused: switches.paused, available: switches.allowed, platformWallet, feePercent: payoutFeePercent(), minimum: MIN_WITHDRAWAL,
     account: account && { channel: account.channel, receiver: maskNumber(account.receiver), holderName: account.holderName, usableFrom: account.usableFrom, usable: account.usableFrom <= new Date() },
     entries: entries.map(e => ({ entryId: e.entryId, type: e.type, amount: Number(e.amount), note: e.note, createdAt: e.createdAt })),
+    entryPage: page, entryPageSize: ENTRY_PAGE_SIZE, entriesTotal, entryPages: Math.max(1, Math.ceil(entriesTotal / ENTRY_PAGE_SIZE)),
     withdrawals: withdrawals.map(w => ({
       withdrawalId: w.withdrawalId, amount: Number(w.amount), fee: Number(w.feeCharged ?? w.feeReserved), channel: w.channel, receiver: maskNumber(w.receiver),
       holderName: w.holderName, status: w.status, requestedBy: nameOf.get(w.requestedBy) || 'Former staff', createdAt: w.createdAt, completedAt: w.completedAt, reference: w.reference,

@@ -8,6 +8,7 @@ import { Drawer } from './TodayAtAGlance';
 import { onlineCollected, staffRowsForPeriod } from '../../lib/staffRefunds';
 import { MAX_PERIOD_DAYS, PRESETS, daysBetween, defaultToday, periodLabel, presetRange, previousPeriod } from '../../lib/period';
 import api from '../../lib/axios';
+import { fetchWallet } from '../../api/payouts';
 import { bookingLink } from '../../lib/bookingLink';
 import { countStatusLabel, isOldCount } from '../../lib/cashCountStatus';
 
@@ -41,6 +42,8 @@ export default function ManagerDashboard() {
   const report = useQuery({ queryKey: ['dashboardReport', from, to], queryFn: get('/reports', { startDate: from, endDate: to }), refetchInterval: refresh });
   const cashData = useQuery({ queryKey: ['cashRecon', from, to], queryFn: get('/dashboard/cash', single ? { date: from } : { from, to }), refetchInterval: refresh });
   const owedAfter = useQuery({ queryKey: ['owedAfterCheckout', 1], queryFn: get('/dashboard/owed-after-checkout', { page: 1, limit: 20 }), refetchInterval: 60000 });
+  // Online wallet balance, shown as a "Right now" chip linking to the Wallet page. Hidden if it can't be loaded.
+  const wallet = useQuery({ queryKey: ['hotelWallet', 'dashboard'], queryFn: () => fetchWallet(1), refetchInterval: 60000, retry: false });
 
   const [refundsFor, setRefundsFor] = useState(null);
   const [countingCash, setCountingCash] = useState(false);
@@ -185,6 +188,7 @@ export default function ManagerDashboard() {
         <div className="flex flex-wrap gap-2">
           <NowChip to="/reservations?status=InHouse" icon={Wallet} tone={owedInHouse > 0 ? 'danger' : 'neutral'} text={`Owed by guests still here: ${cash(owedInHouse)}`} />
           <NowChip onClick={() => setOwedOpen(true)} icon={Receipt} tone={owedAfterTotal > 0 ? 'danger' : 'neutral'} text={`Owed after checkout · last 3 days: ${cash(owedAfterTotal)} (${owedAfterCount})`} />
+          {wallet.data && <NowChip to="/wallet" icon={Banknote} tone="neutral" text={`Online balance: ${cash(wallet.data.balance)} →`} />}
           <NowChip to="/rooms" icon={BedDouble} tone="neutral" text={glance.data ? `Rooms taken tonight: ${glance.data.rooms.occupiedTonight} of ${glance.data.rooms.total}` : 'Rooms taken tonight: —'} />
           {todo.map(({ to: link, icon, text }) => <NowChip key={text} to={link} icon={icon} tone="warning" text={text} />)}
         </div>

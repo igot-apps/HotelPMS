@@ -22,7 +22,7 @@ const handle = (work: (req: AuthRequest) => Promise<unknown>) => async (req: Aut
 // Always the signed-in manager's own property, never one supplied by the browser.
 export const payoutRoutes = Router();
 payoutRoutes.use(authenticate, requirePermission('CanManageBilling'), hidePassword, idempotency);
-payoutRoutes.get('/wallet', handle(req => withdrawals.getWallet(req.user!.userId, req.user!.propertyId!)));
+payoutRoutes.get('/wallet', handle(req => withdrawals.getWallet(req.user!.userId, req.user!.propertyId!, Number(req.query.entryPage) || 1)));
 payoutRoutes.post('/check-number', handle(req => withdrawals.checkPayoutNumber(req.user!.userId, req.user!.propertyId!, req.body)));
 payoutRoutes.post('/account', handle(req => withdrawals.savePayoutAccount(req.user!.userId, req.user!.propertyId!, bodyOf(req))));
 payoutRoutes.post('/withdraw', handle(req => withdrawals.requestWithdrawal(req.user!.userId, req.user!.propertyId!, bodyOf(req), req.get('Idempotency-Key'))));

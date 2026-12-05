@@ -1,7 +1,7 @@
 import api from '../lib/axios';
 
 const quiet = { skipErrorToast: true }; // pages show their own errors
-export const fetchWallet = () => api.get('/payouts/wallet', quiet).then((r) => r.data.data);
+export const fetchWallet = (entryPage = 1) => api.get('/payouts/wallet', { ...quiet, params: { entryPage } }).then((r) => r.data.data);
 export const checkPayoutNumber = (data) => api.post('/payouts/check-number', data, quiet).then((r) => r.data.data);
 export const savePayoutAccount = (data) => api.post('/payouts/account', data, quiet).then((r) => r.data.data);
 export const requestWithdrawal = (data) => api.post('/payouts/withdraw', data, quiet).then((r) => r.data.data);
