@@ -278,7 +278,7 @@ export default function ReservationDetailsPage() {
             </p>
             {bookingGuestName && (
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
-                Guest: <Link to={`/guests?search=${encodeURIComponent(bookingGuestPhone.replace(/\D/g, '').slice(-9) || bookingGuestName)}`} className="font-semibold text-primary-700 hover:underline">{bookingGuestName}</Link>
+                Booked by: <Link to={`/guests?search=${encodeURIComponent(bookingGuestPhone.replace(/\D/g, '').slice(-9) || bookingGuestName)}`} className="font-semibold text-primary-700 hover:underline">{bookingGuestName}</Link>
                 {bookingGuestPhone && <Link to={`/bookings?new=1&guest=${encodeURIComponent(bookingGuestPhone)}`} className="inline-flex items-center gap-1 font-semibold text-primary-700 hover:underline"><Plus size={14} /> Book again</Link>}
               </p>
             )}
