@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 import ThermalReceiptModal from './ThermalReceiptModal';
 import StayNights from '../ui/StayNights';
+import PhoneSmsVerify from './PhoneSmsVerify';
 import PaymentMethodPicker, { referenceHint, takesReference } from '../payments/PaymentMethodPicker';
 
 const toPhoneInputValue = (phone = '') => {
@@ -622,7 +623,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                     className={`w-full px-4 py-2.5 bg-background border rounded-lg text-text placeholder:text-text-muted outline-none transition focus:ring-2 ${guestRequired ? 'border-danger-500 ring-2 ring-danger-500/20 focus:border-danger-500 focus:ring-danger-500/20' : 'border-border focus:ring-primary-500/20 focus:border-primary-500'}`}
                   />
                 </div>
-                {guestRequired && <p id="reservation-guest-required" className="mt-2 text-sm font-medium text-danger-700">Enter the guest’s phone number or choose “Guest has no phone number”.</p>}
+                <PhoneSmsVerify key={isOpen ? 'open' : 'closed'} phone={phoneLookup} />
+                {guestRequired && <p id="reservation-guest-required"className="mt-2 text-sm font-medium text-danger-700">Enter the guest’s phone number or choose “Guest has no phone number”.</p>}
                 {isPhoneLookupLoading && (
                   <p className="mt-2 inline-flex items-center gap-2 text-xs text-text-muted">
                     <Loader2 size={14} className="animate-spin" /> Checking for an existing guest…
