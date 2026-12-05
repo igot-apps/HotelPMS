@@ -49,7 +49,7 @@ export default function PhoneSmsVerify({ phone }) {
 
   return (
     <div className="mt-2 rounded-lg border border-border bg-surface p-3">
-      <p className="text-xs text-text-muted">Enter the 6-digit code sent to {phone}.{current.simulatedCode && <> Test code: <span className="font-mono font-semibold text-text">{current.simulatedCode}</span></>}</p>
+      <p className="text-xs text-text-muted">Enter the 6-digit code sent to {phone}. If a text arrives late, any code from the last 10 minutes works.{current.simulatedCode && <> Test code: <span className="font-mono font-semibold text-text">{current.simulatedCode}</span></>}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input type="text" inputMode="numeric" maxLength={6} value={code} aria-label="Verification code"
           onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}

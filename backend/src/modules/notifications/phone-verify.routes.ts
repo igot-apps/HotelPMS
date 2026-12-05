@@ -57,12 +57,15 @@ router.post('/verify', async (req: AuthRequest, res) => {
     const challenge = await prisma.guestPhoneChallenge.findFirst({ where: { id: challengeId, purpose: PURPOSE } });
     if (!challenge || challenge.consumedAt || challenge.expiresAt < new Date()) return res.status(400).json({ success: false, message: 'This code has expired. Send a new one.' });
     if (challenge.attempts >= MAX_ATTEMPTS) return res.status(429).json({ success: false, message: 'Too many wrong codes. Send a new one.' });
-    if (challenge.codeHash !== hashCode(challenge.id, code)) {
+    // A late SMS from an earlier send still counts: accept any unexpired code for this number.
+    const active = await prisma.guestPhoneChallenge.findMany({ where: { phone: challenge.phone, purpose: PURPOSE, consumedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: MAX_ATTEMPTS } } });
+    const matched = active.find(entry => entry.codeHash === hashCode(entry.id, code));
+    if (!matched) {
       await prisma.guestPhoneChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
       return res.status(400).json({ success: false, message: 'That code is not correct.' });
     }
     await prisma.$transaction([
-      prisma.guestPhoneChallenge.update({ where: { id: challenge.id }, data: { consumedAt: new Date() } }),
+      prisma.guestPhoneChallenge.updateMany({ where: { id: { in: active.map(entry => entry.id) } }, data: { consumedAt: new Date() } }),
       prisma.auditLog.create({ data: {
         propertyId: req.user!.propertyId, userId: req.user!.userId, entityType: 'Guest', action: 'GuestPhoneVerifiedBySms',
         newData: { phone: challenge.phone, provider: challenge.smsProvider },
