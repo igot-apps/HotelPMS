@@ -1,7 +1,7 @@
 import { prisma } from '../../shared/utils/prisma';
 import { getSubscriptionConfig, hotelAiAccess, managerAiAccess } from '../payment/subscription-access';
 import { publicCatalog } from '../payment/subscription-plans';
-import { getAiAccess, termsFields } from '../payment/subscription-state';
+import { getAiAccess, getManagerAiAccess, termsFields } from '../payment/subscription-state';
 import { resolveWebsiteHostname } from '../property/website-domain.service';
 import { onlineBookableRoom } from '../reservation/stay-timing';
 import { canBookOnline } from '../reservation/public-booking-policy';
@@ -49,7 +49,8 @@ export async function accessReport(search: string) {
   })]);
   return rows.map(row => {
     const { allowed, source } = getAiAccess(row, config);
-    return { propertyId: row.propertyId, propertyName: row.propertyName, plan: row.subscriptionPlan, allowed, source };
+    const manager = getManagerAiAccess(row, config);
+    return { propertyId: row.propertyId, propertyName: row.propertyName, plan: row.subscriptionPlan, allowed, source, managerAllowed: manager.allowed, managerSource: manager.source };
   });
 }
 
