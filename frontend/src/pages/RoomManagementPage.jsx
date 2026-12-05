@@ -407,7 +407,7 @@ function TypesTab({ types, isLoading, onAdd, onEdit, onDelete, onManageAmenities
                       </div>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-sm text-text">{type.maxOccupancy} Guests{type.maxOccupancy > (type.includedGuests || 1) && <span className="block text-xs text-text-muted">{type.includedGuests || 1} included · {Number(type.extraGuestFee) > 0 ? `extra GHS ${Number(type.extraGuestFee).toFixed(2)}/night` : 'extra free'}</span>}</td>
+                  <td className="px-6 py-4 text-sm text-text">{type.maxOccupancy} Guests</td>
                   <td className="px-6 py-4 text-sm font-bold text-primary-600 text-right">GHS {parseFloat(type.basePrice || 0).toFixed(2)}</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">

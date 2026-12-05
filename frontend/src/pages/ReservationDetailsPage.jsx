@@ -19,7 +19,7 @@ import api from '../lib/axios';
 import { recordPayment } from '../api/payments';
 import {
   BedDouble, CreditCard, X, Loader2,
-  CalendarDays, AlertCircle, Plus, Printer, ChevronDown, Smartphone, Undo2, Wrench, ChevronRight, XCircle, AlarmClock, Phone, CheckCircle2, UserPlus
+  CalendarDays, AlertCircle, Plus, Printer, ChevronDown, Smartphone, Undo2, Wrench, ChevronRight, XCircle, AlarmClock, Phone, CheckCircle2
 } from 'lucide-react';
 import ReceiptModal from '../components/reservations/ReceiptModal';
 import ThermalReceiptModal from '../components/reservations/ThermalReceiptModal';
@@ -34,7 +34,6 @@ import ShortenStayDialog from '../components/reservations/ShortenStayDialog';
 import MoveRoomDialog from '../components/reservations/MoveRoomDialog';
 import EarlyArrivalDialog from '../components/reservations/EarlyArrivalDialog';
 import RoomOccupantDialog from '../components/reservations/RoomOccupantDialog';
-import RoomGuestsDialog from '../components/reservations/RoomGuestsDialog';
 import EarlyCheckoutDialog from '../components/reservations/EarlyCheckoutDialog';
 import CheckoutOwingDialog from '../components/reservations/CheckoutOwingDialog';
 import ReservationPaymentStatus from '../components/reservations/ReservationPaymentStatus';
@@ -78,7 +77,6 @@ export default function ReservationDetailsPage() {
   const [owingCheckout, setOwingCheckout] = useState(null);
   const [checkoutConfirm, setCheckoutConfirm] = useState(null);
   const [presenceDialog, setPresenceDialog] = useState(null);
-  const [guestsRoom, setGuestsRoom] = useState(null);
   const handledAction = useRef('');
   // Same cancellation as the Reservations list (server applies the refund policy and all checks).
   const cancelMutation = useMutation({
@@ -368,11 +366,6 @@ export default function ReservationDetailsPage() {
                   const twins = rr.occupantName && !rr.removedAt ? resData.reservationRooms.filter((other) => other !== rr && !other.removedAt && ['Reserved', 'CheckedIn'].includes(other.status) && key(other.occupantName) === key(rr.occupantName)) : [];
                   return twins.length > 0 && ['Reserved', 'CheckedIn'].includes(rr.status) ? <span className="ml-1.5 rounded-md bg-warning-100 px-1.5 py-0.5 text-xs font-semibold text-warning-800">Same as Room {twins.map((other) => other.room?.roomNumber || other.roomNumberSnapshot).join(', ')}</span> : null;
                 })()}</p>
-                {(() => {
-                  const maxGuests = rr.roomType?.maxOccupancy || rr.room?.roomType?.maxOccupancy;
-                  const extra = Array.isArray(rr.extraGuests) ? rr.extraGuests : [];
-                  return <p className="break-words text-sm text-text"><span className="text-text-muted">Guests: </span>{rr.guestCount || 1}{maxGuests ? ` of ${maxGuests}` : ''}{extra.length > 0 ? ` · with ${extra.map((g) => g.name || 'guest').join(', ')}` : ''}</p>;
-                })()}
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus === 'Out' && <div className="mt-1 text-xs text-warning-800"><p>{rr.guestOutAt ? `Out since ${new Date(rr.guestOutAt).toLocaleString()}` : 'Guest is temporarily out'}</p>{rr.expectedReturnAt && <p className="text-text-muted">Expected back {new Date(rr.expectedReturnAt).toLocaleString()}</p>}</div>}
                 {rr.status === 'CheckedIn' && rr.guestPresenceStatus !== 'Out' && rr.guestReturnedAt && <p className="mt-1 text-xs text-success-700">Back in room since {new Date(rr.guestReturnedAt).toLocaleString()}</p>}
                 {rr.status === 'Reserved' && rr.room?.operationalStatus === 'Occupied' && <p className="mt-1 text-xs font-semibold text-danger-700">Room {rr.room.roomNumber} still has a guest checked in. Check them out (or verify their departure) first, or move this guest to another room.</p>}
@@ -394,7 +387,6 @@ export default function ReservationDetailsPage() {
                     {inRoom && <button type="button" onClick={() => setShortenRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Shorten</button>}
                     {(inRoom || (active && rr.status === 'Reserved' && resData.status !== 'Pending')) && <button type="button" onClick={() => setMoveRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>{inRoom ? 'Move to another room' : 'Change room'}</button>}
                     {inRoom && (rr.guestPresenceStatus === 'Out' ? <button type="button" disabled={presenceMutation.isPending} onClick={() => presenceMutation.mutate({ roomId: rr.reservationRoomId, action: 'returned' })} className={`${btn} bg-success-600 text-white hover:bg-success-700 disabled:opacity-50`}>{presenceMutation.isPending && presenceMutation.variables?.roomId === rr.reservationRoomId ? 'Updating…' : 'Mark back in room'}</button> : <button type="button" disabled={presenceMutation.isPending} onClick={() => setPresenceDialog({ room: rr })} className={`${btn} border border-warning-300 bg-surface text-warning-800 hover:bg-warning-50 disabled:opacity-50`}>Mark temporarily out</button>)}
-                    {active && ['Reserved', 'CheckedIn'].includes(rr.status) && <button type="button" onClick={() => setGuestsRoom(rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}><UserPlus size={14} aria-hidden="true" /> Add guest</button>}
                     {['Reserved', 'CheckedIn'].includes(rr.status) && <button type="button" onClick={() => setOccupantDialog({ room: rr, reservation: resData, mode: 'edit' })} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Edit occupant</button>}
                     {active && rr.status === 'Reserved' && <button type="button" onClick={() => openCorrection('change-arrival', rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Change arrival</button>}
                     {active && rr.status === 'Reserved' && <button type="button" onClick={() => openCorrection('correct-date', rr)} className={`${btn} border border-border bg-surface text-text hover:bg-secondary-50`}>Change departure</button>}
@@ -499,7 +491,6 @@ export default function ReservationDetailsPage() {
       {earlyArrival && <EarlyArrivalDialog {...earlyArrival} reservation={resData} onClose={() => setEarlyArrival(null)} />}
       {occupantDialog && <RoomOccupantDialog key={`${occupantDialog.room.reservationRoomId}-${occupantDialog.mode}`} {...occupantDialog} busy={roomActionMutation.isPending || occupantMutation.isPending} onClose={() => setOccupantDialog(null)} onSubmit={(details) => occupantDialog.mode === 'checkin' ? roomActionMutation.mutateAsync({ roomId: occupantDialog.room.reservationRoomId, status: 'CheckedIn', ...details }) : occupantMutation.mutateAsync({ roomId: occupantDialog.room.reservationRoomId, ...details })} />}
       {earlyCheckout && <EarlyCheckoutDialog key={earlyCheckout.room.reservationRoomId} {...earlyCheckout} onClose={() => setEarlyCheckout(null)} onCheckOut={async () => { await completeCheckout(earlyCheckout.room); setEarlyCheckout(null); }} />}
-      {guestsRoom && <RoomGuestsDialog key={guestsRoom.reservationRoomId} reservationId={resData.reservationId} stay={guestsRoom} onClose={() => setGuestsRoom(null)} />}
       {owingCheckout && <CheckoutOwingDialog key={owingCheckout.room.reservationRoomId} roomNumber={owingCheckout.room.room?.roomNumber || owingCheckout.room.roomNumberSnapshot} guestName={owingCheckout.room.occupantName || resData.guestNameSnapshot || resData.propertyGuest?.fullName || 'Guest'} code={resData.confirmationCode} balanceDue={owingCheckout.balanceDue} lateText={owingCheckout.lateText} onClose={() => setOwingCheckout(null)} onTakePayment={() => { setOwingCheckout(null); openPanel('payments'); }} onCheckOut={async (overrideReason, departureNote) => { await completeCheckout(owingCheckout.room, { overrideReason, departureNote }); toast.success(`Checked out. GHS ${Number(owingCheckout.balanceDue).toFixed(2)} is still owed.`); setOwingCheckout(null); }} />}
       {presenceDialog && (
         <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="presence-dialog-title">
