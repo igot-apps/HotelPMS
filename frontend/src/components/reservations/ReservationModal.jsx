@@ -37,6 +37,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   const [phoneLookupResult, setPhoneLookupResult] = useState(null);
   const [phoneLookupMessage, setPhoneLookupMessage] = useState('');
   const [guestRequired, setGuestRequired] = useState(false);
+  const [sourceRequired, setSourceRequired] = useState(false);
   const [isPhoneLookupLoading, setIsPhoneLookupLoading] = useState(false);
   const [isResolvingPhoneGuest, setIsResolvingPhoneGuest] = useState(false);
   const [matchedGuestName, setMatchedGuestName] = useState('');
@@ -51,7 +52,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
 
   // 🌟 CHANGED: guestId → propertyGuestId
   const [formData, setFormData] = useState({
-    propertyGuestId: '', checkInDate: '', checkOutDate: '', source: 'Walk-in',
+    propertyGuestId: '', checkInDate: '', checkOutDate: '', source: '',
     selectedRooms: [], recordPayment: true, amountPaid: '', paymentMethod: '', gatewayReference: '',
   });
 
@@ -80,11 +81,12 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       const initialCheckOut = initialData?.checkOutDate || tomorrow;
       autoDatesRef.current = initialData?.checkInDate ? null : { checkInDate: initialCheckIn, checkOutDate: initialCheckOut };
       
+      setSourceRequired(false);
       setFormData({
         propertyGuestId: '', // 🌟 CHANGED
         checkInDate: initialCheckIn, 
         checkOutDate: initialCheckOut, 
-        source: 'Walk-in', 
+        source: '', 
         selectedRooms: [], 
         recordPayment: true, 
         amountPaid: '', 
@@ -343,6 +345,11 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       });
       return;
     }
+    if (currentStep === 2 && !formData.source) {
+      toast.error('Choose how the guest booked: Walk-in or Phone.');
+      setSourceRequired(true);
+      return;
+    }
     setCurrentStep(prev => prev + 1);
   };
 
@@ -368,6 +375,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
         return;
       }
     }
+    if (!formData.source) { toast.error('Choose how the guest booked: Walk-in or Phone.'); setSourceRequired(true); setCurrentStep(2); return; }
     if (formData.selectedRooms.some(room => !(rateOf(room) > 0))) { toast.error('Enter a price above zero for every room.'); return; }
     if (agreedRooms.length && priceReason.trim().length < 5) { toast.error('Enter why this price was agreed (at least 5 characters).'); return; }
     const exactPaid = formData.recordPayment ? parseFloat(parseFloat(formData.amountPaid || 0).toFixed(2)) : 0;
@@ -710,11 +718,22 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                 </button>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-text mb-1.5">Booking Source <span className="font-normal text-text-muted">(optional)</span></label>
-                <select name="source" value={formData.source} onChange={handleChange} className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition">
-                  <option value="Walk-in">Walk-in — guest booked in person</option>
-                  <option value="Phone">Phone — guest booked by calling</option>
-                </select>
+                <fieldset>
+                  <legend className="block text-sm font-semibold text-text mb-1.5">How did the guest book? *</legend>
+                  <div role="radiogroup" aria-label="Booking source" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {[['Walk-in', 'Walk-in', 'Guest booked in person'], ['Phone', 'Phone', 'Guest booked by calling']].map(([value, title, hint]) => {
+                      const selected = formData.source === value;
+                      return (
+                        <button key={value} type="button" role="radio" aria-checked={selected} onClick={() => { setFormData(current => ({ ...current, source: value })); setSourceRequired(false); }}
+                          className={`min-h-14 rounded-lg border px-3 py-2 text-left text-sm transition ${selected ? 'border-primary-600 bg-primary-50 font-semibold text-primary-900' : `${sourceRequired ? 'border-danger-300' : 'border-border'} bg-surface text-text hover:bg-secondary-50`}`}>
+                          <span className="block font-semibold">{title}</span>
+                          <span className="block text-xs text-text-muted">{hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {sourceRequired && !formData.source && <p className="mt-1.5 text-xs font-semibold text-danger-600">Choose Walk-in or Phone.</p>}
+                </fieldset>
               </div>
             </div>
           )}
