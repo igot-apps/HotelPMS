@@ -65,7 +65,7 @@ export default function PropertySwitcher() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Current property: ${user?.propertyName || 'none'}. Switch property`}
-        className="min-w-0 min-h-11 flex items-center gap-2 px-2 sm:px-3 py-1.5 bg-secondary-50 border border-border rounded-lg hover:border-primary-500 transition"
+        className="min-w-0 max-w-full min-h-11 flex items-center gap-2 px-2 sm:px-3 py-1.5 bg-secondary-50 border border-border rounded-lg hover:border-primary-500 transition"
       >
         <Building2 size={16} className="shrink-0 text-primary-600" />
         {/* Two lines so owners see at a glance that this is where they switch or add properties. */}

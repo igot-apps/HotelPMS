@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { addDays, defaultToday } from '../../lib/period';
 import useServerClock from '../../lib/useServerClock';
-import { X, Loader2, AlertCircle, Check, ChevronLeft, ChevronRight, CreditCard, UserPlus, Printer } from 'lucide-react';
+import { X, Loader2, AlertCircle, Check, ChevronLeft, ChevronRight, CreditCard, UserPlus, Printer, LogIn } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { getAvailableRooms } from '../../api/rooms';
 import AmenityTags from './AmenityTags';
 import { getGuests, lookupGuestByPhone, createGuest, updateGuest } from '../../api/guests';
@@ -17,6 +18,7 @@ const toPhoneInputValue = (phone = '') => {
 };
 
 export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading, createdReservation, initialData }) {
+  const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const propertyId = user?.propertyId;
   const [currentStep, setCurrentStep] = useState(1);
@@ -398,6 +400,14 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   // 🌟 SUCCESS STATE & RECEIPT FLOW
   // ==========================================
   if (createdReservation) {
+    // Arriving today (or earlier): ask if the guest is here, so walk-ins are checked in straight away.
+    const arrivingRooms = (createdReservation.reservationRooms || []).filter((stay) => stay.status === 'Reserved' && String(stay.checkInDate || '').slice(0, 10) <= today);
+    const checkInNow = () => {
+      const id = createdReservation.reservationId;
+      setShowReceipt(false);
+      onClose();
+      navigate(arrivingRooms.length === 1 ? `/bookings/${id}?do=checkin&stay=${arrivingRooms[0].reservationRoomId}` : `/bookings/${id}`);
+    };
     return (
       <div className="mobile-dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div className="bg-surface w-full max-w-md rounded-xl shadow-xl border border-border overflow-hidden">
@@ -409,6 +419,19 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
             <p className="text-text-muted mt-2">
               Booking <span className="font-bold text-text">{createdReservation.confirmationCode || `#${createdReservation.reservationId?.slice(0, 8).toUpperCase()}`}</span> has been successfully saved.
             </p>
+            {arrivingRooms.length > 0 ? (
+              <>
+                <div className="mt-5 rounded-lg border border-primary-200 bg-primary-50 p-3 text-left">
+                  <p className="text-sm font-semibold text-text">Is the guest here now?</p>
+                  <p className="mt-0.5 text-xs text-text-muted">Check them in now so the room shows as occupied. Bookings never checked in expire automatically.</p>
+                </div>
+                <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+                  <button type="button" onClick={() => { setShowReceipt(false); onClose(); }} className="min-h-11 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-text hover:bg-secondary-50">Later</button>
+                  <button type="button" onClick={() => setShowReceipt(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-text hover:bg-secondary-50"><Printer size={16} /> Print receipt</button>
+                  <button type="button" onClick={checkInNow} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-text-inverted hover:bg-primary-700"><LogIn size={16} /> Check in now</button>
+                </div>
+              </>
+            ) : (
             <div className="flex gap-3 justify-center mt-6">
               <button
                 onClick={() => { setShowReceipt(false); onClose(); }}
@@ -423,6 +446,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                 <Printer size={16} /> Print Receipt
               </button>
             </div>
+            )}
           </div>
           {showReceipt && (
             <ThermalReceiptModal

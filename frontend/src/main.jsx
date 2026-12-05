@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import App from './App.jsx';
 import './index.css';
 import './lib/toastSetup';
@@ -25,6 +25,8 @@ registerServiceWorker(); // receives push notifications for staff who turn them 
 //    return after 20 s or more does;
 //  - saves are never held back while offline to be sent later: they fail at once and say so.
 const queryClient = new QueryClient({
+  // Any successful save (cancel, check-in, date change…) refreshes the header's "To check in" reminder.
+  mutationCache: new MutationCache({ onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['arrivalsDue'] }); } }),
   defaultOptions: {
     queries: {
       staleTime: 0,

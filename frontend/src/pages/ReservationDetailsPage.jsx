@@ -82,7 +82,7 @@ export default function ReservationDetailsPage() {
   const cancelMutation = useMutation({
     mutationFn: (reason) => cancelReservation(id, reason),
     onSuccess: () => {
-      ['reservation', 'reservations', 'rooms', 'payments', 'dashboardActive'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      ['reservation', 'reservations', 'rooms', 'payments', 'dashboardActive', 'arrivalsDue'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
       toast.success('Reservation cancelled');
       setConfirmCancel(false);
     },
@@ -142,7 +142,7 @@ export default function ReservationDetailsPage() {
   const extendMutation = useMutation({
     mutationFn: ({ date, reason }) => extendReservationRoom(extendRoom.reservationRoomId, date, reason),
     onSuccess: () => {
-      ['reservation', 'reservations', 'rooms', 'availability', 'calendarReservations', 'operationalOverview'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      ['reservation', 'reservations', 'rooms', 'availability', 'calendarReservations', 'operationalOverview', 'arrivalsDue'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
       setExtendRoom(null);
       toast.success('Stay extended successfully.');
     },
@@ -150,7 +150,7 @@ export default function ReservationDetailsPage() {
   });
 
   const refreshRoomData = () => {
-    ['reservation', 'reservations', 'rooms', 'availability', 'calendarReservations', 'dashboardActive', 'operationalOverview', 'dashboardGlance', 'owedAfterCheckout', 'checkoutAlerts', 'myDay'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+    ['reservation', 'reservations', 'rooms', 'availability', 'calendarReservations', 'dashboardActive', 'operationalOverview', 'dashboardGlance', 'owedAfterCheckout', 'checkoutAlerts', 'myDay', 'arrivalsDue'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   };
 
   const roomActionMutation = useMutation({

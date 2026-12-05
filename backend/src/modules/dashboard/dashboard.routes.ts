@@ -6,6 +6,7 @@ import { idempotency } from '../../shared/middleware/idempotency';
    import { getDashboardGlance } from './glance.service';
    import { getOwedAfterCheckout } from './owed-after-checkout.service';
    import { getMyDay } from './my-day.service';
+   import { getArrivalsDue } from './arrivals-due.service';
    import { cashReconciliation, cashReconciliationRange, recordCashCount, recordCashCountIssue, cancelCashCount } from '../reports/cash-reconciliation.service';
    import * as cashDesk from '../reports/cash-desk.service';
    import { notifyCashCountIssue } from '../notifications/push-events';
@@ -42,6 +43,18 @@ import { idempotency } from '../../shared/middleware/idempotency';
        return res.json({ success: true, data: await getOwedAfterCheckout(user.propertyId, page, limit) });
      } catch {
        return res.status(400).json({ success: false, message: 'Could not load guests who still owe money.' });
+     }
+   });
+
+   // Arrivals due today (past check-in time) or earlier that are still not checked in: the header reminder.
+   router.get('/arrivals-due', async (req: AuthRequest, res) => {
+     try {
+       const user = req.user as any;
+       const account = await prisma.user.findFirst({ where: { userId: user.userId, ...atProperty(user.propertyId), isActive: true }, include: { role: true } });
+       if (!account || !['Manager', 'Receptionist'].includes(account.role.roleName)) return res.status(403).json({ success: false, message: 'Front desk staff required.' });
+       return res.json({ success: true, data: await getArrivalsDue(user.propertyId) });
+     } catch {
+       return res.status(400).json({ success: false, message: 'Could not load arrivals waiting for check-in.' });
      }
    });
 
