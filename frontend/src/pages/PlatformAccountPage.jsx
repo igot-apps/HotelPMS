@@ -17,6 +17,8 @@ export default function PlatformAccountPage() {
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [em, setEm] = useState({ current: '', email: '' });
   const [pwError, setPwError] = useState('');
+  const [pwOpen, setPwOpen] = useState(false);
+  const closePw = () => { setPwOpen(false); setPw({ current: '', next: '', confirm: '' }); setPwError(''); };
   const [emError, setEmError] = useState('');
   const [emailSentTo, setEmailSentTo] = useState('');
 
@@ -26,7 +28,7 @@ export default function PlatformAccountPage() {
   });
   const changePassword = useMutation({
     mutationFn: () => changeMyPlatformPassword(pw.current, pw.next),
-    onSuccess: (res) => { setTokens(res.data.data); setPw({ current: '', next: '', confirm: '' }); toast.success('Password changed. Your other sessions were signed out.'); },
+    onSuccess: (res) => { setTokens(res.data.data); closePw(); toast.success('Password changed. Your other sessions were signed out.'); },
     onError: (error) => setPwError(message(error, 'Could not change your password.')),
   });
   const changeEmail = useMutation({
@@ -66,18 +68,27 @@ export default function PlatformAccountPage() {
         <button disabled={changeEmail.isPending} className={button}>{changeEmail.isPending ? 'Sending…' : 'Send confirmation link'}</button>
       </form>}
 
-      <form className={card} onSubmit={(e) => {
+      {!pwOpen ? (
+        <section className={card}>
+          <h2 className="font-semibold">Password</h2>
+          <p className="text-sm text-text-muted">Changing it signs you out on your other devices.</p>
+          <button type="button" onClick={() => setPwOpen(true)} className="btn-secondary min-h-11">Change password</button>
+        </section>
+      ) : <form className={card} onSubmit={(e) => {
         e.preventDefault(); setPwError('');
         if (pw.next !== pw.confirm) { setPwError('New passwords do not match.'); return; }
         changePassword.mutate();
       }}>
-        <h2 className="font-semibold">Password</h2>
+        <h2 className="font-semibold">Change password</h2>
         <label className="block text-sm font-medium">Current password<input required type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={input} /></label>
         <label className="block text-sm font-medium">New password (at least 12 characters)<input required minLength={12} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={input} /></label>
         <label className="block text-sm font-medium">Confirm new password<input required minLength={12} type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className={input} /></label>
         {pwError && <p role="alert" className="text-sm text-danger-600">{pwError}</p>}
-        <button disabled={changePassword.isPending} className={button}>{changePassword.isPending ? 'Saving…' : 'Change password'}</button>
-      </form>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={changePassword.isPending} className={button}>{changePassword.isPending ? 'Saving…' : 'Save new password'}</button>
+          <button type="button" disabled={changePassword.isPending} onClick={closePw} className="btn-secondary min-h-11">Cancel</button>
+        </div>
+      </form>}
     </div>
   );
 }

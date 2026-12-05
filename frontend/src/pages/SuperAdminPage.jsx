@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, ShieldCheck, UserCog, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, Bot, Building2, Eye, EyeOff, ExternalLink, LoaderCircle, LogOut, Menu, UserCog, Users, Wallet } from 'lucide-react';
 import BrandMark from '../components/ui/BrandMark';
 import toast from 'react-hot-toast';
 import { getPlatformPaymentStatus, platformLogin } from '../api/platformAdmins';
@@ -13,11 +13,11 @@ import PlatformPayoutsPage from './PlatformPayoutsPage';
 import { usePlatformAuthStore } from '../store/platformAuthStore';
 
 const TABS = [
-  { id: 'hotels', label: 'Hotels', icon: Building2 },
-  { id: 'payouts', label: 'Withdrawals', icon: Wallet },
-  { id: 'admins', label: 'Administrators', icon: Users },
-  { id: 'account', label: 'My account', icon: UserCog },
-  { id: 'ai', label: 'AI assistants', icon: ShieldCheck },
+  { id: 'hotels', label: 'Hotels', short: 'Hotels', icon: Building2 },
+  { id: 'payouts', label: 'Withdrawals', short: 'Payouts', icon: Wallet },
+  { id: 'admins', label: 'Administrators', short: 'Admins', icon: Users },
+  { id: 'account', label: 'My account', short: 'Account', icon: UserCog },
+  { id: 'ai', label: 'AI assistants', short: 'AI', icon: Bot },
 ];
 
 /** Always-visible indicator of whether Moolre payments are live (real money) or sandbox (test). */
@@ -54,6 +54,10 @@ export default function SuperAdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const tab = TABS.some(({ id }) => id === requestedTab) ? requestedTab : 'hotels';
+  const activeTab = TABS.find(({ id }) => id === tab);
+  // Desktop sidebar can be hidden for more room; remembered on this device.
+  const [sidebarHidden, setSidebarHidden] = useState(() => { try { return localStorage.getItem('superadmin-sidebar-hidden') === '1'; } catch { return false; } });
+  const toggleSidebar = () => setSidebarHidden((hidden) => { try { localStorage.setItem('superadmin-sidebar-hidden', hidden ? '0' : '1'); } catch { /* storage unavailable */ } return !hidden; });
   const setTab = (id) => { if (id !== tab) setSearchParams(id === 'hotels' ? {} : { tab: id }); };
 
   const signIn = useMutation({
@@ -82,30 +86,55 @@ export default function SuperAdminPage() {
   if (isAuthenticated && user) {
     return (
       <div className="min-h-screen bg-background text-text">
-        <header className="sticky top-0 z-20 bg-gradient-to-b from-primary-800 to-primary-900 text-white shadow-sm">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
-              <BrandMark className="h-10 w-10" />
-              <span><strong className="block font-display text-base font-semibold sm:text-lg">HideOut24 Platform</strong><span className="text-xs text-primary-200">Super administrator</span></span>
-            </div>
-            <div className="flex items-center gap-3">
-              <PaymentModeBadge />
-              <Link to="/discover" className="hidden min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10 md:inline-flex"><ExternalLink size={16} /> Hotel discovery</Link>
-              <span className="hidden text-right sm:block"><strong className="block text-sm">{user.fullName}</strong><span className="text-xs text-primary-200">{user.email || 'Platform administrator'}</span></span>
-              <button onClick={handleLogout} className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10"><LogOut size={16} /> <span className="hidden sm:inline">Sign out</span></button>
-            </div>
+        {/* Desktop: left sidebar, same ink gradient and link style as the staff app. */}
+        <aside id="platform-sidebar" aria-label="Platform navigation" className={`fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-gradient-to-b from-primary-800 to-primary-900 text-primary-100 ${sidebarHidden ? '' : 'md:flex'}`}>
+          <div className="flex items-center gap-3 border-b border-white/10 p-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white"><BrandMark className="h-9 w-9" /></span>
+            <span className="min-w-0"><strong className="block font-display text-lg font-semibold text-white">HideOut24</strong><span className="text-xs text-primary-200">Platform administration</span></span>
           </div>
-          <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8" aria-label="Platform sections">
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${tab === id ? 'border-primary-300 text-white' : 'border-transparent text-primary-200 hover:text-white'}`}>
-                <Icon size={16} /> {label}
-              </button>
-            ))}
-            <Link to="/discover" className="inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-primary-200 md:hidden"><ExternalLink size={16} /> Hotel discovery</Link>
+          <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Platform sections">
+            <ul className="space-y-1">
+              {TABS.map(({ id, label, icon: Icon }) => (
+                <li key={id}>
+                  <button type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
+                    className={`flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm transition-colors ${tab === id ? 'border-l-4 border-white bg-white/15 font-semibold text-white' : 'font-medium text-primary-100 hover:bg-white/10 hover:text-white'}`}>
+                    <Icon size={20} /> {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="my-4 border-t border-white/10" />
+            <Link to="/discover" className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-primary-100 hover:bg-white/10 hover:text-white"><ExternalLink size={20} /> Hotel discovery</Link>
           </nav>
-        </header>
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <div className="border-t border-white/10 p-4">
+            <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
+            <p className="mb-3 truncate text-xs text-primary-200">{user.email || 'Platform administrator'}</p>
+            <button type="button" onClick={handleLogout} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-4 text-sm font-semibold text-primary-100 hover:bg-white/10 hover:text-white"><LogOut size={20} /> Sign out</button>
+          </div>
+        </aside>
+
+        <div className={sidebarHidden ? '' : 'md:pl-64'}>
+          {/* Phones: ink header with brand and sign out. Desktop: slim bar with the section name. */}
+          <header className="sticky top-0 z-20 bg-gradient-to-b from-primary-800 to-primary-900 text-white shadow-sm md:border-b md:border-border md:bg-none md:bg-surface md:text-text md:shadow-none">
+            <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+              <div className="flex min-w-0 items-center gap-3 md:hidden">
+                <BrandMark className="h-9 w-9 shrink-0" />
+                <span className="min-w-0"><strong className="block truncate font-display text-base font-semibold">HideOut24 Platform</strong><span className="block truncate text-xs text-primary-200">{activeTab.label}</span></span>
+              </div>
+              <div className="hidden min-w-0 items-center gap-2 md:flex">
+                <button type="button" onClick={toggleSidebar} aria-controls="platform-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? 'Show the menu' : 'Hide the menu'} title={sidebarHidden ? 'Show menu' : 'Hide menu'} className="-ml-2 rounded-lg p-2 text-text-muted transition hover:bg-secondary-100"><Menu size={24} /></button>
+                <h2 className="truncate font-display text-xl font-semibold text-text">{activeTab.label}</h2>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="hidden md:inline-flex"><PaymentModeBadge /></span>
+                <Link to="/discover" aria-label="Hotel discovery" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/20 text-white hover:bg-white/10 md:hidden"><ExternalLink size={18} /></Link>
+                <button type="button" onClick={handleLogout} aria-label="Sign out" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/20 text-white hover:bg-white/10 md:hidden"><LogOut size={18} /></button>
+              </div>
+            </div>
+            {/* Phones: payment mode on its own line so the header never overflows. */}
+            <div className="px-4 pb-2 sm:px-6 md:hidden"><PaymentModeBadge /></div>
+          </header>
+        <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 md:pb-8 md:pt-8 lg:px-8">
           {!user.email && (
             <div className="mb-6 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm leading-6 text-warning-800">
               <AlertTriangle size={18} className="mt-0.5 shrink-0" />
@@ -118,6 +147,18 @@ export default function SuperAdminPage() {
           {tab === 'account' && <PlatformAccountPage />}
           {tab === 'ai' && <PlatformAiPage />}
         </main>
+        </div>
+
+        {/* Phones: bottom tab bar, within thumb reach. Sits under dialogs (z-30 < z-50). */}
+        <nav aria-label="Platform sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgba(0,0,0,0.06)] md:hidden">
+          {TABS.map(({ id, short, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
+              className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${tab === id ? 'text-primary-700' : 'text-text-muted'}`}>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full ${tab === id ? 'bg-primary-50' : ''}`}><Icon size={20} /></span>
+              <span className="max-w-full truncate">{short}</span>
+            </button>
+          ))}
+        </nav>
       </div>
     );
   }
