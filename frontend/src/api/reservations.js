@@ -53,8 +53,8 @@ export const getReservationsByDateRange = (fromDate, toDate, propertyId) => {
    export const extendReservationRoom = (reservationRoomId, newCheckOutDate, reason) => 
   api.patch(`/reservations/rooms/${reservationRoomId}/extend`, { newCheckOutDate, reason });
 
-   export const updateOccupantName = (reservationRoomId, occupantName, occupantPhone, duplicateOccupantConfirmation) =>
-  api.patch(`/reservations/rooms/${reservationRoomId}/occupant`, { occupantName, occupantPhone, duplicateOccupantConfirmation });
+   export const updateOccupantName = (reservationRoomId, occupantName, occupantPhone, duplicateOccupantConfirmation, sameOccupantReason) =>
+  api.patch(`/reservations/rooms/${reservationRoomId}/occupant`, { occupantName, occupantPhone, duplicateOccupantConfirmation, ...(sameOccupantReason ? { sameOccupantReason } : {}) });
 
 export const updateGuestPresence = (reservationRoomId, action, expectedReturnAt) =>
   api.patch(`/reservations/rooms/${reservationRoomId}/presence`, { action, expectedReturnAt });

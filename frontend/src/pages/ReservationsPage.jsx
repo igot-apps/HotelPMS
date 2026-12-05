@@ -250,7 +250,7 @@ export default function ReservationsPage() {
 
   // 🌟 Room action mutation
   const roomActionMutation = useMutation({
-    mutationFn: ({ id, status, occupantName, occupantPhone, duplicateOccupantConfirmation, uncleanRoomConfirmed, departureNote, overrideReason }) => {
+    mutationFn: ({ id, status, occupantName, occupantPhone, duplicateOccupantConfirmation, uncleanRoomConfirmed, departureNote, overrideReason, sameOccupantReason }) => {
       const data = { status };
       if (departureNote) data.departureNote = departureNote;
       if (overrideReason) data.overrideReason = overrideReason;
@@ -258,6 +258,7 @@ export default function ReservationsPage() {
       if (occupantPhone !== undefined) data.occupantPhone = occupantPhone;
       if (duplicateOccupantConfirmation !== undefined) data.duplicateOccupantConfirmation = duplicateOccupantConfirmation;
       if (uncleanRoomConfirmed) data.uncleanRoomConfirmed = true;
+      if (sameOccupantReason) data.sameOccupantReason = sameOccupantReason;
       // The occupant dialog shows its own errors and warnings inline.
       // Checkout refused because money is owed opens the owing dialog instead of an error toast.
       return updateReservationRoomStatus(id, data, occupantDialog || earlyCheckout || owingCheckout || status === 'CheckedOut' ? { skipErrorToast: true } : undefined);
@@ -303,7 +304,7 @@ export default function ReservationsPage() {
 
   // 🌟 Update occupant name mutation
   const updateOccupantMutation = useMutation({
-    mutationFn: ({ id, occupantName, occupantPhone, duplicateOccupantConfirmation }) => updateOccupantName(id, occupantName, occupantPhone, duplicateOccupantConfirmation),
+    mutationFn: ({ id, occupantName, occupantPhone, duplicateOccupantConfirmation, sameOccupantReason }) => updateOccupantName(id, occupantName, occupantPhone, duplicateOccupantConfirmation, sameOccupantReason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       toast.success('Occupant details updated');

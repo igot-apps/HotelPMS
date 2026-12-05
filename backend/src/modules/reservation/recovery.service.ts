@@ -186,7 +186,7 @@ export async function cancelSafely(id: string, actor: Actor, reason = 'Staff can
 export async function checkInStay(tx: any, actor: Actor, res: any, stay: any, details: any) {
   await arrivalDue(tx, actor.propertyId, stay);
   const occupant = occupantDetails(details.occupantName, details.occupantPhone);
-  let occupantConfirmation: any = await confirmOccupant(tx, actor.propertyId, stay, occupant, details.duplicateOccupantConfirmation, true);
+  let occupantConfirmation: any = await confirmOccupant(tx, actor.propertyId, stay, occupant, details.duplicateOccupantConfirmation, true, details.sameOccupantReason);
   const room = await availableInventory(tx, stay.roomId, actor.propertyId);
   if (!['Clean', 'Inspected'].includes(room.housekeepingStatus)) {
     if (details.uncleanRoomConfirmed !== true) {
@@ -296,7 +296,7 @@ export async function updateOccupantDetails(stayId: number, actor: Actor, input:
     const stay = res.reservationRooms.find((room: any) => room.reservationRoomId === stayId);
     if (!stay || !['Reserved', 'CheckedIn'].includes(stay.status) || !['Pending', 'Confirmed', 'InHouse'].includes(res.status)) throw new Error('Only active reserved or checked-in room occupants can be edited.');
     const occupant = occupantDetails(input.occupantName, input.occupantPhone === undefined ? stay.occupantPhone : input.occupantPhone);
-    const confirmation = await confirmOccupant(tx, actor.propertyId, stay, occupant, input.duplicateOccupantConfirmation);
+    const confirmation = await confirmOccupant(tx, actor.propertyId, stay, occupant, input.duplicateOccupantConfirmation, false, input.sameOccupantReason);
     const updated = await tx.reservationRoom.update({ where: { reservationRoomId: stayId }, data: occupant });
     await audit(tx, actor, res.reservationId, 'RoomOccupantUpdated', 'Staff corrected the room occupant details', stay, { ...updated, ...confirmation });
     return updated;

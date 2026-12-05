@@ -167,7 +167,7 @@ export default function ReservationDetailsPage() {
   });
 
   const occupantMutation = useMutation({
-    mutationFn: ({ roomId, ...details }) => updateOccupantName(roomId, details.occupantName, details.occupantPhone, details.duplicateOccupantConfirmation),
+    mutationFn: ({ roomId, ...details }) => updateOccupantName(roomId, details.occupantName, details.occupantPhone, details.duplicateOccupantConfirmation, details.sameOccupantReason),
     onSuccess: () => {
       refreshRoomData();
       setOccupantDialog(null);
@@ -365,7 +365,11 @@ export default function ReservationDetailsPage() {
                 <p className="mt-2 text-sm text-text-muted">{new Date(rr.checkInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} → {new Date(rr.checkOutDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>
                 {rr.originalCheckInDate && <p className="text-xs text-text-muted">Early arrival · originally booked from {new Date(rr.originalCheckInDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</p>}
                 <StayProgress stay={rr} today={today} timeZone={resData.property?.timezone} bookingStatus={resData.status} className="my-2" />
-                <p className="break-words text-sm text-text"><span className="text-text-muted">Occupant: </span>{rr.occupantName || 'Not assigned'}{rr.occupantPhone ? ` · ${rr.occupantPhone}` : ''}</p>
+                <p className="break-words text-sm text-text"><span className="text-text-muted">Occupant: </span>{rr.occupantName || 'Not assigned'}{rr.occupantPhone ? ` · ${rr.occupantPhone}` : ''}{(() => {
+                  const key = (value) => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                  const twins = rr.occupantName && !rr.removedAt ? resData.reservationRooms.filter((other) => other !== rr && !other.removedAt && ['Reserved', 'CheckedIn'].includes(other.status) && key(other.occupantName) === key(rr.occupantName)) : [];
+                  return twins.length > 0 && ['Reserved', 'CheckedIn'].includes(rr.status) ? <span className="ml-1.5 rounded-md bg-warning-100 px-1.5 py-0.5 text-xs font-semibold text-warning-800">Same as Room {twins.map((other) => other.room?.roomNumber || other.roomNumberSnapshot).join(', ')}</span> : null;
+                })()}</p>
                 {(() => {
                   const maxGuests = rr.roomType?.maxOccupancy || rr.room?.roomType?.maxOccupancy;
                   const extra = Array.isArray(rr.extraGuests) ? rr.extraGuests : [];

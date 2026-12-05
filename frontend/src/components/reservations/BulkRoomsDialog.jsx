@@ -7,6 +7,8 @@ import { roomStatusLabel } from '../../lib/statusLabels';
 const field = 'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-text';
 const roomNo = (rr) => rr.room?.roomNumber || rr.roomNumberSnapshot || '—';
 const day = (value) => String(value).slice(0, 10);
+const norm = (value) => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+const SAME_REASONS = ["Children's room", 'Extra room (luggage or staff)', 'Other'];
 import { hotelToday } from '../../lib/period';
 // Today on the hotel's calendar from the server's clock (never the computer's); null until server time is known.
 const localToday = (timeZone) => hotelToday(timeZone);
@@ -26,7 +28,7 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
 
   const [rows, setRows] = useState(() => Object.fromEntries(eligible.map((rr, index) => [rr.reservationRoomId, {
     selected: true, name: rr.occupantName || (index === 0 ? guestName : ''), phone: rr.occupantPhone || '',
-    uncleanOk: false, duplicate: null, duplicateOk: false, done: false, error: '',
+    uncleanOk: false, duplicate: null, duplicateOk: false, done: false, error: '', sameChoice: '', sameOther: '', sameServer: null,
     unclean: rr.room?.housekeepingStatus && !['Clean', 'Inspected'].includes(rr.room.housekeepingStatus) ? rr.room.housekeepingStatus : null,
   }])));
   const [reasonChoice, setReasonChoice] = useState('');
@@ -35,6 +37,17 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
   const [formError, setFormError] = useState('');
   const patch = (id, change) => setRows((current) => ({ ...current, [id]: { ...current[id], ...change } }));
 
+  // One person normally occupies one room: the same name on a second room of this booking needs a reason.
+  const sameAsFor = (rr) => {
+    const row = rows[rr.reservationRoomId];
+    const name = norm(row?.name);
+    if (!checkin || !name) return [];
+    const earlier = eligible.slice(0, eligible.indexOf(rr)).filter((other) => rows[other.reservationRoomId]?.selected && norm(rows[other.reservationRoomId].name) === name);
+    const outside = stays.filter((other) => other.reservationRoomId !== rr.reservationRoomId && !rows[other.reservationRoomId] && !other.removedAt && ['Reserved', 'CheckedIn'].includes(other.status) && norm(other.occupantName) === name);
+    const found = [...earlier, ...outside].map(roomNo);
+    return found.length ? found : (row.sameServer && norm(row.sameServer.name) === name ? row.sameServer.rooms : []);
+  };
+  const sameReasonFor = (row) => (row.sameChoice === 'Other' ? row.sameOther.trim() : row.sameChoice);
   const pending = eligible.filter((rr) => rows[rr.reservationRoomId]?.selected && !rows[rr.reservationRoomId]?.done);
   // Checking out every room still in the booking while money is owed is the final checkout: reason needed.
   const finalCheckout = !checkin && balance > 0.01 && pending.length > 0 && pending.length + stays.filter((rr) => rr.status === 'CheckedIn' && rows[rr.reservationRoomId]?.done).length >= inRoomCount && early.length === 0;
@@ -53,6 +66,8 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
       if (badPhone) return setFormError(`Room ${roomNo(badPhone)}: phone must be 10 digits starting with 0, or leave it empty.`);
       const notConfirmed = pending.find((rr) => (rows[rr.reservationRoomId].unclean && !rows[rr.reservationRoomId].uncleanOk) || (rows[rr.reservationRoomId].duplicate && !rows[rr.reservationRoomId].duplicateOk));
       if (notConfirmed) return setFormError(`Room ${roomNo(notConfirmed)} needs your confirmation (tick the box on that room).`);
+      const sameMissing = pending.find((rr) => sameAsFor(rr).length && sameReasonFor(rows[rr.reservationRoomId]).length < 3);
+      if (sameMissing) return setFormError(`Room ${roomNo(sameMissing)}: enter the guest staying in that room, or choose why the same person has it too.`);
     } else if (finalCheckout && !reason) {
       return setFormError('These are the last rooms in the booking and money is still owed. Take payment first, or choose a reason.');
     }
@@ -63,7 +78,8 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
       const isLast = index === pending.length - 1;
       const data = checkin
         ? { status: 'CheckedIn', occupantName: row.name.trim(), occupantPhone: row.phone.trim(),
-          ...(row.uncleanOk ? { uncleanRoomConfirmed: true } : {}), ...(row.duplicate && row.duplicateOk ? { duplicateOccupantConfirmation: row.duplicate.confirmation } : {}) }
+          ...(row.uncleanOk ? { uncleanRoomConfirmed: true } : {}), ...(row.duplicate && row.duplicateOk ? { duplicateOccupantConfirmation: row.duplicate.confirmation } : {}),
+          ...(sameAsFor(rr).length ? { sameOccupantReason: sameReasonFor(row) } : {}) }
         : { status: 'CheckedOut', ...(finalCheckout && isLast ? { overrideReason: reason } : {}) };
       try {
         await updateReservationRoomStatus(rr.reservationRoomId, data, { skipErrorToast: true });
@@ -72,6 +88,7 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
         failures += 1;
         const response = err.response?.data;
         if (response?.code === 'ROOM_NOT_CLEAN') patch(rr.reservationRoomId, { unclean: response.details?.housekeepingStatus || 'Dirty', uncleanOk: false, error: 'This room needs cleaning — tick to check in anyway.' });
+        else if (response?.code === 'OCCUPANT_IN_OTHER_ROOM') patch(rr.reservationRoomId, { sameServer: response.details, error: '' });
         else if (response?.code === 'OCCUPANT_ALREADY_CHECKED_IN') patch(rr.reservationRoomId, { duplicate: response.details, duplicateOk: false, error: 'This person is already checked in to another room — tick to confirm.' });
         else patch(rr.reservationRoomId, { error: response?.message || 'Could not update this room.' });
         if (!checkin) break; // keep checkout order safe: stop at the first problem
@@ -128,6 +145,15 @@ export default function BulkRoomsDialog({ mode, reservation, onDone, onClose, on
                     <input type="checkbox" checked={row.duplicateOk} disabled={busy} onChange={(e) => patch(rr.reservationRoomId, { duplicateOk: e.target.checked })} className="mt-0.5 h-4 w-4 accent-primary-600" />
                     <span>This person is already checked in to {(row.duplicate.conflicts || []).map((c) => `Room ${c.roomNumber}`).join(', ') || 'another room'}. Confirm it is the same person staying in this room too.</span>
                   </label>
+                )}
+                {checkin && row.selected && !row.done && sameAsFor(rr).length > 0 && (
+                  <div role="alert" className="mt-2 space-y-2 rounded-lg bg-warning-50 p-2 text-sm text-warning-800">
+                    <p><strong>{row.name.trim()}</strong> is already the occupant of Room {sameAsFor(rr).join(', Room ')}. Enter the guest staying in this room, or say why the same person has it too:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {SAME_REASONS.map((option) => <button key={option} type="button" role="radio" aria-checked={row.sameChoice === option} disabled={busy} onClick={() => patch(rr.reservationRoomId, { sameChoice: option })} className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${row.sameChoice === option ? 'border-primary-600 bg-primary-50 text-primary-900' : 'border-border bg-surface text-text hover:bg-secondary-50'}`}>{option}</button>)}
+                    </div>
+                    {row.sameChoice === 'Other' && <input aria-label={`Reason for Room ${roomNo(rr)}`} maxLength={200} value={row.sameOther} disabled={busy} onChange={(e) => patch(rr.reservationRoomId, { sameOther: e.target.value })} placeholder="Why is the same person in this room?" className={field} />}
+                  </div>
                 )}
                 {row.error && !row.done && <p role="alert" className="mt-2 text-sm text-danger-700">{row.error}</p>}
               </div>

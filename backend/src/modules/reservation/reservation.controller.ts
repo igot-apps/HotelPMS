@@ -210,6 +210,7 @@ export const updateReservationRoomStatus = async (req: AuthRequest, res: Respons
       req.body.duplicateOccupantConfirmation,
       req.body.uncleanRoomConfirmed,
       req.body.departureNote,
+      req.body.sameOccupantReason,
     );
 
     return res.status(200).json({ success: true, data: updatedRoom, message: `Room status updated to ${status}` });
@@ -283,7 +284,7 @@ export const updateOccupantName = async (req: AuthRequest, res: Response) => {
     if (occupantPhone !== undefined && typeof occupantPhone !== 'string') {
       return res.status(400).json({ success: false, message: 'Occupant phone number must be text.' });
     }
-    const updatedRoom = await updateOccupantDetails(reservationRoomId, { userId: req.user!.userId, propertyId: req.user!.propertyId }, { occupantName, occupantPhone, duplicateOccupantConfirmation: req.body.duplicateOccupantConfirmation });
+    const updatedRoom = await updateOccupantDetails(reservationRoomId, { userId: req.user!.userId, propertyId: req.user!.propertyId }, { occupantName, occupantPhone, duplicateOccupantConfirmation: req.body.duplicateOccupantConfirmation, sameOccupantReason: req.body.sameOccupantReason });
 
     return res.status(200).json({
       success: true,

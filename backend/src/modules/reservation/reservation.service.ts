@@ -83,8 +83,8 @@ export const updateReservationFinancials = async (
 
 export const updateReservationRoomStatus = (
   reservationRoomId: number, status: string, occupantName: string | undefined,
-  occupantPhone: string | undefined, actor: recovery.Actor, overrideReason?: unknown, duplicateOccupantConfirmation?: unknown, uncleanRoomConfirmed?: unknown, departureNote?: unknown,
-) => recovery.transitionStay(reservationRoomId, status, actor, { occupantName, occupantPhone, overrideReason, duplicateOccupantConfirmation, uncleanRoomConfirmed, departureNote });
+  occupantPhone: string | undefined, actor: recovery.Actor, overrideReason?: unknown, duplicateOccupantConfirmation?: unknown, uncleanRoomConfirmed?: unknown, departureNote?: unknown, sameOccupantReason?: unknown,
+) => recovery.transitionStay(reservationRoomId, status, actor, { occupantName, occupantPhone, overrideReason, duplicateOccupantConfirmation, uncleanRoomConfirmed, departureNote, sameOccupantReason });
 
 export const extendReservationRoom = async (reservationRoomId: number, newCheckOutDate: string, actor: recovery.Actor, reason?: unknown) => {
   const stay = await reservationRepository.findReservationRoomById(reservationRoomId);
