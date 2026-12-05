@@ -623,7 +623,6 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                     className={`w-full px-4 py-2.5 bg-background border rounded-lg text-text placeholder:text-text-muted outline-none transition focus:ring-2 ${guestRequired ? 'border-danger-500 ring-2 ring-danger-500/20 focus:border-danger-500 focus:ring-danger-500/20' : 'border-border focus:ring-primary-500/20 focus:border-primary-500'}`}
                   />
                 </div>
-                <PhoneSmsVerify key={isOpen ? 'open' : 'closed'} phone={phoneLookup} />
                 {guestRequired && <p id="reservation-guest-required"className="mt-2 text-sm font-medium text-danger-700">Enter the guest’s phone number or choose “Guest has no phone number”.</p>}
                 {isPhoneLookupLoading && (
                   <p className="mt-2 inline-flex items-center gap-2 text-xs text-text-muted">
@@ -710,6 +709,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                     )}
                   </div>
                 )}
+                {/* Optional SMS check, offered once the guest is registered or selected. */}
+                {formData.propertyGuestId && !isEditingMatchedName && <div><PhoneSmsVerify key={isOpen ? 'open' : 'closed'} phone={phoneLookup} /></div>}
                 {/* Guests are found by phone (unique). No phone: go straight to the registration form. */}
                 <button
                   type="button"
