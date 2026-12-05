@@ -9,6 +9,7 @@ import * as refunds from './refund.service';
 import { notifyRefundRecorded } from '../notifications/push-events';
 import * as refundQueue from './refund-inbox.service';
 import * as charges from './charges.service';
+import * as guests from './guests.service';
 import * as receipts from './receipt.service';
 import * as lateEntry from './late-entry.service';
 import * as simulation from './refund-simulation.service';
@@ -135,6 +136,19 @@ router.post('/:id/charges', async (req: AuthRequest, res) => {
 });
 router.post('/:id/charges/:chargeId/reverse', async (req: AuthRequest, res) => {
   try { return res.status(201).json({ success: true, data: await charges.reverseCharge(actor(req), String(req.params.id), req.params.chargeId, req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+// Guests sharing a booked room: quote, add (with the room type's extra-guest fee), remove.
+router.get('/:id/rooms/:stayId/guests/quote', async (req: AuthRequest, res) => {
+  try { return res.json({ success: true, data: await guests.guestQuote(actor(req), String(req.params.id), req.params.stayId) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+router.post('/:id/rooms/:stayId/guests', async (req: AuthRequest, res) => {
+  try { return res.status(201).json({ success: true, data: await guests.addGuest(actor(req), String(req.params.id), req.params.stayId, req.body || {}) }); }
+  catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
+});
+router.post('/:id/rooms/:stayId/guests/:guestId/remove', async (req: AuthRequest, res) => {
+  try { return res.json({ success: true, data: await guests.removeGuest(actor(req), String(req.params.id), req.params.stayId, req.params.guestId, req.body || {}) }); }
   catch (error: any) { return res.status(error.statusCode || 400).json({ success: false, message: error.message }); }
 });
 // A guest who arrived after midnight or yesterday and was not typed in (one day back at most).

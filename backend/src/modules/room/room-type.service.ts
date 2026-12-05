@@ -21,6 +21,28 @@ const withoutRawPhotoFields = (data: Record<string, any>) => {
   return { rest, photos };
 };
 
+// The manager's extra-guest policy: how many guests fit, how many the room price covers, and the
+// fee per extra guest per night (0 = extra guests stay free).
+export const guestPolicyFields = (data: Record<string, any>, current?: { maxOccupancy: number; includedGuests: number }) => {
+  const out: Record<string, any> = {};
+  const whole = (value: unknown, label: string) => {
+    const n = Number(value);
+    if (!Number.isSafeInteger(n) || n < 1 || n > 20) throw new Error(`${label} must be a whole number from 1 to 20.`);
+    return n;
+  };
+  if (data.maxOccupancy !== undefined) out.maxOccupancy = whole(data.maxOccupancy, 'Max guests');
+  if (data.includedGuests !== undefined) out.includedGuests = whole(data.includedGuests, 'Guests included in the price');
+  if (data.extraGuestFee !== undefined) {
+    const fee = Number(data.extraGuestFee === '' || data.extraGuestFee === null ? 0 : data.extraGuestFee);
+    if (!Number.isFinite(fee) || fee < 0 || fee > 99999 || Math.round(fee * 100) / 100 !== fee) throw new Error('Extra guest fee must be 0 or more, with at most two decimal places.');
+    out.extraGuestFee = fee;
+  }
+  const max = out.maxOccupancy ?? current?.maxOccupancy ?? 1;
+  const included = out.includedGuests ?? current?.includedGuests ?? 1;
+  if (included > max) throw new Error('Guests included in the price cannot be more than max guests.');
+  return out;
+};
+
 export const createRoomType = async (data: {
   propertyId: number;
   typeName: string;
@@ -35,7 +57,7 @@ export const createRoomType = async (data: {
   if (!data.basePrice) throw new Error('Base price is required');
   
   const { rest, photos } = withoutRawPhotoFields(data);
-  return roomTypeRepository.createRoomType({ ...rest, ...roomPhotoFields(photos) } as any);
+  return roomTypeRepository.createRoomType({ ...rest, ...guestPolicyFields(rest), ...roomPhotoFields(photos) } as any);
 };
 
 export const getRoomTypes = async (
@@ -78,7 +100,7 @@ export const updateRoomType = async (
   }
 
   const { rest, photos } = withoutRawPhotoFields(data);
-  return roomTypeRepository.updateRoomType(roomTypeId, { ...rest, ...roomPhotoFields(photos) } as any);
+  return roomTypeRepository.updateRoomType(roomTypeId, { ...rest, ...guestPolicyFields(rest, roomType as any), ...roomPhotoFields(photos) } as any);
 };
 
 export const deleteRoomType = async (roomTypeId: number) => {

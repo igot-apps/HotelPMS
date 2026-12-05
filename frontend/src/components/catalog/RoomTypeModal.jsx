@@ -26,6 +26,8 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
     description: '',
     basePrice: '',
     maxOccupancy: 1,
+    includedGuests: 1,
+    extraGuestFee: '',
   });
 
   useEffect(() => {
@@ -46,11 +48,13 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
           description: initialData.description || '',
           basePrice: initialData.basePrice || '',
           maxOccupancy: initialData.maxOccupancy || 1,
+          includedGuests: initialData.includedGuests || 1,
+          extraGuestFee: Number(initialData.extraGuestFee || 0) > 0 ? String(Number(initialData.extraGuestFee)) : '',
         });
         const existingAmenityIds = initialData.amenities?.map(a => a.amenity.amenityId) || [];
         setSelectedAmenityIds(existingAmenityIds);
       } else {
-        setFormData({ typeName: '', description: '', basePrice: '', maxOccupancy: 1 });
+        setFormData({ typeName: '', description: '', basePrice: '', maxOccupancy: 1, includedGuests: 1, extraGuestFee: '' });
         setSelectedAmenityIds([]);
       }
     }
@@ -106,6 +110,8 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
         description: formData.description,
         basePrice: parseFloat(formData.basePrice),
         maxOccupancy: parseInt(formData.maxOccupancy),
+        includedGuests: Math.min(parseInt(formData.includedGuests) || 1, parseInt(formData.maxOccupancy) || 1),
+        extraGuestFee: parseFloat(formData.extraGuestFee) || 0,
         amenityIds: selectedAmenityIds, 
         // Only send photos once the existing ones have loaded, so a failed load never wipes them.
         ...(photosStatus === 'ready' && { photos }),
@@ -176,7 +182,7 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-text mb-1.5">Max Occupancy *</label>
+              <label className="block text-sm font-semibold text-text mb-1.5">Max guests *</label>
               <input
                 type="number"
                 name="maxOccupancy"
@@ -184,10 +190,54 @@ export default function RoomTypeModal({ isOpen, onClose, onSuccess, initialData 
                 onChange={handleChange}
                 required
                 min="1"
+                max="20"
                 className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition"
               />
             </div>
           </div>
+
+          <fieldset className="rounded-xl border border-border p-4">
+            <legend className="px-1 text-sm font-semibold text-text">Extra guest policy</legend>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="includedGuests" className="block text-sm font-semibold text-text mb-1.5">Guests included in price</label>
+                <input
+                  id="includedGuests"
+                  type="number"
+                  name="includedGuests"
+                  value={formData.includedGuests}
+                  onChange={handleChange}
+                  required
+                  min="1"
+                  max={formData.maxOccupancy || 1}
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition"
+                />
+              </div>
+              <div>
+                <label htmlFor="extraGuestFee" className="block text-sm font-semibold text-text mb-1.5">Extra guest fee per night (GHS)</label>
+                <input
+                  id="extraGuestFee"
+                  type="number"
+                  name="extraGuestFee"
+                  value={formData.extraGuestFee}
+                  onChange={handleChange}
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00 = free"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-text focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition"
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-text-muted">
+              {(() => {
+                const max = parseInt(formData.maxOccupancy) || 1;
+                const included = Math.min(parseInt(formData.includedGuests) || 1, max);
+                const fee = parseFloat(formData.extraGuestFee) || 0;
+                if (max <= included) return `Up to ${max} ${max === 1 ? 'guest' : 'guests'}, all included in the price.`;
+                return `Up to ${max} guests. The price covers ${included}; ${fee > 0 ? `each extra guest pays GHS ${fee.toFixed(2)} per night, added to the booking automatically.` : 'extra guests stay free.'}`;
+              })()}
+            </p>
+          </fieldset>
 
           <div>
             <label className="block text-sm font-semibold text-text mb-1.5">Description</label>

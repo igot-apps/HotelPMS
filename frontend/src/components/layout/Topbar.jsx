@@ -11,7 +11,7 @@ import useRefundCount from '../../hooks/useRefundCount';
 
 const ManagerAssistant = lazy(() => import('../assistant/ManagerAssistant'));
 
-export default function Topbar({ onMenuClick, isMenuOpen }) {
+export default function Topbar({ onMenuClick, isMenuOpen, desktopHidden = false }) {
   const user = useAuthStore((state) => state.user);
   const refunds = useRefundCount();
   // Managers only: receptionists keep the fast operational screens without an assistant.
@@ -23,12 +23,14 @@ export default function Topbar({ onMenuClick, isMenuOpen }) {
     <header className="h-16 shrink-0 gap-2 bg-surface border-b border-border flex items-center justify-between px-3 sm:px-4 md:px-8 sticky top-0 z-40">
       {/* Left Side: Mobile Menu Button & Current Property */}
       <div className="min-w-0 flex items-center gap-1 sm:gap-4">
-        {/* Hamburger Button (Only visible on mobile) */}
+        {/* Menu button: opens the menu on phones; hides or shows the sidebar on larger screens. */}
         <button 
+          type="button"
           onClick={onMenuClick} 
-          className="p-2 rounded-lg hover:bg-secondary-100 text-text-muted transition md:hidden"
-          aria-label="Toggle Menu"
-          aria-expanded={isMenuOpen}
+          className="p-2 rounded-lg hover:bg-secondary-100 text-text-muted transition md:-ml-2"
+          aria-label="Show or hide the menu"
+          title={desktopHidden ? 'Show menu' : 'Hide menu'}
+          aria-expanded={isMenuOpen || undefined}
           aria-controls="hotel-sidebar"
         >
           <Menu size={24} />

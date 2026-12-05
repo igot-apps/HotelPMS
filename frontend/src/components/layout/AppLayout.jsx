@@ -14,6 +14,9 @@ import { useAuthStore } from '../../store/authStore';
 
 export default function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // Desktop: the menu button hides or shows the sidebar; the choice is remembered on this computer.
+  const [desktopHidden, setDesktopHidden] = useState(() => { try { return localStorage.getItem('sidebar-hidden') === '1'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('sidebar-hidden', desktopHidden ? '1' : '0'); } catch { /* keep it for this visit only */ } }, [desktopHidden]);
   const location = useLocation();
   useEffect(() => { setIsSidebarOpen(false); }, [location.pathname]);
   useEffect(() => {
@@ -68,12 +71,13 @@ export default function AppLayout() {
   }, []);
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+  const toggleMenu = () => (window.matchMedia('(min-width: 768px)').matches ? setDesktopHidden((hidden) => !hidden) : toggleSidebar());
   const closeSidebar = () => setIsSidebarOpen(false);
 
   return (
     <div className="flex h-dvh bg-background text-text pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* Sidebar */}
-      <Sidebar isOpen={isSidebarOpen} onClose={closeSidebar} />
+      <Sidebar isOpen={isSidebarOpen} desktopHidden={desktopHidden} onClose={closeSidebar} />
       
       {/* Mobile Overlay (Dark background when sidebar is open) */}
       {isSidebarOpen && (
@@ -84,8 +88,8 @@ export default function AppLayout() {
       )}
 
       {/* Main Content Area */}
-      <div className="min-h-0 min-w-0 flex-1 flex flex-col overflow-hidden ml-0 md:ml-64">
-        <Topbar onMenuClick={toggleSidebar} isMenuOpen={isSidebarOpen} />
+      <div className={`min-h-0 min-w-0 flex-1 flex flex-col overflow-hidden ml-0 ${desktopHidden ? '' : 'md:ml-64'}`}>
+        <Topbar onMenuClick={toggleMenu} isMenuOpen={isSidebarOpen} desktopHidden={desktopHidden} />
         <ConnectionBanner />
         <UpdatePrompt />
         <main id="main-content" className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:p-4 md:p-8" inert={isSidebarOpen ? true : undefined}>

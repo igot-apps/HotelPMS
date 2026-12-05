@@ -7,6 +7,8 @@ export const createRoomType = async (data: {
   description?: string;
   basePrice: number;
   maxOccupancy: number;
+  includedGuests?: number;
+  extraGuestFee?: number;
   isActive?: boolean;
   amenityIds?: number[]; // 🌟 ADDED: Accept array of amenity IDs
   coverImage?: string | null;
@@ -23,6 +25,8 @@ export const createRoomType = async (data: {
       description: data.description,
       basePrice: data.basePrice,
       maxOccupancy: data.maxOccupancy || 1,
+      ...(data.includedGuests !== undefined && { includedGuests: data.includedGuests }),
+      ...(data.extraGuestFee !== undefined && { extraGuestFee: data.extraGuestFee }),
       isActive: data.isActive !== undefined ? data.isActive : true,
       ...(data.coverImage !== undefined && { coverImage: data.coverImage, galleryImages: data.galleryImages ?? [] }),
       // 🌟 ADDED: Link the selected amenities during creation
@@ -106,6 +110,8 @@ export const updateRoomType = async (
     description: string;
     basePrice: number;
     maxOccupancy: number;
+    includedGuests: number;
+    extraGuestFee: number;
     isActive: boolean;
     amenityIds: number[]; // 🌟 ADDED
     coverImage: string | null;

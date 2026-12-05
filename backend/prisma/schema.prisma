@@ -442,6 +442,8 @@ model RoomType {
   description       String?   @db.Text
   basePrice         Decimal   @db.Decimal(10, 2)
   maxOccupancy      Int       @default(1)
+  includedGuests    Int       @default(1)   // guests the room price covers (manager's policy)
+  extraGuestFee     Decimal   @default(0) @db.Decimal(10, 2) // per extra guest per night above includedGuests; 0 = free
   isActive          Boolean   @default(true)
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -608,6 +610,8 @@ model ReservationRoom {
   status              String    @default("Reserved")
   occupantName        String?
   occupantPhone       String?   @db.VarChar(30)
+  guestCount          Int       @default(1) // people staying in this room
+  extraGuests         Json?     // [{ id, name, phone, chargeId, addedBy, addedByName, addedAt }] guests added beyond the first
   guestPresenceStatus String    @default("InRoom") @db.VarChar(20)
   guestOutAt          DateTime?
   expectedReturnAt    DateTime?

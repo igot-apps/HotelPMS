@@ -39,7 +39,7 @@ const accountItems = [
   { to: '/profile', icon: UserRound, label: 'My profile' },
 ];
 
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({ isOpen, onClose, desktopHidden = false }) {
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user); // 🌟 Get user for trial check
   const navigate = useNavigate();
@@ -110,7 +110,7 @@ export default function Sidebar({ isOpen, onClose }) {
   );
 
   return (
-    <aside id="hotel-sidebar" aria-label="Hotel navigation" className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-gradient-to-b from-primary-800 to-primary-900 text-primary-100 flex flex-col transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0 visible' : '-translate-x-full invisible md:visible'} md:translate-x-0`}>
+    <aside id="hotel-sidebar" aria-label="Hotel navigation" className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-gradient-to-b from-primary-800 to-primary-900 text-primary-100 flex flex-col transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'} ${desktopHidden ? 'md:-translate-x-full md:invisible' : 'md:translate-x-0 md:visible'}`}>
       <div className="p-6 border-b border-white/10 flex items-center justify-between">
         <NavLink
           to="/dashboard"
