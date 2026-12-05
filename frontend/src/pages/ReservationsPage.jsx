@@ -18,6 +18,7 @@ import LateEntryDialog from '../components/reservations/LateEntryDialog';
 import ReservationModal from '../components/reservations/ReservationModal';
 import BookingPaymentNotice from '../components/reservations/BookingPaymentNotice';
 import { createWalkInBooking } from '../lib/createWalkInBooking';
+import { sendBookingConfirmationSms } from '../api/notifications';
 import RoomOccupantDialog from '../components/reservations/RoomOccupantDialog';
 import EarlyCheckoutDialog from '../components/reservations/EarlyCheckoutDialog';
 import CancelBookingDialog from '../components/reservations/CancelBookingDialog';
@@ -132,6 +133,7 @@ export default function ReservationsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchParams.get('search') || '');
   const [createdReservation, setCreatedReservation] = useState(null);
+  const [smsConfirmation, setSmsConfirmation] = useState(null);
   const [justCreated, setJustCreated] = useState(() => loadJustCreated(user));
   const [paymentRecoveryReservation, setPaymentRecoveryReservation] = useState(() => location.state?.paymentRecoveryReservation || null);
   const [expandedId, setExpandedId] = useState(null);
@@ -318,9 +320,10 @@ export default function ReservationsPage() {
 
   const createMutation = useMutation({
     mutationFn: async (payload) => {
-      return createWalkInBooking(payload, { createReservation, recordPayment });
+      return createWalkInBooking(payload, { createReservation, recordPayment, sendConfirmationSms: sendBookingConfirmationSms });
     },
-    onSuccess: async ({ response, reservation, paymentError }) => {
+    onSuccess: async ({ response, reservation, paymentError, smsResult }) => {
+      setSmsConfirmation(smsResult);
       setPaymentRecoveryReservation(paymentError ? reservation : null);
       if (paymentError) toast.error('Reservation saved. Review its initial payment below.');
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
@@ -509,10 +512,11 @@ export default function ReservationsPage() {
       <ReservationModal
         isOpen={isModalOpen}
         initialData={newBookingInitial}
-        onClose={() => { setIsModalOpen(false); setNewBookingInitial(null); setCreatedReservation(null); createMutation.reset(); if (createdReservation) navigate('/bookings', { replace: true }); }}
+        onClose={() => { setIsModalOpen(false); setNewBookingInitial(null); setCreatedReservation(null); setSmsConfirmation(null); createMutation.reset(); if (createdReservation) navigate('/bookings', { replace: true }); }}
         onSubmit={(data) => createMutation.mutate(data)}
         isLoading={createMutation.isPending}
         createdReservation={createdReservation}
+        smsConfirmation={smsConfirmation}
       />
 
       {occupantDialog && <RoomOccupantDialog key={`${occupantDialog.room.reservationRoomId}-${occupantDialog.mode}`} {...occupantDialog} busy={roomActionMutation.isPending || updateOccupantMutation.isPending} onClose={() => setOccupantDialog(null)} onSubmit={details => occupantDialog.mode === 'checkin' ? roomActionMutation.mutateAsync({ id: occupantDialog.room.reservationRoomId, status: 'CheckedIn', ...details }) : updateOccupantMutation.mutateAsync({ id: occupantDialog.room.reservationRoomId, ...details })} />}

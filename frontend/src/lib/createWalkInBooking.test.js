@@ -48,3 +48,30 @@ test('booking without an initial payment remains successful', async () => {
   assert.equal(result.paymentError, null);
   assert.equal(result.reservation, reservation);
 });
+
+test('confirmation SMS is sent after the payment when ticked', async () => {
+  const calls = [];
+  const result = await createWalkInBooking({ initialPayment: 50, sendSmsConfirmation: true }, {
+    createReservation: async () => { calls.push('create'); return response; },
+    recordPayment: async () => { calls.push('pay'); },
+    sendConfirmationSms: async (id) => { calls.push(`sms:${id}`); return { data: { data: { recipient: '233241234567' } } }; },
+  });
+  assert.deepEqual(calls, ['create', 'pay', 'sms:booking-uuid']);
+  assert.deepEqual(result.smsResult, { ok: true, recipient: '233241234567' });
+});
+
+test('a failed confirmation SMS never fails the booking, and unticked sends nothing', async () => {
+  const failed = await createWalkInBooking({ initialPayment: 0, sendSmsConfirmation: true }, {
+    createReservation: async () => response,
+    recordPayment: async () => {},
+    sendConfirmationSms: async () => { throw new Error('down'); },
+  });
+  assert.equal(failed.reservation, reservation);
+  assert.equal(failed.smsResult.ok, false);
+  let sends = 0;
+  const unticked = await createWalkInBooking({ initialPayment: 0, sendSmsConfirmation: false }, {
+    createReservation: async () => response, recordPayment: async () => {}, sendConfirmationSms: async () => { sends++; },
+  });
+  assert.equal(sends, 0);
+  assert.equal(unticked.smsResult, null);
+});

@@ -11,6 +11,7 @@ import { recordPayment } from '../api/payments';
 import { useAuthStore } from '../store/authStore';
 import ReservationModal from '../components/reservations/ReservationModal';
 import { createWalkInBooking } from '../lib/createWalkInBooking';
+import { sendBookingConfirmationSms } from '../api/notifications';
 import toast from 'react-hot-toast';
 import StayNights from '../components/ui/StayNights';
 import {
@@ -137,7 +138,8 @@ export default function AvailabilityPage() {
     savingBookingRef.current = true;
     setIsSavingBooking(true);
     try {
-      const { reservation, paymentError } = await createWalkInBooking(payload, { createReservation, recordPayment });
+      const { reservation, paymentError, smsResult } = await createWalkInBooking(payload, { createReservation, recordPayment, sendConfirmationSms: sendBookingConfirmationSms });
+      if (smsResult && !smsResult.ok) toast.error(`Booking saved. ${smsResult.message}`);
       if (paymentError) {
         toast.error('Reservation saved. Review its initial payment below.');
       } else {

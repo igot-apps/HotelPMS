@@ -1,5 +1,6 @@
 // A saved reservation remains a success even if its separate initial payment fails.
-export async function createWalkInBooking(payload, { createReservation, recordPayment }) {
+// The optional confirmation SMS goes out last (so it shows the payment) and never fails the booking.
+export async function createWalkInBooking(payload, { createReservation, recordPayment, sendConfirmationSms }) {
   const response = await createReservation(payload);
   const reservation = response.data.data;
   let paymentError = null;
@@ -17,5 +18,14 @@ export async function createWalkInBooking(payload, { createReservation, recordPa
       paymentError = error;
     }
   }
-  return { response, reservation, paymentError };
+  let smsResult = null;
+  if (payload.sendSmsConfirmation && sendConfirmationSms) {
+    try {
+      const sms = await sendConfirmationSms(reservation.reservationId);
+      smsResult = { ok: true, recipient: sms.data?.data?.recipient };
+    } catch (error) {
+      smsResult = { ok: false, message: error.response?.data?.message || 'The confirmation SMS could not be sent.' };
+    }
+  }
+  return { response, reservation, paymentError, smsResult };
 }

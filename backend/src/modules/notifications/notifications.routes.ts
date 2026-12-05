@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate, requirePermission, AuthRequest } from '../../shared/middleware/auth.middleware';
 import { prisma } from '../../shared/utils/prisma';
 import { checkMoolreSmsStatus, isMoolreSmsConfigured, MoolreSmsError } from './moolre-sms.service';
+import { sendStaffBookingConfirmation } from './simulated-sms.service';
 
 const router = Router();
 router.use(authenticate, requirePermission('CanViewRooms'));
@@ -19,6 +20,19 @@ router.get('/', async (req: AuthRequest, res) => {
       messages,
     } });
   } catch { return res.status(500).json({ success: false, message: 'Could not load messages.' }); }
+});
+
+// Staff chose "Send booking confirmation by SMS" when creating the booking.
+router.post('/booking-confirmation/:reservationId', async (req: AuthRequest, res) => {
+  try {
+    const result = await sendStaffBookingConfirmation(String(req.params.reservationId), req.user!.propertyId, req.user!.userId);
+    if (result.status === 'not_found') return res.status(404).json({ success: false, message: 'Booking not found.' });
+    if (result.status === 'no_phone') return res.status(400).json({ success: false, message: 'This guest has no valid phone number.' });
+    if (result.status === 'failed') return res.status(502).json({ success: false, message: 'The confirmation SMS could not be sent.' });
+    return res.json({ success: true, data: result });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Could not send the confirmation SMS.' });
+  }
 });
 
 router.post('/:messageId/status', async (req: AuthRequest, res) => {

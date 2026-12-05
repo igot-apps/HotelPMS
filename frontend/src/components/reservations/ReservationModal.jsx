@@ -18,7 +18,7 @@ const toPhoneInputValue = (phone = '') => {
   return digits.length === 12 && digits.startsWith('233') ? `0${digits.slice(3)}` : digits;
 };
 
-export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading, createdReservation, initialData }) {
+export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading, createdReservation, initialData, smsConfirmation }) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const propertyId = user?.propertyId;
@@ -30,6 +30,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   
   // Receipt States
   const [showReceipt, setShowReceipt] = useState(false);
+  // Booking confirmation SMS: optional, ticked by default.
+  const [sendSms, setSendSms] = useState(true);
   
   // Quick Add Guest States
   const [isAddGuestOpen, setIsAddGuestOpen] = useState(false);
@@ -56,6 +58,8 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
     propertyGuestId: '', checkInDate: '', checkOutDate: '', source: '',
     selectedRooms: [], recordPayment: true, amountPaid: '', paymentMethod: '', gatewayReference: '',
   });
+
+  const guestHasPhone = Boolean(formData.propertyGuestId) && /^0\d{9}$/.test(phoneLookup);
 
   // Prices agreed with the guest, by room; empty means the hotel price.
   const [prices, setPrices] = useState({});
@@ -97,6 +101,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       
       setPrices({});
       setPriceReason('');
+      setSendSms(true);
       setCurrentStep(1);
       setPhoneLookup(initialData?.guestPhone ? toPhoneInputValue(initialData.guestPhone) : '');
       lastAutoLookupRef.current = '';
@@ -399,6 +404,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
       initialPayment: exactPaid, 
       paymentMethod: formData.paymentMethod, 
       gatewayReference: (takesReference(formData.paymentMethod) && formData.gatewayReference.trim()) || null,
+      sendSmsConfirmation: sendSms && guestHasPhone,
     };
     onSubmit(payload);
   };
@@ -429,6 +435,11 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
             <p className="text-text-muted mt-2">
               Booking <span className="font-bold text-text">{createdReservation.confirmationCode || `#${createdReservation.reservationId?.slice(0, 8).toUpperCase()}`}</span> has been successfully saved.
             </p>
+            {smsConfirmation && (
+              <p className={`mt-2 text-sm ${smsConfirmation.ok ? 'text-success-700' : 'text-warning-700'}`}>
+                {smsConfirmation.ok ? `Confirmation SMS sent${smsConfirmation.recipient ? ` to 0${String(smsConfirmation.recipient).slice(-9)}` : ''}.` : smsConfirmation.message}
+              </p>
+            )}
             {arrivingRooms.length > 0 ? (
               <>
                 <div className="mt-5 rounded-lg border border-primary-200 bg-primary-50 p-3 text-left">
@@ -864,6 +875,12 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                   </div>
                 )}
               </div>
+              {guestHasPhone && (
+                <label className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4 text-sm font-semibold text-text cursor-pointer">
+                  <input type="checkbox" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                  <span>Send booking confirmation by SMS <span className="block text-xs font-normal text-text-muted">Texts the booking code, dates and amount paid to {phoneLookup}.</span></span>
+                </label>
+              )}
             </div>
           )}
         </form>
