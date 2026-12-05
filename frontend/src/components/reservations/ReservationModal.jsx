@@ -402,6 +402,7 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
   if (createdReservation) {
     // Arriving today (or earlier): ask if the guest is here, so walk-ins are checked in straight away.
     const arrivingRooms = (createdReservation.reservationRooms || []).filter((stay) => stay.status === 'Reserved' && String(stay.checkInDate || '').slice(0, 10) <= today);
+    const openBooking = () => { const id = createdReservation.reservationId; setShowReceipt(false); onClose(); navigate(`/bookings/${id}`); };
     const checkInNow = () => {
       const id = createdReservation.reservationId;
       setShowReceipt(false);
@@ -427,21 +428,23 @@ export default function ReservationModal({ isOpen, onClose, onSubmit, isLoading,
                 </div>
                 <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
                   <button type="button" onClick={() => { setShowReceipt(false); onClose(); }} className="min-h-11 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-text hover:bg-secondary-50">Later</button>
+                  <button type="button" onClick={openBooking} className="min-h-11 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-text hover:bg-secondary-50">Open booking</button>
                   <button type="button" onClick={() => setShowReceipt(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-text hover:bg-secondary-50"><Printer size={16} /> Print receipt</button>
                   <button type="button" onClick={checkInNow} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-text-inverted hover:bg-primary-700"><LogIn size={16} /> Check in now</button>
                 </div>
               </>
             ) : (
-            <div className="flex gap-3 justify-center mt-6">
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
               <button
                 onClick={() => { setShowReceipt(false); onClose(); }}
-                className="px-5 py-2.5 text-sm font-semibold text-text bg-surface border border-border rounded-lg hover:bg-secondary-50 transition"
+                className="min-h-11 px-5 text-sm font-semibold text-text bg-surface border border-border rounded-lg hover:bg-secondary-50 transition"
               >
                 Close
               </button>
+              <button type="button" onClick={openBooking} className="min-h-11 px-5 text-sm font-semibold text-text bg-surface border border-border rounded-lg hover:bg-secondary-50 transition">Open booking</button>
               <button
                 onClick={() => setShowReceipt(true)}
-                className="px-5 py-2.5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 transition flex items-center gap-2"
+                className="min-h-11 px-5 text-sm font-semibold text-text-inverted bg-primary-600 rounded-lg hover:bg-primary-700 transition flex items-center justify-center gap-2"
               >
                 <Printer size={16} /> Print Receipt
               </button>

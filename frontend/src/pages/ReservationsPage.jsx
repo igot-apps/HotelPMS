@@ -13,6 +13,7 @@ import {
 } from '../api/reservations';
 import { recordPayment } from '../api/payments';
 import { useAuthStore } from '../store/authStore';
+import JustCreated, { forgetJustCreated, loadJustCreated, rememberJustCreated } from '../components/reservations/JustCreated';
 import LateEntryDialog from '../components/reservations/LateEntryDialog';
 import ReservationModal from '../components/reservations/ReservationModal';
 import BookingPaymentNotice from '../components/reservations/BookingPaymentNotice';
@@ -131,6 +132,7 @@ export default function ReservationsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchParams.get('search') || '');
   const [createdReservation, setCreatedReservation] = useState(null);
+  const [justCreated, setJustCreated] = useState(() => loadJustCreated(user));
   const [paymentRecoveryReservation, setPaymentRecoveryReservation] = useState(() => location.state?.paymentRecoveryReservation || null);
   const [expandedId, setExpandedId] = useState(null);
   const [pendingConfirm, setPendingConfirm] = useState(null);
@@ -327,8 +329,9 @@ export default function ReservationsPage() {
       queryClient.invalidateQueries({ queryKey: ['dashboardUpcoming'] });
       const created = response.data.data;
       setCreatedReservation(created);
+      setJustCreated((list) => rememberJustCreated(user, list, created));
       // The create response has no payments, guest or staff details; load the saved booking for its receipt.
-      try { const full = (await getReservationById(created.reservationId)).data.data; if (full) setCreatedReservation(full); } catch { /* keep the create response */ }
+      try { const full = (await getReservationById(created.reservationId)).data.data; if (full) { setCreatedReservation(full); setJustCreated((list) => rememberJustCreated(user, list, full)); } } catch { /* keep the create response */ }
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Failed to create reservation');
@@ -475,6 +478,7 @@ export default function ReservationsPage() {
         </div>
       </div>
 
+      <JustCreated items={justCreated} today={today} onDismiss={(id) => setJustCreated((list) => forgetJustCreated(user, list, id))} />
       <BookingTabs tab={shownTab} counts={counts} onChange={openTab} />
       <BookingFilters tab={tab} shownTab={shownTab} values={{ status, dateType, fromDate, toDate, bookedBy, owing, sort }} searchText={localSearch} onSearchText={setLocalSearch}
         searchPending={isSearchPending} today={today} onChange={changeFilters} onClear={clearFilters} hasActiveFilters={hasActiveFilters} />

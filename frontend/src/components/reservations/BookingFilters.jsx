@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Loader2, Search, SlidersHorizontal, X, Clock } from 'lucide-react';
 import { addDays } from '../../lib/period';
 import { sortOptions, tabForDates, tabForStatus } from '../../lib/bookingViews';
 
@@ -22,6 +22,12 @@ export default function BookingFilters({ tab, shownTab, values, searchText, onSe
             className="w-full rounded-lg border border-border bg-background py-2.5 pl-9 pr-9 text-sm text-text transition placeholder:text-text-muted focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 sm:py-2" />
           {searchPending && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-text-muted" size={16} aria-label="Searching" />}
         </div>
+        {shownTab !== 'all' && (
+          <button type="button" aria-pressed={sort === 'booked'} onClick={() => onChange({ sort: sort === 'booked' ? '' : 'booked' })} title="Show the most recently made bookings first"
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold sm:min-h-9 ${sort === 'booked' ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-border bg-background text-text hover:bg-secondary-50'}`}>
+            <Clock size={16} /><span className="hidden sm:inline">Newest first</span><span className="sr-only sm:hidden">Newest first</span>
+          </button>
+        )}
         <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-text md:hidden">
           <SlidersHorizontal size={16} /> Filters
           {hasActiveFilters && <span className="h-2 w-2 rounded-full bg-primary-600" aria-label="Filters active" />}
